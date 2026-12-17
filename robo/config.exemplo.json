@@ -13,7 +13,7 @@
   },
   "casas": {
     "betrebels": {
-      "ativo": true,
+      "ativo": false,
       "leitor": "altenar",
       "integration": "betrebels",
       "sportId": "67",

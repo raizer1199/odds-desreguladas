@@ -156,8 +156,9 @@ def shift(p_ov, linha_ref, linha_casa):
     return p_over((lo + hi) / 2, linha_casa)
 
 
-def analisa(lado_over, linha, odd, refs):
-    """refs: [{nome, linha, a (odd do lado), b (outro lado), a0 (abertura)}]"""
+def analisa(lado_over, linha, odd, refs, mov_ext=None):
+    """refs: [{nome, linha, a (odd do lado), b (outro lado), a0 (abertura)}]
+    mov_ext: movimento já medido pelo histórico das referências (substitui a comparação com a abertura)."""
     sw = sp = 0.0
     estim = False
     mov = 0
@@ -180,6 +181,8 @@ def analisa(lado_over, linha, odd, refs):
             mov -= 1
     if not sw:
         return None
+    if mov_ext is not None:
+        mov = mov_ext
     p = sp / sw
     ev = p * odd - 1
     f = 2
@@ -560,24 +563,66 @@ def onde_clicar(x):
     return f'mercados de jogador → {x["stat"]} → {x["jogador"]} → {x["lado"]} {ln}'
 
 
+# ---------------------------------------------------------------- movimento das referências
+# Guarda, para cada jogador/estatística em cada referência, a chance justa (sem margem) ao longo do tempo.
+# Mede o movimento em chance real, então pega também quando a referência troca de linha (ex.: 3,5 -> 2,5).
+JANELA_MOV = 90 * 60   # compara com o que a referência dizia há até 90 min
+LIMIAR_MOV = 0.015     # 1,5 ponto de chance = movimento de verdade
+
+
+def registrar_refs(estado, refs, agora):
+    hist = estado.setdefault("ref_hist", {})
+    principal = {}
+    for r in refs:  # várias linhas do mesmo jogador: fica a mais equilibrada (a linha principal)
+        if not (r.get("over", 0) > 1 and r.get("under", 0) > 1):
+            continue
+        k = f'{r.get("fonte", "pinnacle")}|{norm(r["jogador"])}|{r["stat"]}'
+        p = devig(r["over"], r["under"])
+        if k not in principal or abs(p - 0.5) < abs(principal[k][1] - 0.5):
+            principal[k] = (r["linha"], p)
+    for k, (linha, p) in principal.items():
+        h = hist.setdefault(k, [])
+        if not h or h[-1][1] != linha or abs(h[-1][2] - p) > 0.002:
+            h.append([int(agora), linha, round(p, 4)])
+    for k in list(hist):
+        hist[k] = [e for e in hist[k] if agora - e[0] < 4 * 3600][-40:]
+        if not hist[k]:
+            del hist[k]
+
+
+def movimento(estado, fonte, jogador, stat, over, linha, agora):
+    """Quanto a chance real do nosso lado mudou na referência (em pontos de 0 a 1) e há quantos minutos."""
+    h = estado.get("ref_hist", {}).get(f"{fonte}|{norm(jogador)}|{stat}")
+    if not h or len(h) < 2:
+        return 0.0, 0
+    antes = [e for e in h if e[0] <= agora - JANELA_MOV]
+    base = antes[-1] if antes else h[0]
+
+    def lado(e):
+        p_ov = e[2] if e[1] == linha else shift(e[2], e[1], linha)
+        return p_ov if over else 1 - p_ov
+    return lado(h[-1]) - lado(base), int((agora - base[0]) / 60)
+
+
 def marca_parada(item, hist, agora):
-    """Linha atrasada: a referência (Pinnacle/FanDuel) andou a favor do nosso lado e a casa
-    não mexeu na odd desde então. É o sinal mais forte do método (a casa está lenta)."""
+    """Linha atrasada: a chance real na referência (Pinnacle/FanDuel) subiu a favor do nosso lado
+    e a casa não mexeu na odd desde então. É o sinal mais forte do método (a casa está lenta)."""
     k = f'{item["casa"]}|{norm(item["jogador"])}|{item["stat"]}|{item["lado"]}|{item["linha"]}'
     h = hist.get(k)
-    if not h or abs(h["odd"] - item["odd"]) > 1e-9:
-        hist[k] = {"odd": item["odd"], "ref": item["ref_a"], "t": agora}
+    if not h or abs(h["odd"] - item["odd"]) > 1e-9 or "p" not in h:
+        hist[k] = {"odd": item["odd"], "p": item["p"], "t": agora}
         return k
-    queda = h["ref"] / item["ref_a"] - 1 if item["ref_a"] > 1 else 0
-    if queda >= 0.03:
+    queda = item["p"] / h["p"] - 1 if h["p"] > 0 else 0  # quanto a odd justa caiu desde a última mexida da casa
+    if item["p"] - h["p"] >= LIMIAR_MOV:
         mins = int((agora - h["t"]) / 60)
         item["parada"] = {"queda": round(queda, 4), "min": mins}
         item["avisos"].insert(0, f"casa parada: a referência caiu {queda * 100:.0f}% e a {item['casa']} não mexeu há {mins} min")
     return k
 
 
-def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None, hist=None, agora=None):
+def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None, hist=None, agora=None, estado=None):
     cfg = cfg or {}
+    agora = agora or time.time()
     odd_min, odd_max = float(cfg.get("odd_min", 1.50)), float(cfg.get("odd_max", 6.0))
     vig_max = float(cfg.get("margem_max_pinnacle", 0.10))
     idx = {}
@@ -608,7 +653,14 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None, hist=None, a
                     evs[f_] = one["ev"]
             ref = por_fonte.get("pinnacle") or next(iter(por_fonte.values()))
             a, b, a0 = next((x["a"], x["b"], x["a0"]) for x in refs if x["nome"] == ref.get("fonte", "pinnacle"))
-            an = analisa(over, of["linha"], of["odd"], refs)
+            movs = {}  # movimento de cada referência no histórico (chance do nosso lado)
+            if estado is not None:
+                for f_ in por_fonte:
+                    d, mins = movimento(estado, f_, of["jogador"], of["stat"], over, of["linha"], agora)
+                    if abs(d) >= LIMIAR_MOV:
+                        movs[f_] = (d, mins)
+            mov_ext = sum(1 if d > 0 else -1 for d, _ in movs.values()) if estado is not None else None
+            an = analisa(over, of["linha"], of["odd"], refs, mov_ext)
             if not an:
                 continue
             fontes = sorted(por_fonte)
@@ -634,10 +686,13 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None, hist=None, a
                 avisos.append("últimas 2h: a melhor janela")
             queda = a0 / a - 1 if a > 1 else 0
             if queda >= 0.03:
-                avisos.append(f"steam: Pinnacle caiu {queda * 100:.0f}% desde a abertura")
+                avisos.append(f"steam: {'FanDuel' if fonte_ref == 'fanduel' else 'Pinnacle'} caiu {queda * 100:.0f}% desde a abertura")
             if not (odd_min <= of["odd"] <= odd_max):
                 an["ev_min"] = max(an["ev_min"], 9.0)  # fora da faixa de odds: nunca vira entrada
                 avisos.append("odd fora da faixa")
+            for f_, (d, mins) in movs.items():
+                nome_f = "FanDuel" if f_ == "fanduel" else "Pinnacle"
+                avisos.append(f"{nome_f} {'a favor' if d > 0 else 'contra'}: chance {'+' if d > 0 else ''}{d * 100:.1f} pts em {mins} min")
             if an["mov"] < 0:
                 avisos.append("mercado indo contra: a referência subiu (exige EV maior)")
             if len(evs) >= 2:
@@ -646,10 +701,17 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None, hist=None, a
                     "ref_linha": ref["linha"], "ref_a": a, "ref_a0": a0, "ref_b": b, "vig": vig, "avisos": avisos, **an}
             item["onde"] = onde_clicar(item)
             if hist is not None:
-                vivos.add(marca_parada(item, hist, agora or time.time()))
+                vivos.add(marca_parada(item, hist, agora))
+            # casa em atraso confirmado (a referência andou a nosso favor e a casa ficou parada):
+            # vira força alta mesmo com uma referência só, desde que a linha não seja estimada e ninguém discorde
+            if (item.get("parada") and not an["estim"] and an["mov"] >= 0 and item["f"] < 3
+                    and not (len(evs) >= 2 and min(evs.values()) < 0) and item["ev_min"] < 9):
+                item["ev_min"] -= {2: 0.06, 1: 0.09}[item["f"]] - 0.04
+                item["f"], item["mult"] = 3, 1
+                item["avisos"].insert(1, "força alta por atraso confirmado da casa")
             if todos is not None:
                 todos.append(item)
-            if an["ev"] >= an["ev_min"]:
+            if item["ev"] >= item["ev_min"]:
                 achados.append(item)
     if hist is not None:
         for k in list(hist):
@@ -891,7 +953,8 @@ def ciclo(cfg, estado):
         log(f"{nome}: {status[nome]}")
     todos = []
     agora = time.time()
-    achados = comparar(pin + fd, ofertas, estado["abertura"], todos, cfg, estado.setdefault("casa_hist", {}), agora)
+    registrar_refs(estado, pin + fd, agora)
+    achados = comparar(pin + fd, ofertas, estado["abertura"], todos, cfg, estado.setdefault("casa_hist", {}), agora, estado)
     hs = [horas_ate(p["inicio"]) for p in pin + fd]
     hs = [h for h in hs if h is not None and h > 0]
     estado["prox_jogo_h"] = min(hs) if hs else None
