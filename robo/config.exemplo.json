@@ -9,7 +9,11 @@
     "horas_min": 1,
     "horas_max": 6,
     "odd_max": 0,
-    "casas_fora": []
+    "casas_fora": [],
+    "lados": [
+      "Menos de"
+    ],
+    "exigir_movimento": true
   },
   "casas": {
     "betrebels": {
@@ -58,6 +62,7 @@
   "github": {
     "repo": "raizer1199/odds-desreguladas"
   },
-  "odd_min": 1.01,
-  "odd_max": 1000
+  "odd_min": 1.25,
+  "odd_max": 1000,
+  "alerta_forca_min": 2
 }

@@ -569,7 +569,7 @@ def onde_clicar(x):
 # Guarda, para cada jogador/estatística em cada referência, a chance justa (sem margem) ao longo do tempo.
 # Mede o movimento em chance real, então pega também quando a referência troca de linha (ex.: 3,5 -> 2,5).
 JANELA_MOV = 90 * 60   # compara com o que a referência dizia há até 90 min
-LIMIAR_MOV = 0.015     # 1,5 ponto de chance = movimento de verdade
+LIMIAR_MOV = 0.0075    # 0,75 ponto de chance ≈ queda de 0,03 na odd perto de 2,00 (o "Fixed Limit")
 
 
 def registrar_refs(estado, refs, agora):
@@ -996,7 +996,9 @@ def ciclo(cfg, estado):
         if (x["ev"] * 100 < float(fa.get("ev_min_pct", 0))
                 or (h is not None and not float(fa.get("horas_min", 0)) <= h <= float(fa.get("horas_max", 12)))
                 or (float(fa.get("odd_max", 0)) > 0 and x["odd"] > float(fa["odd_max"]))
-                or x["casa"] in fa.get("casas_fora", [])):
+                or x["casa"] in fa.get("casas_fora", [])
+                or (fa.get("lados") and x["lado"] not in fa["lados"])  # ex.: só "Menos de" (under)
+                or (fa.get("exigir_movimento") and not (x.get("mov", 0) > 0 or x.get("parada")))):  # a referência tem que ter caído
             continue  # fora do filtro escolhido: aparece no site, mas não vai para o Telegram
         if novos >= int(cfg.get("max_alertas_por_ciclo", 5)):
             break  # as próximas ficam para o ciclo seguinte (sem spam)
