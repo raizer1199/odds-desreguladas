@@ -822,7 +822,8 @@ def mensagem(x, pos, st, banca):
 
 
 def tg(cfg, metodo, dados):
-    return http_json(f"https://api.telegram.org/bot{cfg['telegram_token']}/{metodo}", data=dados)
+    return http_json(f"https://api.telegram.org/bot{cfg['telegram_token']}/{metodo}", data=dados,
+                     timeout=int(dados.get("timeout", 0)) + 15)
 
 
 def chat_id(cfg):
@@ -850,8 +851,81 @@ def chat_id(cfg):
     return cfg["telegram_chat_id"]
 
 
-def enviar(cfg, texto):
-    tg(cfg, "sendMessage", {"chat_id": chat_id(cfg), "text": texto, "parse_mode": "HTML", "disable_web_page_preview": True})
+def enviar(cfg, texto, botoes=None):
+    d = {"chat_id": chat_id(cfg), "text": texto, "parse_mode": "HTML", "disable_web_page_preview": True}
+    if botoes:
+        d["reply_markup"] = {"inline_keyboard": botoes}
+    return tg(cfg, "sendMessage", d)
+
+
+# ---------------------------------------------------------------- botão "Fiz a aposta"
+# O alerta leva um botão. Ao tocar, a aposta (odd e stake indicadas) vai para a caderneta:
+# fica em estado["apostas_tg"], que é publicada junto com os dados e o site junta na caderneta.
+def botoes_alerta(x, aid, st, registrada=False):
+    linhas = []
+    if x.get("link", "").startswith("https://"):
+        linhas.append([{"text": f"👉 Abrir na {x['casa']}", "url": x["link"]}])
+    if registrada:
+        linhas.append([{"text": "✅ Registrada na caderneta", "callback_data": "ok"}])
+    else:
+        linhas.append([{"text": f"✅ Fiz a aposta · R$ {br(st)} @ {br(x['odd'])}", "callback_data": f"ap|{aid}"}])
+    return linhas
+
+
+def processar_telegram(cfg, estado, espera=0):
+    """Lê os toques nos botões (espera até `espera` s por eles) e registra as apostas."""
+    try:
+        r = tg(cfg, "getUpdates", {"offset": estado.get("tg_offset", 0), "timeout": int(espera),
+                                   "allowed_updates": ["callback_query"]})
+    except Exception as ex:  # noqa: BLE001
+        log("telegram: erro lendo botões", str(ex)[:80])
+        time.sleep(min(espera, 5))
+        return
+    info, regs = estado.setdefault("alertas_info", {}), estado.setdefault("apostas_tg", [])
+    for u in r.get("result", []):
+        estado["tg_offset"] = u["update_id"] + 1
+        q = u.get("callback_query")
+        if not q:
+            continue
+        dado, msg, texto = q.get("data", ""), q.get("message") or {}, "Ok"
+        if dado.startswith("ap|"):
+            aid = dado[3:]
+            x = info.get(aid)
+            if not x:
+                texto = "Alerta antigo: registre pelo site."
+            elif any(a["id"] == "tg" + aid for a in regs):
+                texto = "Essa aposta já está na caderneta."
+            else:
+                regs.append({**x, "id": "tg" + aid, "criado": int(time.time() * 1000), "res": "pendente", "fech": 0})
+                texto = f"Registrada: R$ {br(x['stake'])} @ {br(x['odd'])} na {x['casa']}"
+                log("aposta registrada pelo Telegram:", x["jogador"], x["lado"], x["linha"], x["stat"], x["casa"])
+                try:
+                    tg(cfg, "editMessageReplyMarkup", {"chat_id": msg["chat"]["id"], "message_id": msg["message_id"],
+                                                       "reply_markup": {"inline_keyboard": botoes_alerta(x, aid, x["stake"], True)}})
+                except Exception:  # noqa: BLE001
+                    pass
+        try:
+            tg(cfg, "answerCallbackQuery", {"callback_query_id": q["id"], "text": texto})
+        except Exception:  # noqa: BLE001
+            pass  # toque antigo: o Telegram não aceita mais resposta
+    estado["apostas_tg"] = regs[-300:]
+    agora = time.time()
+    for k in [k for k, v in info.items() if agora - v.get("t", 0) > 36 * 3600]:
+        del info[k]
+    salvar(ESTADO_PATH, estado)
+
+
+def esperar(cfg, estado, segundos, pode_enviar):
+    """Espera até a próxima checagem; com Telegram ligado, registra os toques na hora."""
+    fim = time.time() + segundos
+    while True:
+        falta = fim - time.time()
+        if falta <= 1:
+            return
+        if pode_enviar:
+            processar_telegram(cfg, estado, min(25, falta))
+        else:
+            time.sleep(falta)
 
 
 # ---------------------------------------------------------------- ciclo
@@ -1012,7 +1086,12 @@ def ciclo(cfg, estado):
             # sem token: só mostra no painel, sem gastar a banca do dia nem marcar como avisado
             log(f"[sem token, não enviado] {x['casa']} {x['jogador']} {x['lado']} {x['linha']} {x['stat']} @{x['odd']} EV {pct(x['ev'])}")
             continue
-        enviar(cfg, mensagem(x, pos, st, banca))
+        aid = format(int(time.time() * 1000) % 10**10, "x") + format(pos, "x")
+        estado.setdefault("alertas_info", {})[aid] = {
+            "t": time.time(), "jogador": x["jogador"], "stat": x["stat"], "lado": x["lado"], "linha": x["linha"],
+            "casa": x["casa"], "odd": x["odd"], "stake": st, "inicio": x["inicio"], "jogo": x["jogo"], "link": x.get("link", ""),
+            "ev": x["ev"], "justa": x["justa"], "forca": x["f"], "h": round(horas_ate(x["inicio"]) or 0, 1)}
+        enviar(cfg, mensagem(x, pos, st, banca), botoes_alerta(x, aid, st))
         estado["alertados"][chave] = x["odd"]
         if st and not ant:
             estado["usado_dia"] += st
@@ -1050,7 +1129,7 @@ def ciclo(cfg, estado):
              "cobertura": cobertura(todos),
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
              "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "forca_min": int(cfg.get("alerta_forca_min", 3)),
-             "lab": estado.get("lab", []),
+             "lab": estado.get("lab", []), "apostas_tg": estado.get("apostas_tg", []),
              "refs": [{"j": k[0], "s": k[1], "l": k[2], "p": round(v, 4)} for k, v in pj.items()],
              "resultados": [{"inicio": g["inicio"], "times": g["times"], "j": g["j"]} for g in estado.get("jogos", {}).values()]}
     try:
@@ -1384,7 +1463,7 @@ def main():
             espera = min(espera, int(cfg.get("intervalo_noticia_seg", 30)))  # saiu lesão: modo rápido
         if fim and time.time() + espera > fim:
             break
-        time.sleep(espera)
+        esperar(cfg, estado, espera, not sem_token)
 
 
 if __name__ == "__main__":
