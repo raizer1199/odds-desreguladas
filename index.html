@@ -190,8 +190,13 @@ function cardSinal(x){const st=stakeDe(x),min=x.justa*(1+(x.ev_min||0.04)),k=cha
      <button class="btn reg" type="button">Registrar aposta</button></div>
    ${x.onde?`<div class="onde"><b>Onde clicar:</b> ${esc(x.onde)} @${od(x.odd)}</div>`:''}</div>`;}
 const chave=x=>`${x.casa}|${nrm(x.jogador)}|${x.stat}|${x.lado}|${x.linha}`;
+const FLT_PAD={ev:0,hmin:0,hmax:12,omax:0,casas:{}};
+function filtro(){return {...FLT_PAD,...lsG('od_filtro',{})};}
+function passaFiltro(x){const f=filtro(),h=ts(x.inicio)?(ts(x.inicio)-agora())/3600:null;
+  if(f.casas[x.casa]===false)return false;if((x.ev||0)*100<f.ev)return false;
+  if(h!=null&&(h<f.hmin||h>f.hmax))return false;if(f.omax>0&&x.odd>f.omax)return false;return true;}
 function pgHoje(){
-  const fmin=D.forca_min||3,ok=D.oportunidades.filter(x=>conta(x.casa).st!=='blk'),conf=ok.filter(x=>x.f>=fmin),obs=ok.filter(x=>x.f<fmin);
+  const fmin=D.forca_min||3,ok0=D.oportunidades.filter(x=>conta(x.casa).st!=='blk'),ok=ok0.filter(passaFiltro),escond=ok0.length-ok.length,conf=ok.filter(x=>x.f>=fmin),obs=ok.filter(x=>x.f<fmin);
   const hj=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()),sem=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()-6*86400),pend=apostas.filter(a=>a.res==='pendente');
   const soma=l=>l.reduce((s,a)=>s+lucroAp(a),0),b=bancaAtual();
   let novas=0;conf.forEach(x=>{if(!primeira&&!vistos.has(chave(x)))novas++;});if(novas&&lsG('od_som',true))bip();
@@ -201,7 +206,7 @@ function pgHoje(){
    <div><div class="kl">Semana</div><div class="kv ${soma(sem)>=0?'pos':'neg'}">${brl(soma(sem))}</div><div class="ks">últimos 7 dias</div></div>
    <div><div class="kl">Banca</div><div class="kv">${brl(b)}</div><div class="ks">começou com ${brl(bancaIni())} · unidade ${brl(b/100)}</div></div>
    <div><div class="kl">Em jogo</div><div class="kv">${pend.length}</div><div class="ks">${brl(pend.reduce((s,a)=>s+(+a.stake||0),0))} esperando resultado</div></div></div>
-  <h2>Odds desreguladas <small>${conf.length} confirmada(s)</small></h2>
+  <h2>Odds desreguladas <small>${conf.length} confirmada(s)${escond?` · ${escond} escondida(s) pelos <a href="#gestao">filtros</a>`:''}</small></h2>
   ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>Nenhuma odd confirmada agora</b>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.${obs.length?` Há ${obs.length} em observação abaixo (sinal ainda fraco).`:''}</div>`}
   ${obs.length?`<h2>Em observação <small>têm valor, mas o sinal ainda não é forte · não vão para o Telegram</small></h2><div class="box"><table><tr><th>Jogador</th><th>Aposta</th><th>Casa</th><th class="n">Ref.</th><th class="n">Casa</th><th class="n">Dif.</th><th>Motivo</th></tr>
    ${obs.map(x=>`<tr><td><b>${esc(x.jogador)}</b><div class="mut" style="font-size:12px">${esc(x.jogo)} · ${hora(x.inicio)}</div></td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${esc(x.casa)}</td><td class="n">${od(x.justa)}</td><td class="n">${od(x.odd)}</td><td class="n pos">${pc(x.ev)}</td><td class="mut" style="font-size:12px">${esc(FORCA[x.f])}${(x.avisos||[]).filter(a=>/contra|discordam|cedo|estimad/.test(a)).map(a=>' · '+esc(a.split(':')[0])).join('')}</td></tr>`).join('')}</table></div>`:''}
@@ -316,6 +321,10 @@ function pgGestao(){const casas=[...new Set([...Object.keys(D.status||{}).filter
    <label>Banca atual<input disabled value="${brl(bancaAtual())}"></label><label>Unidade (1%)<input disabled value="${brl(bancaAtual()/100)}"></label></div>
    <p class="mut" style="font-size:12.5px">O robô do Telegram calcula a stake com ${brl(D.banca_robo||150)}. Deixe igual aqui para os valores baterem.</p>
    <div class="ex" style="font-size:13px"><b>Regras de stake (iguais às do robô)</b><br>¼ de Kelly, no máximo 1% da banca por aposta · 1,5% por jogador · 3% por jogo · 8% por dia. Força média vale ¾ e força baixa ½ da stake. Valores redondos para parecer apostador comum.</div></div>
+  ${(()=>{const f=filtro();return `<div class="box" style="margin-top:16px"><div class="kl">Filtros das linhas</div><p class="mut" style="font-size:12.5px;margin:6px 0 0">O que aparece no seu Hoje. Não muda os alertas do Telegram.</p>
+   <div class="form" style="margin-top:10px"><label>EV mínimo (%)<input id="fEv" inputmode="decimal" value="${f.ev}"></label><label>Mín. horas antes<input id="fHmin" inputmode="decimal" value="${f.hmin}"></label><label>Máx. horas antes<input id="fHmax" inputmode="decimal" value="${f.hmax}"></label><label>Odd máxima (0 = sem limite)<input id="fOmax" inputmode="decimal" value="${String(f.omax).replace('.',',')}"></label></div>
+   <div class="kl" style="margin-top:12px">Casas</div><div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:6px">${casas.map(c=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="fc" data-c="${esc(c)}" ${f.casas[c]===false?'':'checked'}> ${esc(c)}</label>`).join('')}</div>
+   <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" id="fSalvar" type="button">Salvar filtros</button><button class="btn" id="fLimpar" type="button">Limpar</button></div></div>`;})()}
   <div class="box" style="margin-top:16px"><div class="kl">Minhas contas nas casas</div><table style="margin-top:6px"><tr><th>Casa</th><th>Situação</th><th>Stake máxima (se limitada)</th></tr>
    ${casas.map(c=>{const k=conta(c);return `<tr data-c="${esc(c)}"><td><b>${esc(c)}</b></td><td><select class="cs">${[['ok','Normal'],['lim','Limitada'],['blk','Bloqueada (esconder)']].map(([v,t])=>`<option value="${v}"${k.st===v?' selected':''}>${t}</option>`).join('')}</select></td><td><input class="cm" inputmode="decimal" value="${k.max||''}" ${k.st==='lim'?'':'disabled'} placeholder="R$"></td></tr>`;}).join('')}</table></div>
   <div class="box" style="margin-top:16px"><div class="kl">Preferências</div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="gSom" ${lsG('od_som',true)?'checked':''}> Tocar um som quando aparecer odd confirmada (com a página aberta)</label>
@@ -324,6 +333,10 @@ function ligarGestao(){$('gBanca').onchange=e=>{const v=num(e.target.value);if(v
   document.querySelectorAll('tr[data-c]').forEach(tr=>{const c=tr.dataset.c;tr.querySelector('.cs').onchange=e=>{contas[c]={...conta(c),st:e.target.value};lsS('od_contas',contas);render();};
     tr.querySelector('.cm').onchange=e=>{contas[c]={...conta(c),max:num(e.target.value)||0};lsS('od_contas',contas);};});
   $('gSom').onchange=e=>lsS('od_som',e.target.checked);
+  const nv=(id,d)=>{const v=parseFloat($(id).value.trim().replace(',','.'));return isNaN(v)?d:v;};
+  $('fSalvar').onclick=()=>{const casas={};document.querySelectorAll('.fc').forEach(c=>{if(!c.checked)casas[c.dataset.c]=false;});
+    lsS('od_filtro',{ev:nv('fEv',0),hmin:nv('fHmin',0),hmax:nv('fHmax',FLT_PAD.hmax),omax:nv('fOmax',0),casas});alert('Filtros salvos.');render();};
+  $('fLimpar').onclick=()=>{lsS('od_filtro',{});render();};
   $('gExp').onclick=()=>{const el=document.createElement('a');el.href=URL.createObjectURL(new Blob([JSON.stringify({apostas,banca:lsG('od_banca',0),contas},null,1)],{type:'application/json'}));el.download='backup-odds.json';el.click();};
   $('gImp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(Array.isArray(j.apostas)){apostas=j.apostas;salvarAp();}if(j.banca)lsS('od_banca',j.banca);if(j.contas){contas=j.contas;lsS('od_contas',contas);}render();alert('Backup restaurado.');}catch(err){alert('Arquivo inválido.');}};}
 
