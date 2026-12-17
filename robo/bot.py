@@ -642,8 +642,11 @@ def tg(cfg, metodo, dados):
 def chat_id(cfg):
     if cfg.get("telegram_chat_id"):
         return cfg["telegram_chat_id"]
-    r = tg(cfg, "getUpdates", {})
-    msgs = [u.get("message") for u in r.get("result", []) if u.get("message")]
+    r = tg(cfg, "getUpdates", {"allowed_updates": ["message", "my_chat_member", "channel_post", "edited_message"]})
+    res = r.get("result", [])
+    log("telegram getUpdates:", r.get("ok"), len(res), "atualizações, tipos:", sorted({k for u in res for k in u if k != "update_id"}))
+    msgs = [u.get("message") or u.get("edited_message") or u.get("channel_post") for u in res]
+    msgs = [m for m in msgs if m] or [{"chat": u["my_chat_member"]["chat"]} for u in res if u.get("my_chat_member")]
     if not msgs:
         try:
             nome = "@" + tg(cfg, "getMe", {})["result"]["username"]
