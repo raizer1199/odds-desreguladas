@@ -1,7 +1,7 @@
 {
   "telegram_token": "COLE_AQUI_O_TOKEN_DO_BOTFATHER",
   "telegram_chat_id": null,
-  "banca": 1000,
+  "banca": 150,
   "intervalo_seg": 120,
   "max_alertas_por_ciclo": 5,
   "casas": {

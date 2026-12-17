@@ -208,7 +208,7 @@ def stake(a, odd, banca, usado_jogo, usado_dia, usado_jogador=0, maximo=None):
         s = min(s, float(maximo))
     if s < max(1, banca / 400):
         return 0
-    return 5 * math.floor(s / 5) if s >= 20 else math.floor(s)
+    return 5 * math.floor(s / 5) if s >= 20 else (math.floor(s) if s >= 5 else math.floor(s * 2) / 2)  # banca pequena: aceita R$ 0,50
 
 
 # ---------------------------------------------------------------- Pinnacle
