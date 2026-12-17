@@ -849,6 +849,13 @@ def ciclo(cfg, estado):
             continue  # já avisado e a odd não melhorou
         if x["f"] < int(cfg.get("alerta_forca_min", 3)):
             continue  # no Telegram só vão os sinais confirmados (força alta)
+        fa = cfg.get("filtro_alertas") or {}  # mesmos filtros do site (Gestão → Filtros das linhas)
+        h = horas_ate(x["inicio"])
+        if (x["ev"] * 100 < float(fa.get("ev_min_pct", 0))
+                or (h is not None and not float(fa.get("horas_min", 0)) <= h <= float(fa.get("horas_max", 12)))
+                or (float(fa.get("odd_max", 0)) > 0 and x["odd"] > float(fa["odd_max"]))
+                or x["casa"] in fa.get("casas_fora", [])):
+            continue  # fora do filtro escolhido: aparece no site, mas não vai para o Telegram
         if novos >= int(cfg.get("max_alertas_por_ciclo", 5)):
             break  # as próximas ficam para o ciclo seguinte (sem spam)
         jog = norm(x["jogador"])

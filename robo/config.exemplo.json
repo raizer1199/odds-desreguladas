@@ -4,6 +4,7 @@
   "banca": 150,
   "intervalo_seg": 120,
   "max_alertas_por_ciclo": 5,
+  "filtro_alertas": {"ev_min_pct": 10, "horas_min": 1, "horas_max": 6, "odd_max": 0, "casas_fora": []},
   "casas": {
     "betrebels": {
       "ativo": false,
