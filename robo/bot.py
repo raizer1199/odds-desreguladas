@@ -822,6 +822,13 @@ def ciclo(cfg, estado):
     hs = [horas_ate(p["inicio"]) for p in pin + fd]
     hs = [h for h in hs if h is not None and h > 0]
     estado["prox_jogo_h"] = min(hs) if hs else None
+    pj = {}
+    try:
+        pj = lab_registrar(estado, achados, pin + fd, agora)
+        buscar_resultados(estado, agora)
+        lab_liquidar(estado, agora)
+    except Exception as ex:  # noqa: BLE001
+        log("laboratório:", str(ex)[:150])
     visto = estado.setdefault("visto", {})
     ativos = set()
     for x in achados:  # há quanto tempo a odd está desregulada
@@ -891,12 +898,150 @@ def ciclo(cfg, estado):
     dados = {"atualizado": time.time(), "status": status, "oportunidades": achados, "cruzadas": cruz,
              "cobertura": cobertura(todos),
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
-             "pinnacle": pin, "tg": pode_enviar}
+             "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "forca_min": int(cfg.get("alerta_forca_min", 3)),
+             "lab": estado.get("lab", []),
+             "refs": [{"j": k[0], "s": k[1], "l": k[2], "p": round(v, 4)} for k, v in pj.items()],
+             "resultados": [{"inicio": g["inicio"], "times": g["times"], "j": g["j"]} for g in estado.get("jogos", {}).values()]}
     try:
         publicar_github(cfg, dados)
     except Exception as ex:  # noqa: BLE001
         log("github: não publicou", str(ex)[:200])
     return dados
+
+
+# ---------------------------------------------------------------- laboratório (apostas de papel) + resultados ESPN
+# Cada linha que passa na peneira vira uma "aposta de papel" de 1 unidade, mesmo que você não aposte.
+# Depois do jogo o resultado vem do box score da ESPN. Assim dá para medir se o método se paga e em que condições.
+ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/"
+STAT_ESPN = {"Pontos": ("points",), "Rebotes": ("rebounds",), "Assistências": ("assists",), "Cestas de 3": ("threes",),
+             "Pts+Reb+Ast": ("points", "rebounds", "assists"), "Pts+Reb": ("points", "rebounds"),
+             "Pts+Ast": ("points", "assists"), "Reb+Ast": ("rebounds", "assists")}
+
+
+def ts(iso):
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def justas_atuais(refs):
+    """Chance do 'Mais de' por (jogador, stat, linha): média das fontes (Pinnacle/FanDuel), sem margem."""
+    acc = {}
+    for r in refs:
+        if r.get("over", 0) > 1 and r.get("under", 0) > 1:
+            acc.setdefault((norm(r["jogador"]), r["stat"], float(r["linha"])), []).append(devig(r["over"], r["under"]))
+    return {k: sum(v) / len(v) for k, v in acc.items()}
+
+
+def lab_registrar(estado, achados, refs, agora):
+    lab = estado.setdefault("lab", [])
+    idx = {l["k"]: l for l in lab}
+    for x in achados:
+        t0 = ts(x["inicio"])
+        if t0 is None or t0 <= agora:
+            continue
+        k = f'{x["casa"]}|{norm(x["jogador"])}|{x["stat"]}|{x["lado"]}|{x["linha"]}|{str(x["inicio"])[:10]}'
+        if k in idx:
+            idx[k]["odd_max"] = max(idx[k].get("odd_max", 0), x["odd"])
+            continue
+        l = {"k": k, "casa": x["casa"], "jogador": x["jogador"], "stat": x["stat"], "lado": x["lado"], "linha": x["linha"],
+             "odd": x["odd"], "odd_max": x["odd"], "justa": round(x["justa"], 3), "ev": round(x["ev"], 4), "f": x["f"],
+             "parada": bool(x.get("parada")), "inicio": x["inicio"], "jogo": x["jogo"], "visto": int(agora),
+             "h": round((t0 - agora) / 3600, 2), "res": "pendente"}
+        lab.append(l)
+        idx[k] = l
+    pj = justas_atuais(refs)
+    for l in lab:  # odd justa no fechamento (CLV): o último valor antes do jogo começar
+        t0 = ts(l["inicio"])
+        if l["res"] == "pendente" and t0 and t0 > agora:
+            p = pj.get((norm(l["jogador"]), l["stat"], float(l["linha"])))
+            if p:
+                l["justa_fech"] = round(1 / (p if l["lado"] == "Mais de" else 1 - p), 3)
+    estado["lab"] = [l for l in lab if (ts(l["inicio"]) or agora) > agora - 45 * 86400]
+    return pj
+
+
+def buscar_resultados(estado, agora):
+    """Box score dos jogos terminados (ESPN), no máximo a cada 20 min."""
+    jogos = estado.setdefault("jogos", {})
+    if agora - estado.get("res_checado", 0) < 1200:
+        return
+    estado["res_checado"] = agora
+    datas = {time.strftime("%Y%m%d", time.gmtime(agora - 5 * 3600 - d * 86400)) for d in (0, 1)}
+    for l in estado.get("lab", []):
+        t0 = ts(l["inicio"])
+        if l["res"] == "pendente" and t0 and agora - t0 > 2.5 * 3600:
+            datas.add(time.strftime("%Y%m%d", time.gmtime(t0 - 5 * 3600)))
+    for d in sorted(datas)[-4:]:
+        try:
+            evs = http_json(ESPN + "scoreboard?dates=" + d).get("events", [])
+        except Exception as ex:  # noqa: BLE001
+            log("espn:", d, str(ex)[:80])
+            continue
+        for e in evs:
+            if e["id"] in jogos or not e.get("status", {}).get("type", {}).get("completed"):
+                continue
+            try:
+                sm = http_json(ESPN + "summary?event=" + e["id"])
+            except Exception:  # noqa: BLE001
+                continue
+            js = {}
+            for time_ in sm.get("boxscore", {}).get("players", []):
+                for bloco in time_.get("statistics", [])[:1]:
+                    ks = bloco.get("keys", [])
+                    pos = {k: i for i, k in enumerate(ks)}
+                    for a in bloco.get("athletes", []):
+                        st = a.get("stats") or []
+                        def v(chave):
+                            i = pos.get(chave)
+                            try:
+                                return int(str(st[i]).split("-")[0]) if i is not None and i < len(st) else 0
+                            except ValueError:
+                                return 0
+                        jogou = bool(st) and not a.get("didNotPlay") and v("minutes") > 0
+                        js[norm(a["athlete"]["displayName"])] = {
+                            "points": v("points"), "rebounds": v("rebounds"), "assists": v("assists"),
+                            "threes": v("threePointFieldGoalsMade-threePointFieldGoalsAttempted"), "jogou": jogou}
+            times = [c["team"]["displayName"] for c in e["competitions"][0]["competitors"]]
+            jogos[e["id"]] = {"inicio": e["date"], "times": times, "j": js}
+            log(f"espn: resultado de {' x '.join(times)} ({len(js)} jogadores)")
+    for gid in [g for g, v in jogos.items() if (ts(v["inicio"]) or agora) < agora - 10 * 86400]:
+        del jogos[gid]
+
+
+def achar_jogador(jogos, inicio, jogador):
+    t0, n = ts(inicio), norm(jogador)
+    for g in jogos.values():
+        tg_ = ts(g["inicio"])
+        if t0 and tg_ and abs(tg_ - t0) < 4 * 3600 and n in g["j"]:
+            return g["j"][n]
+    return None
+
+
+def liquidar(aposta, js):
+    """Devolve (resultado, valor) de uma aposta Mais/Menos com o box score do jogador."""
+    if not js["jogou"]:
+        return "anulada", None
+    v = sum(js[c] for c in STAT_ESPN.get(aposta["stat"], ("points",)))
+    if v == aposta["linha"]:
+        return "devolvida", v
+    ganhou = v > aposta["linha"] if aposta["lado"] == "Mais de" else v < aposta["linha"]
+    return ("ganhou" if ganhou else "perdeu"), v
+
+
+def lab_liquidar(estado, agora):
+    for l in estado.get("lab", []):
+        t0 = ts(l["inicio"])
+        if l["res"] != "pendente" or not t0 or agora - t0 < 2.5 * 3600:
+            continue
+        js = achar_jogador(estado.get("jogos", {}), l["inicio"], l["jogador"])
+        if js is None:
+            if agora - t0 > 36 * 3600:
+                l["res"] = "sem dados"  # nome diferente na ESPN ou jogo adiado
+            continue
+        l["res"], l["valor"] = liquidar(l, js)
+        l["lucro"] = round(l["odd"] - 1, 3) if l["res"] == "ganhou" else -1 if l["res"] == "perdeu" else 0
 
 
 # ---------------------------------------------------------------- site no GitHub Pages

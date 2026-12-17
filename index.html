@@ -1,358 +1,358 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Odds Desreguladas</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eef1f5,#0b1220);--card:light-dark(#fff,#141c2b);--ink:light-dark(#111827,#e7edf5);--mut:light-dark(#5b6576,#94a1b4);--line:light-dark(#dfe4eb,#263247);--val:light-dark(#0a7d43,#3cc47c);--bad:light-dark(#b4372a,#f07a66);--amber:light-dark(#c98a2b,#e0a548)}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1240px;margin:0 auto;padding:28px 16px 56px}
-.k{font-size:13px;font-weight:600;color:var(--mut)}
-h2{font:600 24px/1.2 Outfit,sans-serif;margin:0}
-.why{font-size:14px;color:var(--mut);margin:4px 0 14px;max-width:70ch}
-.top{display:grid;gap:24px;align-items:center;margin-bottom:28px}
-@media(min-width:900px){.top{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
-.big{font:700 clamp(56px,7vw,100px)/1 Outfit,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:10px 0 14px;color:var(--mut)}
-.big.up{color:var(--val)}.big.down{color:var(--bad)}
-.st{display:grid;gap:6px;font-size:17px;color:var(--mut)}.st b{color:var(--ink)}
-.panel{background:var(--card);border-radius:14px;padding:18px 20px}
-.legend{display:flex;gap:22px;font-size:14px;color:var(--mut);margin-bottom:8px}
-.ln{display:inline-block;width:24px;border-top:2px solid var(--ink);vertical-align:middle;margin-right:6px}.ln.d{border-top-style:dashed;border-color:var(--mut)}
-.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.bank{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:20px;align-items:center;background:var(--card);border-radius:14px;padding:18px 22px;margin-bottom:28px}
-@media(max-width:1000px){.bank{grid-template-columns:1fr 1fr}}
-.bank .v{font:700 26px/1.1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
-input,select,button{font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
-.bank input{width:130px;font:700 20px Outfit,sans-serif}
-button{cursor:pointer}
-.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 4px}.bar i{display:block;height:100%;background:var(--val)}
-.sm{font-size:13px;color:var(--mut)}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:32px}
-.steps div{background:var(--card);border-radius:12px;padding:14px 16px;font-size:14px;color:var(--mut)}
-.steps b{display:block;color:var(--ink);font:600 16px Outfit,sans-serif;margin-bottom:2px}
-.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
-.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.ctl label{display:block;font-size:12px;color:var(--mut)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
-.chip{background:var(--card);border-radius:99px;padding:4px 12px;font-size:13px}.chip b{font-weight:600}.chip.err{color:var(--bad)}
-.cards{display:grid;gap:12px}
-.card{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.6fr) minmax(0,.8fr) minmax(0,.9fr);gap:12px 24px;align-items:center;background:var(--card);border-left:5px solid var(--amber);border-radius:12px;padding:16px 22px}
-@media(max-width:760px){.card{grid-template-columns:1fr 1fr}.card>div:first-child,.acts,.expl{grid-column:1/-1}}
-.rk{font:700 28px/1 Outfit,sans-serif;color:var(--mut);margin-right:12px}
-.pl{font:600 21px/1.2 Outfit,sans-serif}.mk{font-weight:600;margin-top:2px}.mk span{font-weight:400;color:var(--mut)}
-.gm{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--mut);margin-top:6px}
-.odd{font:700 40px/1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
-.bk{font-weight:600;color:var(--mut)}.ev{color:var(--val);font-weight:700}
-.warn{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;margin-top:3px;color:var(--amber)}
-.force{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:1px 9px;margin-left:6px}
-.f3{background:color-mix(in srgb,var(--val) 16%,transparent);color:var(--val)}.f2{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}.f1{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
-.stake{font:700 26px/1.1 Outfit,sans-serif}.su{font-size:13px;font-weight:600;color:var(--mut)}
-.acts{display:grid;gap:6px}
-.acts a{display:block;text-align:center;border:1.5px solid var(--ink);border-radius:8px;padding:10px;color:var(--ink);font:700 13px/1.25 Outfit,sans-serif;text-decoration:none}
-.acts button{background:none;border:0;text-decoration:underline;font-size:14px;padding:4px}
-.expl{grid-column:1/-1;font-size:13.5px;color:var(--mut);border-top:1px solid var(--line);padding-top:10px}
-.new{font-size:11px;font-weight:700;color:#fff;background:var(--bad);border-radius:99px;padding:1px 8px;margin-left:8px;vertical-align:4px}
-section{margin-bottom:36px}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;background:var(--card);border-radius:12px;overflow:hidden}
-th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th{font-size:12px;color:var(--mut);font-weight:600}
-th:first-child,td:first-child{text-align:left;white-space:normal}
-td input{width:80px;padding:4px 6px}td select{padding:4px 6px}
-.pos{color:var(--val);font-weight:600}.neg{color:var(--bad)}
-details{background:var(--card);border-radius:12px;padding:14px 20px;margin-bottom:12px}
-summary{cursor:pointer;font:600 17px Outfit,sans-serif}
-.rules{margin:10px 0 0;padding-left:20px;font-size:14.5px;color:var(--mut);display:grid;gap:6px}.rules b{color:var(--ink)}
-.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}.calc label{display:block;font-size:12px;color:var(--mut)}.calc input,.calc select{width:100%}
-#cres{margin-top:12px}
-.empty{background:var(--card);border-radius:12px;padding:20px;color:var(--mut)}
-.chk{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:12.5px;color:var(--mut)}.chk span::before{content:"☐ ";color:var(--ink)}
-.tag{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;margin:4px 6px 0 0;background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber)}
-.tag.ok{background:color-mix(in srgb,var(--val) 14%,transparent);color:var(--val)}
-.grid2{display:grid;gap:12px}@media(min-width:900px){.grid2{grid-template-columns:1fr 1fr}}
-.contas{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:10px}.contas div{background:var(--bg);border-radius:10px;padding:10px 12px}.contas b{display:block;margin-bottom:6px}.contas input{width:90px}
-.amostra{margin:4px 0 14px}
-</style></head><body>
-<div class="wrap">
-
-<div class="top">
-  <div>
-    <div class="k">Caderneta de apostas · NBA props</div>
-    <div id="big" class="big">0,00</div>
-    <div id="st" class="st"></div>
+:root{--bg:#0b1220;--pn:#111a2c;--pn2:#162238;--ln:#22304a;--tx:#e8edf6;--mut:#8b98b0;--ac:#f5a524;--ok:#22b07d;--bad:#e5534b;--warn:#e0b341;--blue:#6aa8ff}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 Inter,system-ui,sans-serif}
+a{color:var(--blue)}button,input,select{font:inherit;color:inherit}
+.app{display:flex;min-height:100vh}
+nav.side{width:220px;flex:none;background:#0d1626;border-right:1px solid var(--ln);padding:20px 14px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.logo{font:32px/1 "Bebas Neue";letter-spacing:.5px;margin:0 8px 26px}.logo b{color:var(--ac);font-weight:400}
+.nav a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:9px;color:var(--mut);text-decoration:none;font-weight:500;margin-bottom:4px;border-left:3px solid transparent}
+.nav a:hover{background:var(--pn);color:var(--tx)}.nav a.on{background:var(--pn2);color:var(--tx);border-left-color:var(--ac)}
+.nav svg{width:17px;height:17px;flex:none}
+.side .rod{margin-top:auto;border-top:1px solid var(--ln);padding:12px 8px 0;font-size:12px;color:var(--mut)}
+main{flex:1;min-width:0;padding:26px 40px 60px;max-width:1240px}
+h1{font:56px/1 "Bebas Neue";margin:0;letter-spacing:.5px}
+h2{font:24px/1 "Bebas Neue";letter-spacing:.5px;margin:30px 0 12px;display:flex;gap:10px;align-items:baseline}h2 small{font:13px Inter;color:var(--mut)}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.sub{color:var(--mut);font-size:13px;max-width:640px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #22b07d33}.dot.off{background:var(--bad);box-shadow:0 0 0 3px #e5534b33}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border:1px solid var(--ln);border-radius:12px;background:var(--pn);overflow:hidden}
+.kpis>div{padding:16px 18px;border-right:1px solid var(--ln)}.kpis>div:last-child{border-right:0}
+.kpis.sep{gap:12px;border:0;background:none}.kpis.sep>div{border:1px solid var(--ln);border-radius:12px;background:var(--pn)}
+.kl{font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--mut);text-transform:uppercase}
+.kv{font:34px/1.15 "Bebas Neue";margin:6px 0 2px}.ks{font-size:12px;color:var(--mut)}
+.pos{color:var(--ok)}.neg{color:var(--bad)}.mut{color:var(--mut)}.mono{font-family:"JetBrains Mono",monospace}
+.box{border:1px solid var(--ln);border-radius:12px;background:var(--pn);padding:18px 20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.empty{border:1px dashed var(--ln);border-radius:12px;padding:34px;text-align:center;color:var(--mut)}.empty b{display:block;font:22px "Bebas Neue";color:var(--tx);letter-spacing:.5px;margin-bottom:4px}
+/* sinais */
+.sig{border:1px solid var(--ln);border-radius:12px;background:var(--pn);padding:16px 18px;display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:18px;align-items:center;margin-bottom:10px}
+.sig.nova{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
+.sig .pl{font-weight:700;font-size:16px}.sig .mk{font-size:15px}.sig .gm{font-size:12px;color:var(--mut)}
+.cmp{display:flex;gap:16px;align-items:flex-end}.cmp .l{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}.cmp .o{font:30px/1 "Bebas Neue"}.cmp .o.big{color:var(--ok)}
+.dif{font:26px/1 "Bebas Neue";color:var(--ok)}.min{font-size:12.5px;margin-top:4px}
+.tags{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:11.5px;padding:2px 8px;border-radius:20px;background:var(--pn2);color:var(--mut);border:1px solid var(--ln)}.tag.hot{color:#ffcf7a;border-color:#6b4f17;background:#2a2112}
+.acts{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:150px}
+.btn{border:1px solid var(--ln);background:var(--pn2);border-radius:9px;padding:8px 14px;cursor:pointer;font-weight:600;text-align:center;text-decoration:none;color:var(--tx)}.btn:hover{border-color:#3a4c6e}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#1a1205}.btn.pri:hover{filter:brightness(1.08)}.btn.sm{padding:4px 10px;font-size:12.5px}
+.stk{font:22px "Bebas Neue";text-align:center}
+.onde{grid-column:1/-1;font-size:12.5px;color:var(--mut);border-top:1px solid var(--ln);padding-top:10px}
+/* tabelas */
+table{width:100%;border-collapse:collapse;font-size:13.5px}th{font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--mut);text-align:left;font-weight:700;padding:8px 10px;border-bottom:1px solid var(--ln)}
+td{padding:9px 10px;border-bottom:1px solid #1b2740;vertical-align:middle}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tabs{display:inline-flex;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:4px;gap:2px;margin:10px 0 14px}.tabs button{border:0;background:none;padding:6px 14px;border-radius:7px;color:var(--mut);cursor:pointer;font-weight:600}.tabs button.on{background:var(--pn2);color:var(--tx)}
+.res{font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px}.res.ganhou{background:#123d2e;color:#5fe0ae}.res.perdeu{background:#3d1717;color:#ff8f88}.res.pendente{background:#2a2f3d;color:var(--mut)}.res.anulada,.res.devolvida{background:#2c2a1a;color:#e8d27a}
+/* barras */
+.bars .row{display:grid;grid-template-columns:130px 1fr 150px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #1b2740}.bars .row:last-child{border:0}
+.track{position:relative;height:16px}.track:before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid #33435f}
+.track i{position:absolute;top:2px;height:12px;border-radius:3px}.track i.p{left:50%;background:var(--ok)}.track i.q{right:50%;background:var(--bad)}
+.bars .v{text-align:right;font-size:12px;color:var(--mut);font-family:"JetBrains Mono",monospace;line-height:1.35}.bars .v b{font-size:13px}
+details summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:8px}
+.chart{width:100%;height:220px}.leg{font-size:12px;color:var(--mut);display:flex;gap:16px;margin:4px 0 8px}.leg i{display:inline-block;width:18px;height:2px;vertical-align:middle;margin-right:6px;background:var(--ac)}.leg i.d{background:none;border-top:2px dashed #8b98b0}
+/* formulários e modal */
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
+input,select{background:#0c1424;border:1px solid var(--ln);border-radius:8px;padding:8px 10px}input:focus,select:focus{outline:2px solid #f5a52455;border-color:var(--ac)}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9;padding:16px}.modal.on{display:flex}
+.modal .box{max-width:560px;width:100%}
+.ev p,.ev li{color:#cdd6e6;max-width:780px}.ev h3{font:22px "Bebas Neue";letter-spacing:.5px;margin:26px 0 6px;color:var(--ac)}
+.ex{background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:12px 16px;margin:10px 0;max-width:780px}
+.warnbar{background:#2a2112;border:1px solid #6b4f17;color:#ffcf7a;border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:13px}
+@media (max-width:900px){.app{flex-direction:column}nav.side{width:auto;height:auto;position:static;flex-direction:row;align-items:center;overflow-x:auto;padding:10px}.logo{margin:0 12px 0 4px;font-size:24px}.nav{display:flex}.nav a{margin:0 2px;white-space:nowrap}.side .rod{display:none}main{padding:18px}.sig{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.bars .row{grid-template-columns:100px 1fr 110px}h1{font-size:42px}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="side">
+  <div class="logo">ODDS <b>DESREGULADAS</b></div>
+  <div class="nav" id="nav">
+    <a href="#hoje" data-p="hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Hoje</a>
+    <a href="#caderneta" data-p="caderneta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Caderneta</a>
+    <a href="#desempenho" data-p="desempenho"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M5 15l4-5 4 3 6-8"/></svg>Desempenho</a>
+    <a href="#linhas" data-p="linhas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>Linhas +EV</a>
+    <a href="#gestao" data-p="gestao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Gestão</a>
+    <a href="#ev" data-p="ev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>O que é EV</a>
   </div>
-  <div class="panel">
-    <div class="legend"><span><i class="ln"></i>Lucro real</span><span><i class="ln d"></i>Lucro esperado pelo EV</span></div>
-    <div class="fig" id="fig" role="img" aria-label="Lucro real e lucro esperado ao longo das apostas"></div>
-  </div>
+  <div class="rod">NBA · props de jogador<br>Referência: Pinnacle + FanDuel</div>
+</nav>
+<main id="main"></main>
 </div>
 
-<div class="bank" aria-label="Gestão da banca">
-  <div><div class="k">Banca inicial</div><input id="bIni" inputmode="decimal" aria-label="Banca inicial em reais"></div>
-  <div><div class="k">Banca atual</div><div id="bAt" class="v">—</div></div>
-  <div><div class="k">Unidade (1%)</div><div id="bUn" class="v">—</div></div>
-  <div><div class="k">Resultado hoje</div><div id="bHoje" class="v">—</div></div>
-  <div><div class="k">Exposição hoje</div><div class="bar"><i id="bBar" style="width:0"></i></div><div id="bExp" class="sm"></div></div>
-</div>
-
-<div class="steps">
-  <div><b>1. Odd justa</b>A Pinnacle é a casa mais afiada. Tiramos a margem dela pelo método Shin (o mais preciso nos testes com 1,45 milhão de resultados) e sobra a chance real de cada prop.</div>
-  <div><b>2. Odd desregulada</b>Quando a nossa casa paga mais que essa odd justa, a aposta tem EV positivo: no longo prazo, ela dá lucro.</div>
-  <div><b>3. Velocidade</b>A casa corrige em minutos, principalmente depois de notícia de lesão. Olhe o "aberta há": quanto mais nova, mais rápido aja.</div>
-  <div><b>4. Prova</b>Não julgue por green/red. Julgue pelo CLV: se você pega odds melhores que as de fechamento, o método funciona.</div>
-</div>
-
-<section>
-  <div class="head">
-    <div><h2>Ranking: odds mais desreguladas</h2><p class="why">Cada card é uma aposta em que a casa paga mais do que deveria. A ordem leva em conta o EV e a força do sinal.</p></div>
-    <div class="ctl">
-      <div><label for="fCasa">Casa</label><select id="fCasa"><option value="">Todas</option></select></div><div><label><input type="checkbox" id="fMedia"> mostrar sinais médios</label></div>
-      <div><label for="aSom">Alerta</label><select id="aSom"><option value="1">Som ligado</option><option value="0">Sem som</option></select></div>
-    </div>
-  </div>
-  <div id="chips" class="chips"></div>
-  <div id="cards" class="cards"></div>
-</section>
-
-<details>
-  <summary>Quase entradas (EV positivo, mas abaixo do mínimo)</summary>
-  <p class="why">Acompanhe: se a referência se mexer e a casa não, uma delas vira entrada.</p>
-  <div class="scroll"><table id="perto"><thead><tr><th>Jogador</th><th>Casa</th><th>Aposta</th><th>Odd</th><th>Justa</th><th>EV</th><th>Falta</th></tr></thead><tbody></tbody></table></div>
-</details>
-
-<details id="dCruz">
-  <summary>Surebets e middles entre as casas <span id="nCruz" class="sm"></span></summary>
-  <p class="why"><b>Surebet:</b> "Mais de" numa casa e "Menos de" em outra, na mesma linha, pagando o suficiente para lucrar qualquer que seja o resultado. <b>Middle:</b> linhas diferentes; se o jogador cair no meio, você ganha as duas; senão, perde pouco. Divida a stake como indicado e aposte primeiro na casa que muda mais rápido.</p>
-  <div class="scroll"><table id="cruz"><thead><tr><th>Jogador</th><th>Tipo</th><th>Mais de</th><th>Menos de</th><th>Dividir R$ 100</th><th>Resultado</th></tr></thead><tbody></tbody></table></div>
-</details>
-
-<details>
-  <summary>Apostas de cobertura (proteger a conta)</summary>
-  <p class="why">Casa limita quem só pega odd errada. Profissionais misturam apostas "de cobertura": quase sem custo (EV entre -2,5% e 0), em mercado popular (Mais de pontos de jogador conhecido), para a conta parecer de apostador comum. Use quando a conta for nova ou estiver perto de ser limitada, com stake baixa. Não registre como aposta do método.</p>
-  <div class="scroll"><table id="cob"><thead><tr><th>Jogador</th><th>Casa</th><th>Aposta</th><th>Odd</th><th>Custo esperado</th></tr></thead><tbody></tbody></table></div>
-</details>
-
-<details>
-  <summary>Tabela da Pinnacle (fonte das odds justas)</summary>
-  <p class="why">Odd justa = Pinnacle sem a margem. Use para conferir uma odd que você viu em outra casa.</p>
-  <div class="ctl" style="margin-bottom:10px"><div><label for="pBusca">Jogador</label><input id="pBusca" placeholder="ex.: Jokic"></div></div>
-  <div class="scroll" style="max-height:560px;overflow-y:auto"><table id="ptab"><thead><tr><th>Jogador</th><th>Mercado</th><th>Linha</th><th>Pinnacle Mais / Menos</th><th>Justa Mais</th><th>Justa Menos</th></tr></thead><tbody></tbody></table></div>
-</details>
-
-<details id="dContas">
-  <summary>Minhas contas nas casas (limitação)</summary>
-  <p class="why">Casa limitou sua conta? Marque aqui. "Limitada" põe um teto na stake daquela casa; "bloqueada" some do ranking. Fica salvo neste navegador.</p>
-  <div id="contas" class="contas"></div>
-</details>
-
-<section style="margin-top:36px">
-  <div class="head"><h2>Minhas apostas</h2><span id="logMsg" class="sm"></span></div>
-  <p class="why">A "justa no fechamento" é preenchida sozinha: o robô guarda a última odd justa da Pinnacle antes do jogo. CLV positivo = você pegou odd melhor que o mercado.</p>
-  <div class="amostra"><div class="sm" id="amTxt"></div><div class="bar"><i id="amBar" style="width:0"></i></div></div>
-  <div class="grid2" style="margin-bottom:14px"><div class="scroll"><table id="porCasa"><thead><tr><th>Casa</th><th>Apostas</th><th>Lucro</th><th>ROI</th><th>CLV médio</th><th>Bateu o fechamento</th></tr></thead><tbody></tbody></table></div>
-  <div class="scroll"><table id="porStat"><thead><tr><th>Mercado</th><th>Apostas</th><th>Lucro</th><th>ROI</th><th>CLV médio</th><th>Bateu o fechamento</th></tr></thead><tbody></tbody></table></div></div>
-  <div class="scroll"><table id="log"><thead><tr><th>Aposta</th><th>Casa</th><th>Odd</th><th>Stake</th><th>EV</th><th>Justa no fechamento</th><th>CLV</th><th>Resultado</th><th></th></tr></thead><tbody></tbody></table></div>
-</section>
-
-<details>
-  <summary>Guia EV+: o que os dados e os profissionais mostram</summary>
-  <p class="why">Fontes: estudo com 1,6 milhão de apostas reais seguindo quedas da Pinnacle (US$ 6,79 mi de lucro, 25 meses seguidos no verde), análise de CLV em 19 mil jogos (André Alfieri), apostador com 61 mil apostas e ROI de 6% (The Smart Bettor), especialistas em proteção de conta (Mr. Liiiimited, Spanky) e em props (Rufus Peabody). ✓ = o robô já faz.</p>
-  <ol class="rules">
-    <li>✓ <b>Odd justa pelo método Shin:</b> testado em 1,45 milhão de resultados, Shin/aditivo acertam o retorno real com erro de 0,06 ponto; o método "potência" (o favorito antigo) erra em mercado de margem alta como props: promete demais nos favoritos e de menos nas zebras.</li>
-    <li>✓ <b>Casa parada = o melhor sinal:</b> quando a Pinnacle/FanDuel já mexeram a favor do nosso lado e a casa ficou com a odd antiga, a aposta vai para o topo (🔥 casa parada). Se a referência estiver subindo (mercado indo contra), o robô exige EV maior. E nunca abaixo de 4% de EV: em 90 dias de dados públicos, abaixo disso o mesmo método perdeu dinheiro.</li>
-    <li>✓ <b>Duas referências:</b> como recomendam os apostadores com mais volume, props usam a média de Pinnacle e FanDuel (a casa americana mais afiada em props da NBA). Quando as duas concordam, força alta; quando discordam, só entra com EV de 9%+.</li>
-    <li>✓ <b>EV mínimo com folga em props:</b> 4% / 6% / 9% (força alta / média / baixa). Mercado com limite baixo na Pinnacle (caso das props) precisa de folga de 4-5%+, porque parte do valor some até o jogo.</li>
-    <li>✓ <b>Horário:</b> nas últimas 2h antes do jogo, as apostas mantiveram 86-98% do valor; de 12 a 48h antes, só 68%. Mais de 12h: não entra. Últimas 2h: marcado com 🔥.</li>
-    <li>✓ <b>Steam (queda da Pinnacle):</b> quando a Pinnacle cai forte e a casa não acompanha, o valor costuma até crescer até o jogo. As apostas em que mais gente entrou (as quedas mais fortes) deram 9,4% de retorno contra 3,6% das isoladas.</li>
-    <li>✓ <b>Zebras liberadas até 6,00:</b> no estudo, odds altas deram os maiores retornos (7-18%). O Kelly já reduz a stake nelas sozinho.</li>
-    <li>✓ <b>Stake pequena:</b> 1/4 de Kelly com teto de 1% da banca por aposta (profissionais ficam entre 0,5% e 1%), 1,5% por jogador, 3% por jogo e 8% por dia.</li>
-    <li><b>Prepare-se para quedas de 20 a 50 unidades:</b> 100% dos vencedores com 3.000+ apostas passaram por queda de 20u, metade por 50u. Por isso a stake é pequena.</li>
-    <li><b>Julgue pelo CLV a partir da aposta 50:</b> 95,6% dos que lucraram no longo prazo já tinham CLV positivo na aposta 50, mas 1/3 deles ainda estava no prejuízo. Metade dos que desistiram cedo estava certa e desistiu no vermelho.</li>
-    <li><b>Disciplina:</b> apostas feitas atrasadas (depois que a casa já corrigiu) ou "no feeling" renderam 1% contra 5,5% das com EV positivo. Se a odd mudou, não aposte.</li>
-    <li>✓ <b>Surebets e middles:</b> quando duas casas discordam, dá para lucrar dos dois lados ou ganhar as duas se cair no meio. Profissionais usam surebet para ganhar volume.</li>
-    <li>✓ <b>Proteção da conta:</b> quem só aposta em props é cortado rápido. Use apostas de cobertura (quase sem custo, em mercado popular), valores redondos, varie horários e espalhe entre casas. Quando limitar, marque em "Minhas contas".</li>
-    <li><b>Volume é tudo:</b> o apostador com 61 mil apostas usa 22 casas. Quanto mais casas com conta, mais oportunidades e mais tempo até ser limitado.</li>
-  </ol>
-</details>
-
-<details>
-  <summary>Conferir uma odd na mão</summary>
-  <div class="calc">
-    <div><label for="cRa">Pinnacle: odd do lado</label><input id="cRa" inputmode="decimal" value="1.77"></div>
-    <div><label for="cRb">Pinnacle: odd do outro lado</label><input id="cRb" inputmode="decimal" value="2.08"></div>
-    <div><label for="cLado">Lado</label><select id="cLado"><option value="u">Menos de</option><option value="o">Mais de</option></select></div>
-    <div><label for="cLr">Linha na Pinnacle</label><input id="cLr" inputmode="decimal" value="4.5"></div>
-    <div><label for="cLc">Linha na casa</label><input id="cLc" inputmode="decimal" value="4.5"></div>
-    <div><label for="cOdd">Odd da casa</label><input id="cOdd" inputmode="decimal" value="2.05"></div>
-  </div>
-  <div id="cres"></div>
-</details>
-</div>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 
 <script>window.ODDS={dados:"https://raw.githubusercontent.com/raizer1199/odds-desreguladas/dados/dados.json"};</script>
 <script>
 {
+// ------------------------------------------------------------------ utilidades
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num=v=>parseFloat(String(v??'').replace(',','.'));
-const brl=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-const pc=v=>(v>=0?'+':'')+(v*100).toFixed(1).replace('.',',')+'%';
-const od=v=>Number(v).toFixed(2).replace('.',',');
-const ln=v=>String(v).replace('.',',');
-const FN={3:'força alta',2:'força média',1:'força baixa'};
-
-// matemática (igual à do robô)
-function devig(a,b){const x=1/a,y=1/b;return Math.max(0.001,Math.min(0.999,x-(x+y-1)/2));} // Shin = aditivo em 2 lados
-function lgam(z){const g=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];if(z<0.5)return Math.log(Math.PI/Math.sin(Math.PI*z))-lgam(1-z);z-=1;let x=g[0];for(let i=1;i<9;i++)x+=g[i]/(z+i);const t=z+7.5;return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);}
-function erf(x){const t=1/(1+0.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return x>=0?y:-y;}
-function pOver(mu,line){const k=Math.floor(line);if(mu>=12){const sd=Math.sqrt(1.6*mu);return 1-0.5*(1+erf((k+0.5-mu)/sd/Math.SQRT2));}const V=1.35*mu,q=mu/V,r=mu*q/(1-q);let c=0;for(let i=0;i<=k;i++)c+=Math.exp(lgam(i+r)-lgam(r)-lgam(i+1)+r*Math.log(q)+i*Math.log(1-q));return Math.max(0,Math.min(1,1-c));}
-function shift(pOv,lr,lc){let lo=0.05,hi=80;for(let i=0;i<70;i++){const m=(lo+hi)/2;pOver(m,lr)<pOv?lo=m:hi=m;}return pOver((lo+hi)/2,lc);}
-function analisa(over,linha,odd,a,b,lr){let p=devig(a,b),estim=false;if(lr!==linha){const pOv=over?p:1-p,s=shift(pOv,lr,linha);p=over?s:1-s;estim=true;}const ev=p*odd-1;let f=estim?1:2;return{p,justa:1/p,ev,f,evMin:{3:.04,2:.06,1:.09}[f],estim};}
-
-// API
-// Modo servidor (servidor.py): fala com /api. Modo estático (GitHub Pages, window.ODDS definido):
-// lê o dados.json que o robô publica e guarda apostas e banca neste navegador.
-const ESTATICO=window.ODDS||null;
-const lsG=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},lsS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+const brl=v=>'R$ '+(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const od=v=>(+v||0).toFixed(2).replace('.',',');
+const ln=v=>String(+v).replace('.',',');
+const pc=(v,d=1)=>(v>=0?'+':'')+(v*100).toFixed(d).replace('.',',')+'%';
+const un=v=>(v>=0?'+':'')+(+v).toFixed(2).replace('.',',')+'u';
+const num=s=>parseFloat(String(s).replace(/\./g,'').replace(',','.'))||parseFloat(s)||0;
+const ts=iso=>{if(!iso)return null;let s=String(iso);if(!/(Z|[+-]\d\d:?\d\d)$/.test(s))s+='Z';const t=Date.parse(s);return isNaN(t)?null:t/1000;};
+const hora=iso=>{const t=ts(iso);return t?new Date(t*1000).toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'';};
+const dia=t=>new Date(t*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
 const nrm=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g,'').replace(/[^a-z]/g,'');
-function clvLocal(pin){const ap=lsG('od_apostas',[]);let mud=false;const idx={};for(const p of pin||[])idx[nrm(p.jogador)+'|'+p.stat+'|'+p.linha]=p;
-  for(const a of ap){if(a.res!=='pendente'||a.fech_manual)continue;const p=idx[nrm(a.jogador)+'|'+a.stat+'|'+a.linha];if(!p)continue;const ov=a.lado==='Mais de',j=Math.round(1000/devig(ov?p.over:p.under,ov?p.under:p.over))/1000;if(a.fech!==j){a.fech=j;mud=true;}}
-  if(mud)lsS('od_apostas',ap);}
-async function apiLocal(path,body){
-  if(path==='/api/dados'){const r=await fetch(ESTATICO.dados+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);const d=await r.json();clvLocal(d.pinnacle);return{...d,banca:lsG('od_banca',d.banca||1000)};}
-  if(path==='/api/banca'){lsS('od_banca',body.inicial);return{ok:true};}
-  const ap=lsG('od_apostas',[]);
-  if(path==='/api/apostas'&&!body)return ap;
-  if(path==='/api/apostas'){const a={...body,id:Math.random().toString(36).slice(2,12),res:'pendente',fech:0,criado:Date.now()};ap.push(a);lsS('od_apostas',ap);return a;}
-  const a=ap.find(x=>x.id===path.split('/').pop());if(!a)throw new Error('404');
-  if(body.apagar)ap.splice(ap.indexOf(a),1);else{if(body.res)a.res=body.res;if('fech' in body){a.fech=+body.fech||0;a.fech_manual=!!body.fech;}if(body.odd>1)a.odd=+body.odd;}
-  lsS('od_apostas',ap);return{ok:true};}
-async function api(path,body){if(ESTATICO)return apiLocal(path,body);const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();}
+const lsG=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}};
+const lsS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+const agora=()=>Date.now()/1000;
+const STATS=['Pontos','Rebotes','Assistências','Cestas de 3','Pts+Reb+Ast','Pts+Reb','Pts+Ast','Reb+Ast'];
+const STAT_ESPN={'Pontos':['points'],'Rebotes':['rebounds'],'Assistências':['assists'],'Cestas de 3':['threes'],'Pts+Reb+Ast':['points','rebounds','assists'],'Pts+Reb':['points','rebounds'],'Pts+Ast':['points','assists'],'Reb+Ast':['rebounds','assists']};
+const FORCA={3:'força alta',2:'força média',1:'força baixa'};
 
-// contas nas casas
-let contas=lsG('od_contas',{});
-const conta=c=>contas[c]||{st:'ok',max:0};
-function renderContas(){const casas=[...new Set([...Object.keys(D.status||{}).filter(k=>k!=='pinnacle'),...Object.keys(contas)])].sort();
-  $('contas').innerHTML=casas.length?casas.map(c=>{const k=conta(c);return `<div data-c="${esc(c)}"><b>${esc(c)}</b><select class="cs" aria-label="Situação da conta na ${esc(c)}">${[['ok','Normal'],['lim','Limitada'],['blk','Bloqueada']].map(([v,t])=>`<option value="${v}"${k.st===v?' selected':''}>${t}</option>`).join('')}</select>
-    ${k.st==='lim'?` <label class="sm">stake máx. R$ <input class="cm" inputmode="decimal" value="${k.max||''}"></label>`:''}</div>`;}).join(''):'<div class="sm">As casas aparecem aqui quando o robô checar.</div>';
-  $('contas').querySelectorAll('[data-c]').forEach(el=>{const c=el.dataset.c;
-    el.querySelector('.cs').onchange=e=>{contas[c]={...conta(c),st:e.target.value};lsS('od_contas',contas);renderContas();renderCards();};
-    const m=el.querySelector('.cm');if(m)m.onchange=e=>{contas[c]={...conta(c),max:num(e.target.value)||0};lsS('od_contas',contas);renderCards();};});}
+// ------------------------------------------------------------------ estado
+const ESTATICO=window.ODDS||null;
+let D={oportunidades:[],lab:[],resultados:[],refs:[],status:{},cruzadas:[],perto:[]};
+let vistos=new Set(lsG('od_vistos',[])),primeira=true,pagina='hoje',filtroCad='todas',grupoDes='casa';
+let contas=lsG('od_contas',{});const conta=c=>contas[c]||{st:'ok',max:0};
+// apostas antigas usavam green/red/void
+let apostas=lsG('od_apostas',[]).map(a=>({...a,res:{green:'ganhou',red:'perdeu',void:'anulada'}[a.res]||a.res||'pendente'}));
+const salvarAp=()=>lsS('od_apostas',apostas);
+const bancaIni=()=>+lsG('od_banca',0)||+D.banca_robo||150;
+const lucroAp=a=>a.res==='ganhou'?a.stake*(a.odd-1):a.res==='perdeu'?-a.stake:0;
+const bancaAtual=()=>bancaIni()+apostas.reduce((s,a)=>s+lucroAp(a),0);
+const hojeIni=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()/1000;};
 
-// banca
-let bIni=1000,lucro=0,expHoje=0,resHoje=0,expJogo={},expJog={};
-const banca=()=>Math.max(0,bIni+lucro),unid=()=>banca()/100;
-function stake(x){const B=banca();if(!B)return 0;const k=Math.min(Math.max(0,(x.p*x.odd-1)/(x.odd-1))*0.25*x.mult,0.01*x.mult);
-  let s=Math.min(k*B,0.08*B-expHoje,0.03*B-(expJogo[x.jogo]||0),0.015*B-(expJog[nrm(x.jogador)]||0));const c=conta(x.casa);if(c.st==='lim'&&c.max>0)s=Math.min(s,c.max);
-  if(s<Math.max(1,unid()*0.25))return 0;return s>=20?5*Math.floor(s/5):Math.floor(s);}
-function renderBanca(){const B=banca();$('bAt').textContent=brl(B);$('bUn').textContent=brl(unid());
-  const h=$('bHoje');h.textContent=(resHoje>0?'+':'')+brl(resHoje);h.style.color=resHoje>0?'var(--val)':resHoje<0?'var(--bad)':'';
-  const lim=0.08*B,f=lim?Math.min(1,expHoje/lim):0;$('bBar').style.width=(f*100)+'%';$('bBar').style.background=f>=1?'var(--bad)':f>0.7?'var(--amber)':'var(--val)';
-  $('bExp').textContent=`${brl(expHoje)} de ${brl(lim)} (limite diário 8%)`+(f>=1?' · limite atingido, pare por hoje':'');}
-$('bIni').addEventListener('change',()=>{const v=num($('bIni').value);if(v>0){bIni=v;api('/api/banca',{inicial:v}).catch(()=>{});renderLog();}});
-
-// alerta sonoro
-let actx=null;document.addEventListener('pointerdown',()=>{try{actx=actx||new AudioContext();}catch(e){}},{once:true});
-try{const v=localStorage.getItem('od_som');if(v)$('aSom').value=v;}catch(e){}
-$('aSom').addEventListener('input',()=>{try{localStorage.setItem('od_som',$('aSom').value)}catch(e){}});
-function bip(){if($('aSom').value!=='1'||!actx)return;try{[0,0.18].forEach(t=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.15,actx.currentTime+t);g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+t+0.15);o.connect(g).connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+0.16);});}catch(e){}}
-
-// oportunidades
-let D={oportunidades:[],perto:[],pinnacle:[],status:{}},vistos=new Set(),primeira=true;
-const chave=o=>[o.casa,o.jogador,o.stat,o.lado,o.linha].join('|');
-const ha=t=>{if(!t)return'';const m=Math.max(0,Math.round((Date.now()/1000-t)/60));return m<1?'agora':m<60?`há ${m} min`:`há ${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}`;};
-const quando=t=>{const h=(new Date(t)-Date.now())/3600e3;return isNaN(h)?'':h<0?'começou':h<1?`em ${Math.round(h*60)} min`:`em ${h.toFixed(1).replace('.',',')}h`;};
-const hora=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit'});};
-function porque(x){const fz=(x.fontes||['pinnacle']).map(f=>f==='fanduel'?'FanDuel':'Pinnacle'),qm=fz.length>1?`A média de ${fz.join(' e ')}`:`A ${fz[0]}`;const s=[`${qm} dá ${(x.p*100).toFixed(0)}% de chance para este lado, o que vale odd ${od(x.justa)}. A ${esc(x.casa)} paga ${od(x.odd)}.`];
-  if(x.mov>0)s.push('A Pinnacle mexeu a favor (provável notícia) e a casa ainda não acompanhou: é a janela que procuramos.');
-  if(x.estim)s.push(`A linha da casa (${ln(x.linha)}) é diferente da Pinnacle (${ln(x.ref_linha)}), então a odd justa foi estimada por modelo: sinal mais fraco.`);
-  if(x.suspeito)s.push('EV acima de 20%: confira lesão e escalação antes de apostar.');
-  if(x.outras&&x.outras.length)s.push('Também com valor em: '+x.outras.map(o=>`${esc(o.casa)} @${od(o.odd)}`).join(', ')+'. Dá para dividir a stake entre as casas.');return s.join(' ');}
-function renderCards(){
-  const cs=$('fCasa').value,md=$('fMedia').checked,list=D.oportunidades.filter(x=>(!cs||x.casa===cs)&&(md||x.f===3)&&conta(x.casa).st!=='blk');
-  let novas=0;list.forEach(x=>{const k=chave(x);x._nova=!primeira&&!vistos.has(k);if(x._nova)novas++;vistos.add(k);});if(novas)bip();primeira=false;
-  document.title=(list.length?`(${list.length}) `:'')+'Odds Desreguladas';
-  const casas=[...new Set([...D.oportunidades,...D.perto].map(o=>o.casa))].sort();
-  $('fCasa').innerHTML='<option value="">Todas</option>'+casas.map(c=>`<option${c===cs?' selected':''}>${esc(c)}</option>`).join('');
-  const u=unid()||1;
-  $('cards').innerHTML=list.length?list.map((x,i)=>{const st=stake(x);
-    const link=/^https:\/\//.test(x.link||'')?`<a href="${esc(x.link)}" target="_blank" rel="noopener">👉 Abrir o jogo na ${esc(x.casa)}</a>`:'';const onde=x.onde?`<div class="sm" style="margin-top:6px"><b>Onde clicar:</b> ${esc(x.onde)} <b>@${od(x.odd)}</b></div>`:'';
-    return `<div class="card" data-i="${i}">
-      <div style="display:flex;align-items:flex-start"><span class="rk">${i+1}</span><div><div class="pl">${esc(x.jogador)}${x._nova?'<span class="new">NOVA</span>':''}</div><div class="mk">${esc(x.lado)} ${ln(x.linha)} <span>${esc(x.stat)}</span></div><div class="gm">${esc(x.jogo)} · ${hora(x.inicio)} (${quando(x.inicio)})</div></div></div>
-      <div><div class="odd">@${od(x.odd)}</div><div class="bk">${esc(x.casa)}<span class="force f${x.f}">${FN[x.f]}</span></div>
-        <div class="sm">justa ${od(x.justa)} · <span class="ev">EV ${pc(x.ev)}</span></div><div class="sm">pinnacle ${Math.abs(x.ref_a0-x.ref_a)>0.005?od(x.ref_a0)+' → ':''}${od(x.ref_a)}${x.estim?' na linha '+ln(x.ref_linha):''}</div>
-        ${x.mov>0?'<div class="warn" style="color:var(--val)">referência se moveu a favor, casa ainda não</div>':''}
-        <div>${x.desde?`<span class="tag ok">aberta ${ha(x.desde)}</span>`:''}${x.vig!=null?`<span class="tag${x.vig>0.07?'':' ok'}">margem Pinnacle ${(x.vig*100).toFixed(1).replace('.',',')}%</span>`:''}${(x.avisos||[]).map(a=>`<span class="tag${/^(casa parada|últimas|steam|Pinnacle e FanDuel concordam)/.test(a)?' ok':''}">${/^(casa parada|últimas|steam)/.test(a)?'🔥 ':''}${esc(a)}</span>`).join('')}</div></div>
-      <div>${st?`<div class="stake">${brl(st)}</div><div class="su">${(st/u).toFixed(2).replace('.',',')}u de stake</div>`:'<div class="stake" style="color:var(--mut)">R$ 0</div><div class="su">limite do dia/jogo atingido</div>'}</div>
-      <div class="acts">${link}<button type="button">Registrar aposta</button>${onde}</div>
-      <div class="expl">${porque(x)}<div class="chk"><span>odd ainda igual na casa</span><span>jogador confirmado (sem lesão)</span><span>stake redonda${conta(x.casa).st==='lim'?' (conta limitada: teto aplicado)':''}</span></div></div></div>`;}).join('')
-    :`<div class="empty">${(()=>{const esc_=D.oportunidades.filter(x=>x.f!==3&&conta(x.casa).st!=='blk').length;return esc_&&!md?`<b>Nenhum sinal confirmado (força alta) agora.</b> Há ${esc_} odd(s) com valor mas sinal médio/fraco, que não vão para o Telegram — marque "mostrar sinais médios" acima para ver. `:'Nenhuma odd desregulada agora. '})()}${D.pinnacle.length?'O robô está comparando '+D.pinnacle.length+' props da Pinnacle com as casas.':'As props da NBA costumam sair algumas horas antes dos jogos.'} A página atualiza sozinha.</div>`;
-  $('cards').querySelectorAll('.card').forEach(c=>{const x=list[+c.dataset.i];c.querySelector('button').onclick=async e=>{
-    const st=stake(x);if(!st){e.target.textContent='Limite atingido';return;}
-    try{await api('/api/apostas',{evento:`${x.jogador} · ${x.lado} ${x.linha} ${x.stat}`,jogo:x.jogo,casa:x.casa,odd:x.odd,stake:st,ev:x.ev,p:x.p,forca:x.f,jogador:x.jogador,stat:x.stat,lado:x.lado,linha:x.linha,inicio:x.inicio});e.target.textContent='Registrada ✓';carregaApostas();}catch(err){e.target.textContent='Erro ao salvar';}};});
-  $('perto').querySelector('tbody').innerHTML=D.perto.length?D.perto.map(x=>`<tr><td>${esc(x.jogador)}<div class="sm">${esc(x.jogo)}</div></td><td>${esc(x.casa)}</td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${od(x.odd)}</td><td>${od(x.justa)}</td><td class="${x.ev>0?'pos':'neg'}">${pc(x.ev)}</td><td>${pc(x.ev_min-x.ev).replace('+','')}</td></tr>`).join(''):'<tr><td colspan="7" class="sm">Nada para comparar agora.</td></tr>';
+// ------------------------------------------------------------------ stake (mesmas regras do robô)
+function stakeDe(x){
+  const b=bancaAtual(),hj=apostas.filter(a=>(a.criado||0)/1000>=hojeIni());
+  const usado=f=>hj.filter(f).reduce((s,a)=>s+(+a.stake||0),0);
+  const k=Math.min(Math.max(0,(x.p*x.odd-1)/(x.odd-1))*0.25*(x.mult||1),0.01*(x.mult||1));
+  let s=Math.min(k*b,0.08*b-usado(()=>true),0.03*b-usado(a=>a.jogo===x.jogo),0.015*b-usado(a=>nrm(a.jogador)===nrm(x.jogador)));
+  const c=conta(x.casa);if(c.st==='lim'&&c.max)s=Math.min(s,c.max);
+  if(s<Math.max(1,b/400))return 0;
+  return s>=20?5*Math.floor(s/5):s>=5?Math.floor(s):Math.floor(s*2)/2;
 }
-function renderExtras(){const c=D.cruzadas||[];$('nCruz').textContent=c.length?`(${c.filter(r=>r.tipo==='surebet').length} surebets, ${c.filter(r=>r.tipo==='middle').length} middles)`:'';
-  const lk=(o)=>/^https:\/\//.test(o.link||'')?`<a href="${esc(o.link)}" target="_blank" rel="noopener">${esc(o.casa)}</a>`:esc(o.casa);
-  $('cruz').querySelector('tbody').innerHTML=c.length?c.map(r=>`<tr><td>${esc(r.jogador)}<div class="sm">${esc(r.stat)}</div></td><td>${r.tipo==='surebet'?'<b class="ev">surebet</b>':'middle'}</td><td>${ln(r.mais.linha)} @${od(r.mais.odd)} · ${lk(r.mais)}</td><td>${ln(r.menos.linha)} @${od(r.menos.odd)} · ${lk(r.menos)}</td><td>${brl(100*r.frac_mais)} / ${brl(100-100*r.frac_mais)}</td><td class="${r.ganho>=0?'pos':'neg'}">${r.tipo==='surebet'?'lucro garantido '+pc(r.ganho):`${pc(r.ganho)} fora do meio; ganha as duas se der ${ln(Math.ceil(r.meio[0]))}${r.meio[1]-r.meio[0]>1?' a '+ln(Math.floor(r.meio[1])):''}`}</td></tr>`).join(''):'<tr><td colspan="6" class="sm">Nenhuma agora. Elas aparecem quando duas casas discordam muito na mesma prop.</td></tr>';
-  const cb=D.cobertura||[];$('cob').querySelector('tbody').innerHTML=cb.length?cb.map(x=>`<tr><td>${esc(x.jogador)}<div class="sm">${esc(x.jogo)}</div></td><td>${esc(x.casa)}</td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${od(x.odd)}</td><td class="neg">${pc(x.ev)}</td></tr>`).join(''):'<tr><td colspan="5" class="sm">Nenhuma agora.</td></tr>';}
-$('fCasa').addEventListener('input',renderCards);$('fMedia').addEventListener('input',renderCards);
-function renderChips(){const s=D.status||{},t=D.atualizado?new Date(D.atualizado*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
-  const velho=D.atualizado&&Date.now()/1000-D.atualizado>900;
-  $('chips').innerHTML=`<span class="chip${velho?' err':''}">checado às <b>${t}</b>${velho?` · robô parado há ${Math.round((Date.now()/1000-D.atualizado)/60)} min: mostrando a última checagem`:''}</span>`+(D.tg?'':'<span class="chip err">Telegram sem token</span>')+Object.entries(s).map(([k,v])=>`<span class="chip${/falhou|erro/.test(v)?' err':''}"><b>${esc(k)}</b> ${esc(v)}</span>`).join('');}
-function renderPin(){const q=$('pBusca').value.trim().toLowerCase(),rows=D.pinnacle.filter(p=>!q||p.jogador.toLowerCase().includes(q)).slice(0,400);
-  $('ptab').querySelector('tbody').innerHTML=rows.length?rows.map(p=>`<tr><td>${esc(p.jogador)}<div class="sm">${esc(p.jogo)}</div></td><td>${esc(p.stat)}</td><td>${ln(p.linha)}</td><td>${od(p.over)} / ${od(p.under)}</td><td>${od(1/devig(p.over,p.under))}</td><td>${od(1/devig(p.under,p.over))}</td></tr>`).join(''):'<tr><td colspan="6" class="sm">Sem props da Pinnacle agora.</td></tr>';}
-$('pBusca').addEventListener('input',renderPin);
 
-// caderneta
-let logs=[],pts=[[0,0]];
-function renderLog(){
-  const all=logs.slice().sort((x,y)=>x.criado-y.criado),d0=new Date();d0.setHours(0,0,0,0);
-  let real=0,exp=0,st=0,g=0,r=0,pe=0;pts=[[0,0]];expHoje=0;resHoje=0;expJogo={};expJog={};
-  for(const d of all){if(d.res==='void')continue;const pr=d.res==='green'?d.stake*(d.odd-1):d.res==='red'?-d.stake:0;if(d.criado>=d0.getTime()){expHoje+=d.stake;resHoje+=pr;}if(d.res==='pendente'){expJogo[d.jogo]=(expJogo[d.jogo]||0)+d.stake;const j=nrm(d.jogador);expJog[j]=(expJog[j]||0)+d.stake;}}
-  for(const d of all){exp+=d.stake*(d.ev||0);if(d.res==='green'){real+=d.stake*(d.odd-1);st+=d.stake;g++;}else if(d.res==='red'){real-=d.stake;st+=d.stake;r++;}else if(d.res==='pendente')pe++;pts.push([real,exp]);}
-  const b=$('big');b.textContent=(real>0?'+':real<0?'−':'')+Math.abs(real).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});b.className='big'+(real>0?' up':real<0?' down':'');
-  const clvs=all.filter(d=>d.fech>1).map(d=>d.odd/d.fech-1);
-  $('st').innerHTML=`<div>ROI <b>${st?pc(real/st):'—'}</b> &nbsp; apostado <b>${st.toLocaleString('pt-BR',{minimumFractionDigits:2})}</b></div><div><b>${g}</b> green · <b>${r}</b> red · <b>${pe}</b> pendente</div><div>esperado pelo EV <b>${exp>=0?'+':''}${exp.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</b>${clvs.length?` &nbsp; CLV médio <b>${pc(clvs.reduce((s,x)=>s+x,0)/clvs.length)}</b>`:''}</div>`;
-  lucro=real;renderBanca();
-  const fech=all.filter(d=>d.res==='green'||d.res==='red').length,alvo=fech<50?50:500,cm=clvs.length?clvs.reduce((a,b)=>a+b,0)/clvs.length:null;
-  $('amTxt').textContent=fech<50?`Amostra: ${fech} de 50 apostas. Com 50, o CLV já diz se o método está funcionando (95% de quem lucrou no longo prazo já tinha CLV positivo nesse ponto, mesmo 1/3 estando no prejuízo).`
-    :`Amostra: ${fech} de 500. CLV médio ${cm==null?'—':pc(cm)}: ${cm>0?'você está batendo o mercado; o lucro vem com volume, aguente a variância.':'CLV negativo: reveja horários e casas antes de aumentar stake.'}`;$('amBar').style.width=Math.min(100,fech/alvo*100)+'%';
-  const grupo=f=>{const g={};for(const d of all){const k=f(d)||'—';(g[k]=g[k]||[]).push(d);}return Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([k,ds])=>{let l=0,s=0;for(const d of ds){if(d.res==='green'){l+=d.stake*(d.odd-1);s+=d.stake;}else if(d.res==='red'){l-=d.stake;s+=d.stake;}}
-    const c=ds.filter(d=>d.fech>1).map(d=>d.odd/d.fech-1);return `<tr><td>${esc(k)}</td><td>${ds.length}</td><td class="${l>0?'pos':l<0?'neg':''}">${brl(l)}</td><td>${s?pc(l/s):'—'}</td><td class="${c.length?(c.reduce((a,b)=>a+b,0)>0?'pos':'neg'):''}">${c.length?pc(c.reduce((a,b)=>a+b,0)/c.length):'—'}</td><td>${c.length?Math.round(c.filter(v=>v>0).length/c.length*100)+'%':'—'}</td></tr>`;}).join('')||'<tr><td colspan="6" class="sm">Sem apostas ainda.</td></tr>';};
-  $('porCasa').querySelector('tbody').innerHTML=grupo(d=>d.casa);$('porStat').querySelector('tbody').innerHTML=grupo(d=>d.stat);
-  const tb=$('log').querySelector('tbody');
-  tb.innerHTML=logs.length?logs.slice().sort((x,y)=>y.criado-x.criado).map(d=>{const clv=d.fech>1?d.odd/d.fech-1:null;
-    return `<tr data-id="${esc(d.id)}"><td>${esc(d.evento)}<div class="sm">${esc(d.jogo||'')} · ${new Date(d.criado).toLocaleDateString('pt-BR')}</div></td><td>${esc(d.casa)}</td><td><input class="odd" inputmode="decimal" value="${od(d.odd)}" aria-label="Odd que você pegou"></td><td>${brl(d.stake)}</td><td>${pc(d.ev||0)}</td>
-    <td><input class="fe" inputmode="decimal" value="${d.fech>1?od(d.fech):''}" placeholder="automático" aria-label="Odd justa no fechamento"></td><td class="${clv==null?'':clv>0?'pos':'neg'}">${clv==null?'—':pc(clv)}</td>
-    <td><select class="rs" aria-label="Resultado">${['pendente','green','red','void'].map(x=>`<option${d.res===x?' selected':''}>${x}</option>`).join('')}</select></td><td><button class="del" type="button" style="border:0;background:none;color:var(--mut)" aria-label="Apagar aposta">✕</button></td></tr>`;}).join('')
-    :'<tr><td colspan="9" class="sm">Nenhuma aposta registrada ainda. Use "Registrar aposta" nos cards.</td></tr>';
-  tb.querySelectorAll('tr[data-id]').forEach(tr=>{const id=tr.dataset.id,up=b=>api('/api/apostas/'+id,b).then(carregaApostas).catch(()=>{$('logMsg').textContent='Erro ao salvar';});
-    tr.querySelector('.rs').onchange=e=>up({res:e.target.value});
-    tr.querySelector('.fe').onchange=e=>up({fech:num(e.target.value)||0});
-    tr.querySelector('.odd').onchange=e=>{const v=num(e.target.value);if(v>1)up({odd:v});};
-    tr.querySelector('.del').onclick=e=>{if(e.target.dataset.ok){up({apagar:true});}else{e.target.dataset.ok=1;e.target.textContent='apagar?';}};});
-  draw();renderCards();
+// ------------------------------------------------------------------ resultado automático (ESPN) e CLV
+function acharJogador(inicio,jogador){const t0=ts(inicio),n=nrm(jogador);if(!t0)return null;
+  for(const g of D.resultados||[]){const tg=ts(g.inicio);if(tg&&Math.abs(tg-t0)<4*3600&&g.j[n])return g.j[n];}return null;}
+function liquidar(a,js){if(!js.jogou)return['anulada',null];const v=(STAT_ESPN[a.stat]||['points']).reduce((s,c)=>s+(js[c]||0),0);
+  if(v===+a.linha)return['devolvida',v];return[(a.lado==='Mais de'?v>a.linha:v<a.linha)?'ganhou':'perdeu',v];}
+function atualizarApostas(){let mud=false;const refs={};for(const r of D.refs||[])refs[r.j+'|'+r.s+'|'+(+r.l)]=r.p;
+  for(const a of apostas){if(a.res!=='pendente')continue;const t0=ts(a.inicio);
+    if(t0&&t0>agora()){const p=refs[nrm(a.jogador)+'|'+a.stat+'|'+(+a.linha)];if(p){const j=Math.round(1000/(a.lado==='Mais de'?p:1-p))/1000;if(a.fech!==j){a.fech=j;mud=true;}}}
+    else if(t0&&agora()-t0>2.5*3600&&!a.manual){const js=acharJogador(a.inicio,a.jogador);if(js){const[r,v]=liquidar(a,js);a.res=r;a.valor=v;a.auto=true;mud=true;}}}
+  if(mud)salvarAp();}
+
+// ------------------------------------------------------------------ dados
+async function carregar(){
+  try{const url=ESTATICO?ESTATICO.dados+'?t='+Date.now():'/api/dados';const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error(r.status);D=await r.json();
+    D.lab=D.lab||[];D.resultados=D.resultados||[];D.refs=D.refs||[];atualizarApostas();}catch(e){console.warn('dados',e);}
+  render(true);
 }
-function draw(){const s=$('fig'),W=s.clientWidth,H=s.clientHeight,P=16;if(!W)return;
-  if(pts.length<2){s.innerHTML=`<svg viewBox="0 0 ${W} ${H}"><line x1="${P}" x2="${W-P}" y1="${H-P}" y2="${H-P}" stroke="var(--ink)" stroke-width="2.5"/><text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="var(--mut)">O gráfico começa na primeira aposta registrada</text></svg>`;return;}
-  const v=pts.flat(),mn=Math.min(0,...v),mx=Math.max(0,...v),sp=(mx-mn)||1,n=pts.length-1,X=i=>P+i/n*(W-2*P),Y=x=>H-P-(x-mn)/sp*(H-2*P);
-  const path=k=>pts.map((p,i)=>i?`H${X(i).toFixed(1)}V${Y(p[k]).toFixed(1)}`:`M${X(0)},${Y(p[k]).toFixed(1)}`).join('');
-  s.innerHTML=`<svg viewBox="0 0 ${W} ${H}"><line x1="${P}" x2="${W-P}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><path d="${path(1)}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="6 5"/><path d="${path(0)}" fill="none" stroke="var(--ink)" stroke-width="3"/></svg>`;}
-const ro=new ResizeObserver(draw);ro.observe($('fig'));
 
-// calculadora
-function calc(){const a=num($('cRa').value),b=num($('cRb').value),o=num($('cOdd').value),lr=num($('cLr').value),lc=num($('cLc').value);
-  if(!(a>1&&b>1&&o>1&&lr>0&&lc>0)){$('cres').textContent='Preencha as odds e as linhas.';return;}
-  const r=analisa($('cLado').value==='o',lc,o,a,b,lr),ok=r.ev>=r.evMin;
-  $('cres').innerHTML=`<b class="${ok?'ev':''}" style="font-size:20px">${ok?'Entrada':'Sem valor'} · EV ${pc(r.ev)}</b> &nbsp; odd justa ${od(r.justa)} · ${FN[r.f]} (EV mínimo ${Math.round(r.evMin*100)}%)${(1/a+1/b-1)>0.07?' · margem da Pinnacle alta: referência fraca':''}${r.estim?'<div class="warn">linha diferente: estimada por modelo</div>':''}`;}
-['cRa','cRb','cLado','cLr','cLc','cOdd'].forEach(id=>$(id).addEventListener('input',calc));
+// ------------------------------------------------------------------ componentes
+function statusRobo(){const idade=D.atualizado?agora()-D.atualizado:1e9,t=D.atualizado?new Date(D.atualizado*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
+  return idade<600?`<span class="pill"><span class="dot"></span>Robô no GitHub ativo · atualizado às ${t}</span>`
+    :`<span class="pill"><span class="dot off"></span>Robô parado há ${Math.round(idade/60)} min · última checagem ${t}</span>`;}
+function bars(rows){if(!rows.length)return'<div class="mut">Sem dados ainda.</div>';const mx=Math.max(...rows.map(r=>Math.abs(r.roi)),0.05);
+  return `<div class="bars">${rows.map(r=>`<div class="row"><div>${esc(r.nome)}</div><div class="track"><i class="${r.roi>=0?'p':'q'}" style="width:${Math.min(50,Math.abs(r.roi)/mx*50)}%"></i></div>
+   <div class="v"><b class="${r.roi>=0?'pos':'neg'}">${r.lbl||pc(r.roi,0)}</b><br>${r.n} aposta${r.n===1?'':'s'}${r.esp!=null?' · esp '+pc(r.esp,0):''}</div></div>`).join('')}</div>
+   <details><summary>Ver em tabela</summary><table><tr><th>Grupo</th><th class="n">Apostas</th><th class="n">Lucro</th><th class="n">ROI</th><th class="n">Esperado</th></tr>
+   ${rows.map(r=>`<tr><td>${esc(r.nome)}</td><td class="n">${r.n}</td><td class="n ${r.lucro>=0?'pos':'neg'}">${r.fmt(r.lucro)}</td><td class="n">${pc(r.roi)}</td><td class="n">${r.esp!=null?pc(r.esp):'—'}</td></tr>`).join('')}</table></details>`;}
+function agrupar(lista,chave,ordem,lucro,risco,esp,fmt){const g={};for(const x of lista){const k=chave(x);if(k==null)continue;(g[k]=g[k]||[]).push(x);}
+  let ks=Object.keys(g);if(ordem)ks=ordem.filter(k=>g[k]);
+  return ks.map(k=>{const xs=g[k],l=xs.reduce((s,x)=>s+lucro(x),0),rk=xs.reduce((s,x)=>s+risco(x),0);
+    return{nome:k,n:xs.length,lucro:l,roi:rk?l/rk:0,esp:esp?xs.reduce((s,x)=>s+esp(x),0)/xs.length:null,fmt};});}
+const faixaEV=ev=>ev<.06?'4–6%':ev<.10?'6–10%':ev<.15?'10–15%':ev<.20?'15–20%':'20%+';
+const faixaH=h=>h==null?null:h<1?'<1h':h<3?'1–3h':h<6?'3–6h':'6–12h';
+function grafico(pts){// pts: [{y,e}] real e esperado acumulados
+  if(pts.length<2)return'';const W=1000,H=220,P=26,ys=pts.flatMap(p=>[p.y,p.e]).concat(0),mn=Math.min(...ys),mx=Math.max(...ys),r=(mx-mn)||1;
+  const X=i=>P+i*(W-2*P)/(pts.length-1),Y=v=>H-P-(v-mn)*(H-2*P)/r,path=k=>pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p[k]).toFixed(1)).join(' ');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="${P}" x2="${W-P}" y1="${Y(0)}" y2="${Y(0)}" stroke="#33435f"/>
+   <path d="${path('e')}" fill="none" stroke="#8b98b0" stroke-width="2" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>
+   <path d="${path('y')}" fill="none" stroke="#f5a524" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`;}
 
-// carregar
-async function carregaDados(){try{D=await api('/api/dados');if(D.banca&&document.activeElement!==$('bIni')){bIni=D.banca;$('bIni').value=String(bIni).replace('.',',');}renderChips();renderBanca();renderContas();renderCards();renderExtras();renderPin();}catch(e){$('chips').innerHTML='<span class="chip err">Sem conexão com o robô</span>';}}
-async function carregaApostas(){try{logs=await api('/api/apostas');$('logMsg').textContent=ESTATICO?'Apostas salvas neste navegador.':'';renderLog();}catch(e){$('logMsg').textContent='Erro ao carregar apostas';}}
-$('bIni').value='1000';calc();if(ESTATICO)$('logMsg').textContent='Apostas salvas neste navegador (no celular, registre por lá).';carregaDados().then(carregaApostas);setInterval(carregaDados,30000);setInterval(carregaApostas,120000);
+// ------------------------------------------------------------------ página: Hoje
+function cardSinal(x){const st=stakeDe(x),min=x.justa*(1+(x.ev_min||0.04)),k=chave(x),nova=!primeira&&!vistos.has(k);
+  const tags=[];if(x.parada)tags.push(`<span class="tag hot">🔥 casa parada há ${x.parada.min} min · referência caiu ${(x.parada.queda*100).toFixed(0)}%</span>`);
+  if(x.desde)tags.push(`<span class="tag">aberta há ${Math.max(1,Math.round((agora()-x.desde)/60))} min</span>`);
+  const h=ts(x.inicio)?(ts(x.inicio)-agora())/3600:null;if(h!=null&&h>0&&h<=2)tags.push('<span class="tag hot">últimas 2h: melhor janela</span>');
+  if(x.suspeito)tags.push('<span class="tag hot">❗ diferença muito alta: confira se o jogador vai jogar</span>');
+  if(x.outras&&x.outras.length)tags.push(`<span class="tag">também em ${x.outras.map(o=>esc(o.casa)+' '+od(o.odd)).join(', ')}</span>`);
+  const fz=(x.fontes||['pinnacle']).map(f=>f==='fanduel'?'FanDuel':'Pinnacle').join(' + ');
+  return `<div class="sig${nova?' nova':''}" data-k="${esc(k)}">
+   <div><div class="pl">${esc(x.jogador)}</div><div class="mk">${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</div><div class="gm">${esc(x.jogo)} · ${hora(x.inicio)}</div><div class="tags">${tags.join('')}</div></div>
+   <div class="cmp"><div><div class="l">Referência</div><div class="o">${od(x.justa)}</div><div class="gm">${fz}</div></div><div class="mut" style="font-size:20px">→</div><div><div class="l">${esc(x.casa)}</div><div class="o big">${od(x.odd)}</div></div></div>
+   <div><div class="l kl">Diferença</div><div class="dif">${pc(x.ev)}</div><div class="min">✅ Aposte se a odd estiver em <b>${od(min)} ou mais</b></div></div>
+   <div class="acts"><div class="stk">${st?brl(st):'<span class="mut" style="font-size:13px">sem stake (limite do dia/jogo ou valor mínimo)</span>'}</div>
+     ${/^https:\/\//.test(x.link||'')?`<a class="btn pri" href="${esc(x.link)}" target="_blank" rel="noopener">Abrir na ${esc(x.casa)}</a>`:''}
+     <button class="btn reg" type="button">Registrar aposta</button></div>
+   ${x.onde?`<div class="onde"><b>Onde clicar:</b> ${esc(x.onde)} @${od(x.odd)}</div>`:''}</div>`;}
+const chave=x=>`${x.casa}|${nrm(x.jogador)}|${x.stat}|${x.lado}|${x.linha}`;
+function pgHoje(){
+  const fmin=D.forca_min||3,ok=D.oportunidades.filter(x=>conta(x.casa).st!=='blk'),conf=ok.filter(x=>x.f>=fmin),obs=ok.filter(x=>x.f<fmin);
+  const hj=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()),sem=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()-6*86400),pend=apostas.filter(a=>a.res==='pendente');
+  const soma=l=>l.reduce((s,a)=>s+lucroAp(a),0),b=bancaAtual();
+  let novas=0;conf.forEach(x=>{if(!primeira&&!vistos.has(chave(x)))novas++;});if(novas&&lsG('od_som',true))bip();
+  const html=`<div class="top"><div><h1>Hoje</h1><div class="sub">Só aparecem aqui as odds que passaram por toda a peneira (as mesmas que vão para o Telegram). A tela se atualiza sozinha.</div></div>${statusRobo()}</div>
+  ${!lsG('od_banca',0)?`<div class="warnbar">Defina a sua banca em <a href="#gestao">Gestão</a>. Por enquanto usamos a banca do robô: ${brl(bancaIni())}.</div>`:''}
+  <div class="kpis"><div><div class="kl">Lucro hoje</div><div class="kv ${soma(hj)>=0?'pos':'neg'}">${brl(soma(hj))}</div><div class="ks">${hj.length} aposta(s) hoje</div></div>
+   <div><div class="kl">Semana</div><div class="kv ${soma(sem)>=0?'pos':'neg'}">${brl(soma(sem))}</div><div class="ks">últimos 7 dias</div></div>
+   <div><div class="kl">Banca</div><div class="kv">${brl(b)}</div><div class="ks">começou com ${brl(bancaIni())} · unidade ${brl(b/100)}</div></div>
+   <div><div class="kl">Em jogo</div><div class="kv">${pend.length}</div><div class="ks">${brl(pend.reduce((s,a)=>s+(+a.stake||0),0))} esperando resultado</div></div></div>
+  <h2>Odds desreguladas <small>${conf.length} confirmada(s)</small></h2>
+  ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>Nenhuma odd confirmada agora</b>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.${obs.length?` Há ${obs.length} em observação abaixo (sinal ainda fraco).`:''}</div>`}
+  ${obs.length?`<h2>Em observação <small>têm valor, mas o sinal ainda não é forte · não vão para o Telegram</small></h2><div class="box"><table><tr><th>Jogador</th><th>Aposta</th><th>Casa</th><th class="n">Ref.</th><th class="n">Casa</th><th class="n">Dif.</th><th>Motivo</th></tr>
+   ${obs.map(x=>`<tr><td><b>${esc(x.jogador)}</b><div class="mut" style="font-size:12px">${esc(x.jogo)} · ${hora(x.inicio)}</div></td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${esc(x.casa)}</td><td class="n">${od(x.justa)}</td><td class="n">${od(x.odd)}</td><td class="n pos">${pc(x.ev)}</td><td class="mut" style="font-size:12px">${esc(FORCA[x.f])}${(x.avisos||[]).filter(a=>/contra|discordam|cedo|estimad/.test(a)).map(a=>' · '+esc(a.split(':')[0])).join('')}</td></tr>`).join('')}</table></div>`:''}
+  ${(D.cruzadas||[]).filter(r=>r.tipo==='surebet').length?`<h2>Surebets entre as casas</h2><div class="box"><table><tr><th>Jogador</th><th>Mais de</th><th>Menos de</th><th class="n">Lucro garantido</th></tr>${D.cruzadas.filter(r=>r.tipo==='surebet').map(r=>`<tr><td>${esc(r.jogador)} · ${esc(r.stat)}</td><td>${ln(r.mais.linha)} @${od(r.mais.odd)} ${esc(r.mais.casa)}</td><td>${ln(r.menos.linha)} @${od(r.menos.odd)} ${esc(r.menos.casa)}</td><td class="n pos">${pc(r.ganho)}</td></tr>`).join('')}</table></div>`:''}`;
+  conf.forEach(x=>vistos.add(chave(x)));lsS('od_vistos',[...vistos].slice(-500));primeira=false;
+  return html;}
+function ligarHoje(){document.querySelectorAll('.sig .reg').forEach(b=>b.onclick=()=>{const x=D.oportunidades.find(o=>chave(o)===b.closest('.sig').dataset.k);if(x)modalAposta(x);});}
+
+// ------------------------------------------------------------------ modal de aposta
+function modalAposta(x){x=x||{};const st=x.p?stakeDe(x):'';
+  $('mbox').innerHTML=`<h2 style="margin-top:0">${x.jogador?'Registrar aposta':'Nova aposta'}</h2>
+  <div class="form">
+   <label>Jogador<input id="mJog" value="${esc(x.jogador||'')}"></label>
+   <label>Mercado<select id="mStat">${STATS.map(s=>`<option${s===x.stat?' selected':''}>${s}</option>`).join('')}</select></label>
+   <label>Lado<select id="mLado"><option${x.lado==='Mais de'?' selected':''}>Mais de</option><option${x.lado==='Menos de'?' selected':''}>Menos de</option></select></label>
+   <label>Linha<input id="mLinha" inputmode="decimal" value="${x.linha!=null?ln(x.linha):''}"></label>
+   <label>Casa<input id="mCasa" value="${esc(x.casa||'')}"></label>
+   <label>Odd que você pegou<input id="mOdd" inputmode="decimal" value="${x.odd?od(x.odd):''}"></label>
+   <label>Stake (R$)<input id="mStake" inputmode="decimal" value="${st?String(st).replace('.',','):''}"></label>
+   <label>Início do jogo<input id="mIni" type="datetime-local" value="${x.inicio&&ts(x.inicio)?new Date(ts(x.inicio)*1000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):''}"></label>
+  </div>
+  <p class="mut" style="font-size:12px">Com o início do jogo preenchido, o resultado entra sozinho depois da partida (box score da ESPN).</p>
+  <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn" id="mCanc" type="button">Cancelar</button><button class="btn pri" id="mOk" type="button">Salvar</button></div>`;
+  $('modal').classList.add('on');$('mCanc').onclick=()=>$('modal').classList.remove('on');
+  $('mOk').onclick=()=>{const odd=num($('mOdd').value),stake=num($('mStake').value),ini=$('mIni').value;
+    if(!$('mJog').value.trim()||!(odd>1)||!(stake>0)){alert('Preencha jogador, odd e stake.');return;}
+    const t0=ini?new Date(ini).getTime()/1000:null;
+    apostas.push({id:Math.random().toString(36).slice(2,12),criado:Date.now(),res:'pendente',jogador:$('mJog').value.trim(),stat:$('mStat').value,lado:$('mLado').value,
+      linha:num($('mLinha').value),casa:$('mCasa').value.trim(),odd,stake,inicio:t0?new Date(t0*1000).toISOString():'',jogo:x.jogo||'',ev:x.p?x.p*odd-1:null,
+      justa:x.justa||null,forca:x.f||null,h:t0?Math.round((t0-agora())/360)/10:null,fech:0});
+    salvarAp();$('modal').classList.remove('on');render();};}
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')$('modal').classList.remove('on');});
+
+// ------------------------------------------------------------------ página: Caderneta
+const clvAp=a=>a.fech>1?a.odd/a.fech-1:null;
+function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',fechadas:a=>a.res!=='pendente'}[filtroCad];
+  const l=apostas.filter(f).sort((a,b)=>(b.criado||0)-(a.criado||0)),fe=apostas.filter(a=>a.res!=='pendente');
+  const g=fe.filter(a=>a.res==='ganhou').length,r=fe.filter(a=>a.res==='perdeu').length,an=fe.filter(a=>/anulada|devolvida/.test(a.res)).length;
+  const luc=fe.reduce((s,a)=>s+lucroAp(a),0),ap=fe.filter(a=>/ganhou|perdeu/.test(a.res)).reduce((s,a)=>s+a.stake,0);
+  return `<div class="top"><div><h1>Caderneta</h1><div class="sub">${apostas.length} apostas · ${g} green · ${r} red · ${an} anuladas · lucro <b class="mono ${luc>=0?'pos':'neg'}">${brl(luc)}</b> · ROI ${ap?pc(luc/ap):'—'}</div></div>
+   <div style="display:flex;gap:10px"><button class="btn" id="csv" type="button">⬇ CSV</button><button class="btn pri" id="nova" type="button">+ Nova aposta</button></div></div>
+  <div class="tabs" id="tabsCad">${['todas','pendentes','fechadas'].map(k=>`<button data-k="${k}" class="${filtroCad===k?'on':''}" type="button">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
+  <div class="box">${l.length?`<table><tr><th>Data</th><th>Aposta</th><th>Casa</th><th class="n">Odd</th><th class="n">Stake</th><th class="n">CLV</th><th>Resultado</th><th class="n">Lucro</th><th></th></tr>
+   ${l.map(a=>{const c=clvAp(a);return `<tr data-id="${a.id}"><td class="mut">${dia((a.criado||0)/1000)}</td><td><b>${esc(a.jogador)}</b> · ${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}<div class="mut" style="font-size:12px">${esc(a.jogo||'')}${a.valor!=null?' · fez '+a.valor:''}</div></td>
+     <td>${esc(a.casa)}</td><td class="n">${od(a.odd)}</td><td class="n">${brl(a.stake)}</td><td class="n ${c==null?'mut':c>=0?'pos':'neg'}">${c==null?'—':pc(c)}</td>
+     <td><select class="rs" aria-label="Resultado">${['pendente','ganhou','perdeu','anulada','devolvida'].map(v=>`<option${a.res===v?' selected':''}>${v}</option>`).join('')}</select>${a.auto?' <span class="mut" style="font-size:11px">auto</span>':''}</td>
+     <td class="n ${lucroAp(a)>=0?'pos':'neg'}">${a.res==='pendente'?'—':brl(lucroAp(a))}</td><td><button class="btn sm del" type="button" title="Apagar">✕</button></td></tr>`;}).join('')}</table>`:'<div class="mut">Nada por aqui.</div>'}</div>
+  <p class="mut" style="font-size:12px">O resultado entra sozinho pelo box score da ESPN, cerca de 3h depois do início do jogo. Jogador que não entrou em quadra vira anulada. O CLV compara a sua odd com a odd justa no fechamento (Pinnacle + FanDuel): positivo = você pegou preço melhor que o mercado final.</p>`;}
+function ligarCaderneta(){$('nova').onclick=()=>modalAposta();
+  $('tabsCad').querySelectorAll('button').forEach(b=>b.onclick=()=>{filtroCad=b.dataset.k;render();});
+  document.querySelectorAll('tr[data-id]').forEach(tr=>{const a=apostas.find(x=>x.id===tr.dataset.id);
+    tr.querySelector('.rs').onchange=e=>{a.res=e.target.value;a.manual=true;a.auto=false;salvarAp();render();};
+    tr.querySelector('.del').onclick=()=>{if(confirm('Apagar esta aposta da caderneta?')){apostas=apostas.filter(x=>x!==a);salvarAp();render();}};});
+  $('csv').onclick=()=>{const cab=['data','jogador','mercado','lado','linha','casa','odd','stake','resultado','lucro','clv'];
+    const rows=apostas.map(a=>[new Date(a.criado||0).toISOString().slice(0,16),a.jogador,a.stat,a.lado,a.linha,a.casa,a.odd,a.stake,a.res,lucroAp(a).toFixed(2),clvAp(a)==null?'':clvAp(a).toFixed(4)]);
+    const csv=[cab,...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(';')).join('\n');
+    const el=document.createElement('a');el.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));el.download='caderneta.csv';el.click();};}
+
+// ------------------------------------------------------------------ página: Desempenho
+function pgDesempenho(){const fe=apostas.filter(a=>a.res!=='pendente').sort((a,b)=>(a.criado||0)-(b.criado||0)),val=fe.filter(a=>/ganhou|perdeu/.test(a.res));
+  const luc=fe.reduce((s,a)=>s+lucroAp(a),0),ap=val.reduce((s,a)=>s+a.stake,0),u=bancaIni()/100;
+  const g=fe.filter(a=>a.res==='ganhou').length,r=fe.filter(a=>a.res==='perdeu').length,an=fe.length-g-r;
+  const evs=fe.filter(a=>a.ev!=null),clvs=apostas.map(clvAp).filter(c=>c!=null);
+  let topo=0,acc=0,queda=0,eacc=0;const pts=[{y:0,e:0}];for(const a of fe){acc+=lucroAp(a);eacc+=(a.ev||0)*(/ganhou|perdeu/.test(a.res)?a.stake:0);topo=Math.max(topo,acc);queda=Math.max(queda,topo-acc);pts.push({y:acc,e:eacc});}
+  const dias={};for(const a of fe){const k=dia((a.criado||0)/1000);dias[k]=(dias[k]||0)+lucroAp(a);}
+  const gr={casa:a=>a.casa,mercado:a=>a.stat,faixa:a=>a.ev!=null?faixaEV(a.ev):null}[grupoDes];
+  const rows=agrupar(val,gr,grupoDes==='faixa'?['4–6%','6–10%','10–15%','15–20%','20%+']:null,lucroAp,a=>a.stake,a=>a.ev||0,brl);
+  const rowsH=agrupar(val,a=>faixaH(a.h),['<1h','1–3h','3–6h','6–12h'],lucroAp,a=>a.stake,a=>a.ev||0,brl);
+  return `<div class="top"><div><h1>Desempenho</h1></div><div class="mut">${fe.length} fechadas · ${apostas.length-fe.length} pendentes</div></div>
+  <div class="kpis sep">
+   <div><div class="kl">Lucro</div><div class="kv ${luc>=0?'pos':'neg'}">${brl(luc)}</div><div class="ks">${(luc/u).toFixed(2).replace('.',',')} unidades</div></div>
+   <div><div class="kl">ROI</div><div class="kv">${ap?pc(luc/ap):'—'}</div><div class="ks">sobre ${brl(ap)} apostados</div></div>
+   <div><div class="kl">Acerto</div><div class="kv">${g+r?pc(g/(g+r),0).replace('+',''):'—'}</div><div class="ks">${g} green · ${r} red · ${an} anul.</div></div>
+   <div><div class="kl">EV médio</div><div class="kv">${evs.length?pc(evs.reduce((s,a)=>s+a.ev,0)/evs.length):'—'}</div><div class="ks">odd média ${fe.length?od(fe.reduce((s,a)=>s+a.odd,0)/fe.length):'—'}</div></div>
+   <div><div class="kl">CLV médio</div><div class="kv ${clvs.length?(clvs.reduce((s,c)=>s+c,0)>=0?'pos':'neg'):''}">${clvs.length?pc(clvs.reduce((s,c)=>s+c,0)/clvs.length):'—'}</div><div class="ks">${clvs.length?`bateu o fechamento em ${Math.round(clvs.filter(c=>c>0).length/clvs.length*100)}%`:'aparece quando a referência fecha a linha'}</div></div>
+   <div><div class="kl">Maior queda</div><div class="kv">${brl(queda)}</div><div class="ks">do topo ao fundo</div></div></div>
+  <div class="box" style="margin-top:16px"><div class="kl">Saldo acumulado</div><div class="leg"><span><i></i>Real</span><span><i class="d"></i>Esperado pelo EV de cada aposta</span></div>
+   ${pts.length>2?grafico(pts):'<div class="mut">A curva aparece depois de duas apostas fechadas.</div>'}
+   <div class="mut" style="font-size:12.5px;margin-top:6px">Se a linha real fica perto da tracejada com o tempo, o método está entregando o que promete. No começo a sorte pesa muito.</div></div>
+  <div class="grid2"><div class="box"><div class="kl">Lucro por dia</div>${Object.keys(dias).length?bars(Object.entries(dias).map(([k,v])=>({nome:k,n:fe.filter(a=>dia((a.criado||0)/1000)===k).length,lucro:v,roi:v/(bancaIni()||1),lbl:brl(v),esp:null,fmt:brl}))):'<div class="mut">Sem dias fechados ainda.</div>'}</div>
+   <div class="box"><div class="kl">ROI por grupo</div><div class="tabs" id="tabsDes">${[['casa','Casa'],['mercado','Mercado'],['faixa','Faixa de EV']].map(([k,t])=>`<button data-k="${k}" class="${grupoDes===k?'on':''}" type="button">${t}</button>`).join('')}</div>${bars(rows)}</div></div>
+  <div class="box" style="margin-top:16px"><div class="kl">Quando você aposta melhor (horas antes do jogo)</div>${val.length>=3?bars(rowsH):'<div class="mut">O mapa aparece com 3 apostas fechadas ou mais.</div>'}</div>`;}
+function ligarDesempenho(){$('tabsDes').querySelectorAll('button').forEach(b=>b.onclick=()=>{grupoDes=b.dataset.k;render();});}
+
+// ------------------------------------------------------------------ página: Linhas +EV (laboratório)
+function pgLinhas(){const lab=D.lab||[],fe=lab.filter(l=>/ganhou|perdeu/.test(l.res)),pend=lab.filter(l=>l.res==='pendente');
+  const luc=fe.reduce((s,l)=>s+l.lucro,0),esp=fe.length?fe.reduce((s,l)=>s+l.ev,0)/fe.length:0;
+  const comFech=lab.filter(l=>l.justa_fech>1&&l.res!=='pendente'||l.justa_fech>1&&ts(l.inicio)<agora()),clv=comFech.map(l=>l.odd/l.justa_fech-1);
+  const f3=fe.filter(l=>l.f===3),l3=f3.reduce((s,l)=>s+l.lucro,0);
+  const desde=lab.length?dia(Math.min(...lab.map(l=>l.visto||agora()))):'—';
+  const G=(fn,ordem)=>bars(agrupar(fe,fn,ordem,l=>l.lucro,()=>1,l=>l.ev,un));
+  return `<div class="top"><div><h1>Linhas +EV</h1><div class="sub">Laboratório: cada odd que passou na peneira vira uma aposta de papel de 1 unidade, mesmo as que você não fez. O resultado entra sozinho pela ESPN. Mostra se o método se paga e em que condições.</div></div><div class="mut">desde ${desde}</div></div>
+  <div class="kpis sep">
+   <div><div class="kl">Linhas guardadas</div><div class="kv">${lab.length}</div><div class="ks">${pend.length} esperando o jogo</div></div>
+   <div><div class="kl">ROI por linha</div><div class="kv ${luc>=0?'pos':'neg'}">${fe.length?pc(luc/fe.length):'—'}</div><div class="ks">${fe.length} fechadas · ${un(luc)} · esperado ${pc(esp)}</div></div>
+   <div><div class="kl">Só força alta</div><div class="kv ${l3>=0?'pos':'neg'}">${f3.length?pc(l3/f3.length):'—'}</div><div class="ks">${f3.length} fechadas · ${un(l3)} · o que vai pro Telegram</div></div>
+   <div><div class="kl">CLV médio</div><div class="kv ${clv.length&&clv.reduce((a,b)=>a+b,0)>=0?'pos':'neg'}">${clv.length?pc(clv.reduce((a,b)=>a+b,0)/clv.length):'—'}</div><div class="ks">${clv.length?`bateu o fechamento em ${Math.round(clv.filter(c=>c>0).length/clv.length*100)}% de ${clv.length}`:'aparece quando os jogos começam'}</div></div></div>
+  ${fe.length<30?`<div class="warnbar" style="margin-top:16px">Com menos de 30 linhas fechadas os números ainda são quase sorte. O que importa primeiro é o CLV: se ele for positivo, o método funciona mesmo que o lucro demore.</div>`:''}
+  <div class="grid2"><div class="box"><div class="kl">Força do sinal</div>${G(l=>FORCA[l.f],['força alta','força média','força baixa'])}</div>
+   <div class="box"><div class="kl">Horas antes do jogo</div>${G(l=>faixaH(l.h),['<1h','1–3h','3–6h','6–12h'])}</div>
+   <div class="box"><div class="kl">EV no alerta</div>${G(l=>faixaEV(l.ev),['4–6%','6–10%','10–15%','15–20%','20%+'])}</div>
+   <div class="box"><div class="kl">Casa parada (referência mexeu, casa não)</div>${G(l=>l.parada?'casa parada':'normal',['casa parada','normal'])}</div>
+   <div class="box"><div class="kl">Casa</div>${G(l=>l.casa)}</div>
+   <div class="box"><div class="kl">Mercado</div>${G(l=>l.stat)}</div></div>
+  <h2>Últimas linhas</h2><div class="box">${lab.length?`<table><tr><th>Quando</th><th>Aposta</th><th>Casa</th><th class="n">Odd</th><th class="n">EV</th><th class="n">CLV</th><th>Resultado</th></tr>
+   ${lab.slice().sort((a,b)=>(b.visto||0)-(a.visto||0)).slice(0,60).map(l=>`<tr><td class="mut">${dia(l.visto||0)} · ${l.h!=null?l.h.toFixed(1).replace('.',',')+'h antes':''}</td><td><b>${esc(l.jogador)}</b> · ${esc(l.lado)} ${ln(l.linha)} ${esc(l.stat)}<div class="mut" style="font-size:12px">${esc(FORCA[l.f])}${l.parada?' · 🔥 casa parada':''}${l.valor!=null?' · fez '+l.valor:''}</div></td><td>${esc(l.casa)}</td><td class="n">${od(l.odd)}</td><td class="n pos">${pc(l.ev)}</td><td class="n">${l.justa_fech>1?pc(l.odd/l.justa_fech-1):'—'}</td><td><span class="res ${l.res==='sem dados'?'pendente':l.res}">${esc(l.res)}</span></td></tr>`).join('')}</table>`:'<div class="mut">As linhas aparecem aqui quando o robô achar a primeira odd desregulada.</div>'}</div>`;}
+
+// ------------------------------------------------------------------ página: Gestão
+function pgGestao(){const casas=[...new Set([...Object.keys(D.status||{}).filter(k=>!/pinnacle|fanduel/.test(k)),...Object.keys(contas)])].sort(),b=bancaIni();
+  return `<div class="top"><div><h1>Gestão</h1><div class="sub">Tudo aqui fica salvo só neste navegador.</div></div></div>
+  <div class="box"><div class="kl">Banca</div><div class="form" style="margin-top:10px"><label>Banca inicial (R$)<input id="gBanca" inputmode="decimal" value="${String(b).replace('.',',')}"></label>
+   <label>Banca atual<input disabled value="${brl(bancaAtual())}"></label><label>Unidade (1%)<input disabled value="${brl(bancaAtual()/100)}"></label></div>
+   <p class="mut" style="font-size:12.5px">O robô do Telegram calcula a stake com ${brl(D.banca_robo||150)}. Deixe igual aqui para os valores baterem.</p>
+   <div class="ex" style="font-size:13px"><b>Regras de stake (iguais às do robô)</b><br>¼ de Kelly, no máximo 1% da banca por aposta · 1,5% por jogador · 3% por jogo · 8% por dia. Força média vale ¾ e força baixa ½ da stake. Valores redondos para parecer apostador comum.</div></div>
+  <div class="box" style="margin-top:16px"><div class="kl">Minhas contas nas casas</div><table style="margin-top:6px"><tr><th>Casa</th><th>Situação</th><th>Stake máxima (se limitada)</th></tr>
+   ${casas.map(c=>{const k=conta(c);return `<tr data-c="${esc(c)}"><td><b>${esc(c)}</b></td><td><select class="cs">${[['ok','Normal'],['lim','Limitada'],['blk','Bloqueada (esconder)']].map(([v,t])=>`<option value="${v}"${k.st===v?' selected':''}>${t}</option>`).join('')}</select></td><td><input class="cm" inputmode="decimal" value="${k.max||''}" ${k.st==='lim'?'':'disabled'} placeholder="R$"></td></tr>`;}).join('')}</table></div>
+  <div class="box" style="margin-top:16px"><div class="kl">Preferências</div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="gSom" ${lsG('od_som',true)?'checked':''}> Tocar um som quando aparecer odd confirmada (com a página aberta)</label>
+   <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" id="gExp" type="button">Baixar backup das apostas</button><label class="btn" style="cursor:pointer">Restaurar backup<input type="file" id="gImp" accept=".json" hidden></label></div></div>`;}
+function ligarGestao(){$('gBanca').onchange=e=>{const v=num(e.target.value);if(v>0){lsS('od_banca',v);render();}};
+  document.querySelectorAll('tr[data-c]').forEach(tr=>{const c=tr.dataset.c;tr.querySelector('.cs').onchange=e=>{contas[c]={...conta(c),st:e.target.value};lsS('od_contas',contas);render();};
+    tr.querySelector('.cm').onchange=e=>{contas[c]={...conta(c),max:num(e.target.value)||0};lsS('od_contas',contas);};});
+  $('gSom').onchange=e=>lsS('od_som',e.target.checked);
+  $('gExp').onclick=()=>{const el=document.createElement('a');el.href=URL.createObjectURL(new Blob([JSON.stringify({apostas,banca:lsG('od_banca',0),contas},null,1)],{type:'application/json'}));el.download='backup-odds.json';el.click();};
+  $('gImp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(Array.isArray(j.apostas)){apostas=j.apostas;salvarAp();}if(j.banca)lsS('od_banca',j.banca);if(j.contas){contas=j.contas;lsS('od_contas',contas);}render();alert('Backup restaurado.');}catch(err){alert('Arquivo inválido.');}};}
+
+// ------------------------------------------------------------------ página: O que é EV
+function pgEV(){return `<div class="top"><div><h1>O que é EV</h1><div class="sub">O básico do método, em 3 minutos.</div></div></div><div class="ev">
+ <h3>EV = valor esperado</h3><p>EV é quanto uma aposta paga <b>em média</b>, se você fizesse a mesma aposta muitas vezes. EV positivo (+EV) quer dizer que, no longo prazo, ela dá lucro, mesmo perdendo várias vezes no caminho.</p>
+ <div class="ex"><b>Exemplo com uma moeda:</b> cara ou coroa tem 50% de chance, então a odd justa é <b>2,00</b>. Se alguém paga <b>2,20</b> na cara, em 100 apostas de R$ 10 você ganha ~50 vezes × R$ 12 = R$ 600 e perde ~50 × R$ 10 = R$ 500. Lucro esperado: <b>R$ 100, ou +10% de EV</b>. Em cada jogada você pode perder, mas a conta joga a seu favor.</div>
+ <h3>Odd justa</h3><p>As casas sempre embutem uma margem. A <b>Pinnacle</b> e a <b>FanDuel</b> são as casas mais afiadas em props da NBA: aceitam apostadores profissionais e corrigem rápido. Tiramos a margem delas (método Shin) e chegamos à chance real de cada lado. A odd justa é 1 ÷ chance. Ex.: 55% de chance → odd justa 1,82.</p>
+ <h3>Odd desregulada</h3><p>As casas menores (br365, 99play, 1win) copiam o mercado com atraso. Quando sai uma notícia (lesão, escalação) ou quando dinheiro profissional entra, a Pinnacle mexe em minutos e a casa lenta continua com a odd antiga. <b>Nessa janela ela paga mais do que deveria.</b> É isso que o robô caça.</p>
+ <div class="ex">Referência justa <b>1,77</b> → br365 paga <b>1,95</b> → diferença <b>+10,2%</b>. Para cada R$ 100 apostados nesse tipo de situação, o esperado é ganhar ~R$ 10.</div>
+ <h3>A diferença é o EV</h3><p>A "Diferença" nos alertas é exatamente o EV: odd da casa ÷ odd justa − 1. O robô só manda quando passa do mínimo (4% a 9% conforme a força do sinal). Em 90 dias de dados públicos, abaixo de 4% esse método <b>perdeu</b> dinheiro; acima, deu lucro.</p>
+ <h3>"Aposte se a odd estiver em X ou mais"</h3><p>Quando você abre a casa, a odd pode ter caído. Esse número é o mínimo em que a aposta ainda vale. Abaixo dele, a vantagem sumiu: não aposte.</p>
+ <h3>Força do sinal</h3><ul><li><b>Alta</b> (vai pro Telegram): Pinnacle e FanDuel concordam, ou a referência já se mexeu a nosso favor e a casa não acompanhou.</li><li><b>Média/baixa</b> (só no site): linha estimada, referências discordando ou o mercado indo contra. Exigem EV maior.</li><li>🔥 <b>Casa parada</b>: a referência caiu 3%+ e a casa nem mexeu. É o melhor sinal do método.</li></ul>
+ <h3>CLV: a prova de que funciona</h3><p>CLV compara a odd que você pegou com a odd justa no <b>fechamento</b> (quando o jogo começa, o momento em que o mercado está mais certo). Se você bate o fechamento com frequência, você tem vantagem real, mesmo que o resultado de curto prazo seja ruim. Nos estudos, quem tinha CLV positivo nas primeiras 50 apostas quase sempre terminou no lucro.</p>
+ <h3>Por que o lucro vem do volume</h3><p>Uma aposta de +8% EV com odd 1,90 ainda perde quase metade das vezes. Sequências de 5–8 reds acontecem. Por isso a stake é pequena (até 1% da banca): para aguentar a variância até o volume trabalhar a seu favor. <b>Odd menor não é melhor</b>: acerta mais, mas paga menos. O que importa é o EV.</p>
+ <h3>Dicas práticas</h3><ul><li>A melhor janela são as <b>2 horas antes do jogo</b> (escalações saem e as casas lentas demoram).</li><li>Confira se a odd ainda está igual ou acima do mínimo antes de apostar.</li><li>Diferença acima de 20% costuma ser notícia: confira se o jogador vai jogar.</li><li>Varie mercados e casas e use valores redondos: ajuda a não ser limitado.</li><li>Julgue o método pelo CLV e pelas 50+ primeiras apostas, não pelo dia.</li></ul>
+</div>`;}
+
+// ------------------------------------------------------------------ som e roteamento
+function bip(){try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.25);}catch(e){}}
+const PAG={hoje:[pgHoje,ligarHoje],caderneta:[pgCaderneta,ligarCaderneta],desempenho:[pgDesempenho,ligarDesempenho],linhas:[pgLinhas,null],gestao:[pgGestao,ligarGestao],ev:[pgEV,null]};
+function render(auto){pagina=(location.hash||'#hoje').slice(1);if(!PAG[pagina])pagina='hoje';
+  if(auto&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#main')&&/INPUT|SELECT/.test(document.activeElement.tagName))return;// não atrapalha quem está digitando
+  const[p,l]=PAG[pagina];$('main').innerHTML=p();if(l)l();
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===pagina));
+  const n=(D.oportunidades||[]).filter(x=>x.f>=(D.forca_min||3)).length;document.title=(n?`(${n}) `:'')+'Odds Desreguladas';}
+window.addEventListener('hashchange',render);
+carregar();setInterval(carregar,60000);
 }
 </script>
-</body></html>
+</body>
+</html>
