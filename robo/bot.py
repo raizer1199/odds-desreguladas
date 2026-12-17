@@ -205,7 +205,8 @@ def analisa(lado_over, linha, odd, refs, mov_ext=None):
 def stake(a, odd, banca, usado_jogo, usado_dia, usado_jogador=0, maximo=None):
     """1/4 de Kelly, teto 1% por aposta, 8% por dia, 3% por jogo e 1,5% por jogador (props do mesmo
     jogador andam juntas). Valor redondo (múltiplo de 5 a partir de R$ 20) para parecer apostador comum."""
-    k = min(max(0.0, (a["p"] * odd - 1) / (odd - 1)) * 0.25 * a["mult"], 0.01 * a["mult"])
+    teto = 0.01 if odd <= 2.5 else (0.0075 if odd <= 4 else 0.005)  # odd alta oscila mais: teto menor
+    k = min(max(0.0, (a["p"] * odd - 1) / (odd - 1)) * 0.25 * a["mult"], teto * a["mult"])
     s = min(k * banca, 0.08 * banca - usado_dia, 0.03 * banca - usado_jogo, 0.015 * banca - usado_jogador)
     if maximo:
         s = min(s, float(maximo))
@@ -809,7 +810,9 @@ def mensagem(x, pos, st, banca):
         linhas.append("Também em: " + ", ".join(f"{esc(o['casa'])} {br(o['odd'])}" for o in x["outras"]))
     if x["suspeito"]:
         linhas.append("❗ Diferença muito alta: confira se o jogador vai jogar")
-    linhas += ["", f"💰 <b>Stake: R$ {br(st)}</b>"]
+    un = banca / 100
+    linhas += ["", f"💰 <b>Stake: R$ {br(st)} = {br(st / un, 1)} unidade(s)</b>",
+               f"1 unidade = R$ {br(un)} (1% da banca de R$ {br(banca)})"]
     if x.get("link", "").startswith("https://"):
         linhas.append(f'👉 <a href="{esc(x["link"])}">Abrir o jogo na {esc(x["casa"])}</a>')
         if x.get("onde"):

@@ -57,5 +57,7 @@
   },
   "github": {
     "repo": "raizer1199/odds-desreguladas"
-  }
+  },
+  "odd_min": 1.01,
+  "odd_max": 1000
 }
