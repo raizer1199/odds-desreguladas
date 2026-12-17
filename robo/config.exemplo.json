@@ -4,17 +4,24 @@
   "banca": 150,
   "intervalo_seg": 120,
   "max_alertas_por_ciclo": 5,
-  "filtro_alertas": {"ev_min_pct": 10, "horas_min": 1, "horas_max": 6, "odd_max": 0, "casas_fora": []},
+  "filtro_alertas": {
+    "ev_min_pct": 10,
+    "horas_min": 1,
+    "horas_max": 6,
+    "odd_max": 0,
+    "casas_fora": []
+  },
   "casas": {
     "betrebels": {
-      "ativo": false,
+      "ativo": true,
       "leitor": "altenar",
       "integration": "betrebels",
       "sportId": "67",
-      "link": "https://www.betrebels.bet.br",
+      "link": "https://www.betrebels.com/pt/sports",
       "diag_urls": [
         "https://sb2frontend-altenar2.biahosted.com/api/widget/GetSportMenu?culture=pt-BR&timezoneOffset=180&integration=betrebels&deviceType=1&numFormat=en-GB&countryCode=BR&period=0"
-      ]
+      ],
+      "link_evento": "https://www.betrebels.com/pt/sports#/sport/67/event/{id}"
     },
     "br365": {
       "ativo": true,
