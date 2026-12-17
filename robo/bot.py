@@ -910,7 +910,7 @@ def processar_telegram(cfg, estado, espera=0):
             pass  # toque antigo: o Telegram não aceita mais resposta
     estado["apostas_tg"] = regs[-300:]
     agora = time.time()
-    for k in [k for k, v in info.items() if agora - v.get("t", 0) > 36 * 3600]:
+    for k in [k for k, v in info.items() if agora - v.get("t", 0) > 72 * 3600]:  # guarda até sair o relatório
         del info[k]
     salvar(ESTADO_PATH, estado)
 
@@ -1054,6 +1054,10 @@ def ciclo(cfg, estado):
             del visto[k]
     pode_enviar = bool(cfg.get("telegram_token")) and "COLE" not in cfg["telegram_token"]
     checar_lesoes(cfg, estado, pin + fd, agora, pode_enviar)
+    try:
+        relatorio_alertas(cfg, estado, agora, pode_enviar)
+    except Exception as ex:  # noqa: BLE001
+        log("relatório: erro", str(ex)[:150])
     marcar_noticias(achados, estado, agora)
     salvar(os.path.join(AQUI, "oportunidades.json"), achados)
     banca = float(cfg["banca"])
@@ -1199,9 +1203,9 @@ def buscar_resultados(estado, agora):
         return
     estado["res_checado"] = agora
     datas = {time.strftime("%Y%m%d", time.gmtime(agora - 5 * 3600 - d * 86400)) for d in (0, 1)}
-    for l in estado.get("lab", []):
-        t0 = ts(l["inicio"])
-        if l["res"] == "pendente" and t0 and agora - t0 > 2.5 * 3600:
+    for l in estado.get("lab", []) + list(estado.get("alertas_info", {}).values()):
+        t0 = ts(l.get("inicio"))
+        if l.get("res", "pendente") == "pendente" and t0 and agora - t0 > 2.5 * 3600:
             datas.add(time.strftime("%Y%m%d", time.gmtime(t0 - 5 * 3600)))
     for d in sorted(datas)[-4:]:
         try:
@@ -1258,6 +1262,53 @@ def liquidar(aposta, js):
         return "devolvida", v
     ganhou = v > aposta["linha"] if aposta["lado"] == "Mais de" else v < aposta["linha"]
     return ("ganhou" if ganhou else "perdeu"), v
+
+
+def relatorio_alertas(cfg, estado, agora, pode_enviar):
+    """Depois que todos os jogos de uma noite terminam, manda no Telegram o resultado de cada alerta enviado."""
+    info, feitos = estado.get("alertas_info", {}), estado.setdefault("relatorios", {})
+    regs = {a["id"] for a in estado.get("apostas_tg", [])}
+    por_dia = {}
+    for aid, a in info.items():
+        t0 = ts(a.get("inicio"))
+        if not t0:
+            continue
+        if a.get("res", "pendente") == "pendente" and agora - t0 > 2.5 * 3600:
+            js = achar_jogador(estado.get("jogos", {}), a["inicio"], a["jogador"])
+            if js:
+                a["res"], a["valor"] = liquidar(a, js)
+            elif agora - t0 > 30 * 3600:
+                a["res"] = "sem dados"
+        dia = datetime.fromtimestamp(t0 - 6 * 3600, BRT).strftime("%d/%m")  # a noite da NBA (jogos até a madrugada)
+        por_dia.setdefault(dia, []).append((aid, a))
+    un = float(cfg.get("banca", 100)) / 100
+    for dia, lst in sorted(por_dia.items()):
+        if dia in feitos or any(a.get("res", "pendente") == "pendente" for _, a in lst):
+            continue
+        feitos[dia] = agora
+        lst.sort(key=lambda p: p[1].get("t", 0))
+        linhas, lucro, apostado, cont = [f"📊 <b>RELATÓRIO DOS ALERTAS · {dia}</b>", ""], 0.0, 0.0, {}
+        for aid, a in lst:
+            r, st = a["res"], float(a.get("stake", 0))
+            l_ = st * (a["odd"] - 1) if r == "ganhou" else -st if r == "perdeu" else 0.0
+            if r in ("ganhou", "perdeu"):
+                lucro, apostado = lucro + l_, apostado + st
+            cont[r] = cont.get(r, 0) + 1
+            ic = {"ganhou": "✅", "perdeu": "❌"}.get(r, "➖")
+            fez = f"fez {a['valor']}" if a.get("valor") is not None else {"anulada": "não jogou", "sem dados": "sem resultado"}.get(r, r)
+            linhas.append(f"{ic} <b>{esc(a['jogador'])}</b> {a['lado']} {br(a['linha'], 1)} {a['stat']} @{br(a['odd'])} {esc(a['casa'])}"
+                          f" · {fez} · {'+' if l_ > 0 else ''}{br(l_ / un, 2)}u{' 📝' if 'tg' + aid in regs else ''}")
+        roi = lucro / apostado if apostado else 0
+        linhas += ["", f"<b>{len(lst)} alerta(s)</b>: {cont.get('ganhou', 0)} ✅ · {cont.get('perdeu', 0)} ❌"
+                       + (f" · {len(lst) - cont.get('ganhou', 0) - cont.get('perdeu', 0)} ➖" if len(lst) > cont.get('ganhou', 0) + cont.get('perdeu', 0) else ""),
+                   f"Apostando o indicado: <b>{'+' if lucro >= 0 else '−'}R$ {br(abs(lucro))} ({'+' if lucro >= 0 else '−'}{br(abs(lucro) / un, 2)}u)</b> · ROI {pct(roi)}",
+                   "📝 = você registrou pelo botão. ➖ = anulada (jogador não jogou) ou devolvida.",
+                   "Um dia sozinho não diz nada: o que vale é o acumulado de muitas apostas."]
+        log(f"relatório {dia}: {len(lst)} alertas, lucro {lucro:.2f}")
+        if pode_enviar:
+            enviar(cfg, "\n".join(linhas[:60]))
+    for d in sorted(feitos)[:-15]:
+        del feitos[d]
 
 
 def lab_liquidar(estado, agora):
