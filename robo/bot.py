@@ -1,0 +1,792 @@
+"""Odds Desreguladas - bot de alertas no Telegram.
+
+Compara as odds de props da NBA nas casas (betrebels, br365, 99play, 1win)
+com a odd justa da Pinnacle e avisa no Telegram quando acha valor.
+
+Uso (no PC, dentro da pasta do bot):
+  python bot.py              roda sem parar (checa a cada N segundos)
+  python bot.py --teste      manda um alerta de exemplo no Telegram
+  python bot.py --uma-vez    faz uma checagem só e sai
+  python bot.py --diagnostico  salva as respostas das casas em diag/ para ajustar os leitores
+Só usa a biblioteca padrão do Python 3.9+.
+"""
+import json, math, os, re, socket, sys, time, unicodedata, urllib.request, urllib.parse
+from datetime import datetime, timezone, timedelta
+
+
+# ---------------------------------------------------------------- DNS próprio
+# Algumas operadoras não resolvem os nomes de certas casas (ex.: Pinnacle, 1win).
+# Quando o DNS do PC falha, o bot pergunta ao DNS público via HTTPS (1.1.1.1 / 8.8.8.8).
+_getaddrinfo_original = socket.getaddrinfo
+_cache_dns = {}
+_DOH = ["https://1.1.1.1/dns-query?type=A&name=", "https://8.8.8.8/resolve?type=A&name="]
+
+
+def _doh(host):
+    if host in _cache_dns and _cache_dns[host][1] > time.time():
+        return _cache_dns[host][0]
+    for base in _DOH:
+        try:
+            req = urllib.request.Request(base + urllib.parse.quote(host), headers={"accept": "application/dns-json"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                resp = json.loads(r.read().decode())
+            ips = [a["data"] for a in resp.get("Answer", []) if a.get("type") == 1]
+            if ips:
+                _cache_dns[host] = (ips, time.time() + 300)
+                return ips
+        except Exception:  # noqa: BLE001
+            continue
+    return []
+
+
+def _getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+    try:
+        return _getaddrinfo_original(host, port, family, type, proto, flags)
+    except socket.gaierror:
+        if not isinstance(host, str) or re.fullmatch(r"[\d.]+|.*:.*", host):
+            raise
+        ips = _doh(host)
+        if not ips:
+            raise
+        res = []
+        for ip in ips:
+            res += _getaddrinfo_original(ip, port, socket.AF_INET, type, proto, flags)
+        return res
+
+
+socket.getaddrinfo = _getaddrinfo
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+CFG_PATH = os.path.join(AQUI, "config.json")
+ESTADO_PATH = os.path.join(AQUI, "estado.json")
+BRT = timezone(timedelta(hours=-3))
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+
+
+# ---------------------------------------------------------------- utilidades
+def log(*a):
+    print(datetime.now(BRT).strftime("%H:%M:%S"), *a, flush=True)
+
+
+def carregar(path, padrao):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return padrao
+
+
+def salvar(path, dados):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def http_json(url, data=None, timeout=25, headers=None):
+    h = {"User-Agent": UA, "Accept": "application/json, text/plain, */*"}
+    h.update(headers or {})
+    body = None
+    if data is not None:
+        body = json.dumps(data).encode()
+        h["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=body, headers=h)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def norm(nome):
+    s = unicodedata.normalize("NFKD", str(nome)).encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"\b(jr|sr|ii|iii|iv)\b\.?", "", s)
+    return re.sub(r"[^a-z]", "", s)
+
+
+def br(v, casas=2):
+    return f"{v:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def pct(v):
+    return ("+" if v >= 0 else "") + br(v * 100, 1) + "%"
+
+
+def american_to_dec(a):
+    return 1 + (a / 100 if a > 0 else 100 / -a)
+
+
+# ---------------------------------------------------------------- matemática
+PESO = {"fanduel": 1, "pinnacle": 1}
+
+
+def devig(a, b):
+    """Prob. justa do lado com odd a. Conservador: menor entre multiplicativo e potência."""
+    x, y = 1 / a, 1 / b
+    m = x / (x + y)
+    lo, hi = 0.5, 5.0
+    for _ in range(60):
+        k = (lo + hi) / 2
+        if x ** k + y ** k > 1:
+            lo = k
+        else:
+            hi = k
+    k = (lo + hi) / 2
+    return min(m, x ** k / (x ** k + y ** k))
+
+
+def p_over(mu, linha):
+    k = math.floor(linha)
+    if mu >= 12:
+        sd = math.sqrt(1.6 * mu)
+        return 1 - 0.5 * (1 + math.erf((k + 0.5 - mu) / sd / math.sqrt(2)))
+    v = 1.35 * mu
+    q = mu / v
+    r = mu * q / (1 - q)
+    c = 0.0
+    for i in range(k + 1):
+        c += math.exp(math.lgamma(i + r) - math.lgamma(r) - math.lgamma(i + 1) + r * math.log(q) + i * math.log(1 - q))
+    return max(0.0, min(1.0, 1 - c))
+
+
+def shift(p_ov, linha_ref, linha_casa):
+    lo, hi = 0.05, 80.0
+    for _ in range(70):
+        m = (lo + hi) / 2
+        if p_over(m, linha_ref) < p_ov:
+            lo = m
+        else:
+            hi = m
+    return p_over((lo + hi) / 2, linha_casa)
+
+
+def analisa(lado_over, linha, odd, refs):
+    """refs: [{nome, linha, a (odd do lado), b (outro lado), a0 (abertura)}]"""
+    sw = sp = 0.0
+    estim = False
+    mov = 0
+    for r in refs:
+        if not (r["a"] > 1 and r["b"] > 1):
+            continue
+        p = devig(r["a"], r["b"])
+        if r["linha"] != linha:
+            p_ov = p if lado_over else 1 - p
+            s = shift(p_ov, r["linha"], linha)
+            p = s if lado_over else 1 - s
+            estim = True
+        w = PESO.get(r["nome"].lower(), 0.4)
+        sw += w
+        sp += w * p
+        a0 = r.get("a0") or 0
+        if a0 > 1 and r["a"] < a0 - 0.02:
+            mov += 1
+        elif a0 > 1 and r["a"] > a0 + 0.02:
+            mov -= 1
+    if not sw:
+        return None
+    p = sp / sw
+    ev = p * odd - 1
+    f = 2
+    if len(refs) >= 2 and not estim and mov >= 0:
+        f = 3
+    if mov > 0 and not estim:
+        f = 3
+    if estim:
+        f = min(f, 2)
+    if estim and len(refs) < 2 and mov <= 0:
+        f = 1
+    if mov < 0:
+        f = 1
+    ev_min = {3: 0.03, 2: 0.05, 1: 0.08}[f]
+    mult = {3: 1, 2: 0.75, 1: 0.5}[f]
+    return {"p": p, "justa": 1 / p, "ev": ev, "f": f, "ev_min": ev_min, "mult": mult,
+            "estim": estim, "mov": mov, "suspeito": ev > 0.20}
+
+
+def stake(a, odd, banca, usado_jogo, usado_dia):
+    k = min(max(0.0, (a["p"] * odd - 1) / (odd - 1)) * 0.25 * a["mult"], 0.02 * a["mult"])
+    s = min(k * banca, 0.10 * banca - usado_dia, 0.04 * banca - usado_jogo)
+    return 0 if s < max(1, banca / 400) else math.floor(s)
+
+
+# ---------------------------------------------------------------- Pinnacle
+STAT_PIN = {"Total Pts & Rebs & Asts": "Pts+Reb+Ast", "Total Threes Made": "Cestas de 3",
+            "Total Assists": "Assistências", "Total Rebounds": "Rebotes", "Total Points": "Pontos"}
+PIN = "https://guest.api.arcadia.pinnacle.com/0.1/leagues/487/"
+
+
+def pinnacle():
+    mats = http_json(PIN + "matchups")
+    mkts = http_json(PIN + "markets/straight")
+    precos = {}
+    for m in mkts:
+        if m.get("period") == 0 and m.get("type") == "total" and len(m.get("prices", [])) == 2:
+            precos[m["matchupId"]] = m["prices"]
+    props = []
+    for x in mats:
+        sp = x.get("special") or {}
+        if sp.get("category") != "Player Props" or x["id"] not in precos:
+            continue
+        desc = sp.get("description", "")
+        stat = next((v for k, v in STAT_PIN.items() if desc.endswith(k)), None)
+        if not stat:
+            continue
+        jogador = desc[: -len(next(k for k, v in STAT_PIN.items() if v == stat))].strip()
+        ids = {p["name"]: p["id"] for p in x.get("participants", [])}
+        pr = {p["participantId"]: p for p in precos[x["id"]]}
+        o, u = pr.get(ids.get("Over")), pr.get(ids.get("Under"))
+        if not o or not u:
+            continue
+        times = {p.get("alignment"): p["name"] for p in (x.get("parent") or {}).get("participants", [])}
+        props.append({"jogador": jogador, "stat": stat, "linha": float(o["points"]),
+                      "over": american_to_dec(o["price"]), "under": american_to_dec(u["price"]),
+                      "jogo": f'{times.get("away", "?")} x {times.get("home", "?")}',
+                      "inicio": (x.get("parent") or {}).get("startTime") or x.get("startTime")})
+    return props
+
+
+# ---------------------------------------------------------------- casas
+# Cada leitor devolve [{jogador, stat, lado ('Mais de'/'Menos de'), linha, odd, link}]
+STAT_PT = [("pontos, rebotes e assist", "Pts+Reb+Ast"), ("pts + reb + ast", "Pts+Reb+Ast"), ("pts+reb+ast", "Pts+Reb+Ast"),
+           ("points, rebounds", "Pts+Reb+Ast"), ("cestas de 3", "Cestas de 3"), ("3 pontos", "Cestas de 3"),
+           ("three", "Cestas de 3"), ("triplos", "Cestas de 3"), ("assist", "Assistências"),
+           ("rebote", "Rebotes"), ("rebound", "Rebotes"), ("pontos", "Pontos"), ("points", "Pontos")]
+
+
+def stat_de(txt):
+    t = txt.lower()
+    return next((v for k, v in STAT_PT if k in t), None)
+
+
+def lado_linha(txt):
+    t = txt.lower()
+    lado = "Mais de" if re.search(r"\b(mais|over|acima)\b", t) else "Menos de" if re.search(r"\b(menos|under|abaixo)\b", t) else None
+    n = re.search(r"(\d+[.,]5)", t)
+    return lado, (float(n.group(1).replace(",", ".")) if n else None)
+
+
+ALT = "https://sb2frontend-altenar2.biahosted.com/api/widget/"
+
+
+def altenar(cfg_casa):
+    """Casas na plataforma Altenar: betrebels, br365 (integration 24games2) e 99play (24games1)."""
+    base = {"culture": "pt-BR", "timezoneOffset": "180", "integration": cfg_casa.get("integration", "betrebels"),
+            "deviceType": "1", "numFormat": "en-GB", "countryCode": "BR"}
+    q = lambda extra: urllib.parse.urlencode({**base, **extra})
+    evs = http_json(ALT + "GetEvents?" + q({"sportId": cfg_casa.get("sportId", "67"), "eventCount": "0"}))
+    champs = {c["id"]: c.get("name", "") for c in evs.get("champs", [])}
+    nba = [e for e in evs.get("events", []) if champs.get(e.get("champId"), "").strip().lower() == "nba"]
+    out = []
+    for e in nba:
+        try:
+            d = http_json(ALT + "GetEventDetails?" + q({"eventId": e["id"]}))
+        except Exception as ex:  # noqa: BLE001
+            log(f'  {cfg_casa.get("integration")}: erro no jogo', e.get("name"), ex)
+            continue
+        odds = {o["id"]: o for o in d.get("odds", [])}
+        link = cfg_casa.get("link_evento", cfg_casa.get("link", "")).replace("{id}", str(e["id"]))
+        # As props de jogador ficam em childMarkets (um por jogador, com childName);
+        # só valem os mercados "<stat> Mais de/Menos de" do jogo todo.
+        for m in d.get("childMarkets", []):
+            stat = STAT_ALT.get(re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", m.get("name", "")).encode("ascii", "ignore").decode().lower()))
+            jogador = (m.get("childName") or "").strip()
+            if not stat or not jogador:
+                continue
+            for oid in [i for grupo in m.get("desktopOddIds", m.get("oddIds", [])) for i in (grupo if isinstance(grupo, list) else [grupo])]:
+                o = odds.get(oid)
+                if not o or not o.get("price") or o.get("oddStatus", 0) != 0:
+                    continue
+                lado, linha = lado_linha(o.get("name", "") + " " + str(o.get("sv", m.get("sv", ""))).split("|")[0])
+                if lado and linha is not None:
+                    out.append({"jogador": jogador, "stat": stat, "lado": lado, "linha": linha, "odd": float(o["price"]),
+                                "link": link})
+    return out
+
+
+# nome do mercado (sem acentos/espaços) -> stat
+STAT_ALT = {
+    "pontosmaisdemenosdeincluindoprorrogacao": "Pontos",
+    "rebotesmaisdemenosdeincluindoprorrogacao": "Rebotes",
+    "assistenciasmaisdemenosdeincluindoprorrogacao": "Assistências",
+    "3ptconseguidosmaisdemenosdeincluindoprorrogacao": "Cestas de 3",
+    "pontosrebotesassistenciasmaisdemenosdeincluindoprorrogacao": "Pts+Reb+Ast",
+    "ptsrebastmaisdemenosdeincluindoprorrogacao": "Pts+Reb+Ast",
+}
+
+
+# ---------------------------------------------------------------- 1win
+# Lista de jogos: POST api-gateway.top-parser.com/matches/get-many (REST).
+# Odds: socket.io em /push-server-v2/ (só WebSocket), mensagem "subscribe-match-odds".
+# Props: grupos "Apostas especiais em jogador. <stat>", opções "<Jogador> Acima De 22.5".
+WIN_API = "api-gateway.top-parser.com"
+STAT_1WIN = {"pontos": "Pontos", "rebotes": "Rebotes", "assistencias": "Assistências",
+             "lancamentosde3pontosconcretizados": "Cestas de 3", "pontosassistenciaserebotes": "Pts+Reb+Ast"}
+
+
+class WebSocket:
+    """Cliente WebSocket mínimo (só biblioteca padrão) para o socket.io da 1win."""
+
+    def __init__(self, host, path, headers, timeout=20):
+        import base64, ssl
+        raw = socket.create_connection((host, 443), timeout=timeout)
+        self.s = ssl.create_default_context().wrap_socket(raw, server_hostname=host)
+        key = base64.b64encode(os.urandom(16)).decode()
+        h = [f"GET {path} HTTP/1.1", f"Host: {host}", "Upgrade: websocket", "Connection: Upgrade",
+             f"Sec-WebSocket-Key: {key}", "Sec-WebSocket-Version: 13"] + [f"{k}: {v}" for k, v in headers.items()]
+        self.s.sendall(("\r\n".join(h) + "\r\n\r\n").encode())
+        resp = b""
+        while b"\r\n\r\n" not in resp:
+            c = self.s.recv(4096)
+            if not c:
+                raise ConnectionError("WebSocket fechou no handshake")
+            resp += c
+        head, self.buf = resp.split(b"\r\n\r\n", 1)
+        if b" 101 " not in head.split(b"\r\n")[0]:
+            raise ConnectionError(head.split(b"\r\n")[0].decode(errors="replace"))
+
+    def _ler(self, n):
+        while len(self.buf) < n:
+            c = self.s.recv(65536)
+            if not c:
+                raise ConnectionError("WebSocket fechado")
+            self.buf += c
+        d, self.buf = self.buf[:n], self.buf[n:]
+        return d
+
+    def enviar(self, txt, op=1):
+        import struct
+        data = txt.encode()
+        n = len(data)
+        if n < 126:
+            hdr = bytes([0x80 | op, 0x80 | n])
+        elif n < 65536:
+            hdr = bytes([0x80 | op, 0x80 | 126]) + struct.pack(">H", n)
+        else:
+            hdr = bytes([0x80 | op, 0x80 | 127]) + struct.pack(">Q", n)
+        mask = os.urandom(4)
+        self.s.sendall(hdr + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def receber(self):
+        import struct
+        partes = []
+        while True:
+            b1, b2 = self._ler(2)
+            op, n = b1 & 0x0F, b2 & 0x7F
+            if n == 126:
+                n = struct.unpack(">H", self._ler(2))[0]
+            elif n == 127:
+                n = struct.unpack(">Q", self._ler(8))[0]
+            if b2 & 0x80:
+                m = self._ler(4)
+                payload = bytes(b ^ m[i % 4] for i, b in enumerate(self._ler(n)))
+            else:
+                payload = self._ler(n)
+            if op == 8:
+                raise ConnectionError("WebSocket fechado pelo servidor")
+            if op == 9:
+                self.enviar(payload.decode(errors="ignore"), op=10)
+                continue
+            if op in (0, 1, 2):
+                partes.append(payload)
+                if b1 & 0x80:
+                    return b"".join(partes).decode("utf-8", "replace")
+
+    def fechar(self):
+        try:
+            self.s.close()
+        except OSError:
+            pass
+
+
+def _sem_acento(t):
+    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower())
+
+
+def onewin(cfg_casa):
+    p = cfg_casa.get("partner_id", "44ba10e5-7df2-47ab-a44d-dc93803c7a6e")
+    site = cfg_casa.get("link", "https://one-vv9092.com/pt").rstrip("/")
+    origem = re.match(r"https://[^/]+", site).group(0)
+    hdr = {"Origin": origem, "Referer": origem + "/"}
+    # As props da NBA ficam no torneio "NBA" e/ou num paralelo ("NBA. Team statistics (Singles only)"),
+    # que só aparece quando as props abrem. Pega todos os torneios cujo nome bate com a regex.
+    alvo = re.compile(cfg_casa.get("torneios_regex", r"^NBA(\.\s*(Team|Player).*)?$"), re.I)
+    tor = http_json(f"https://{WIN_API}/tournaments/get-many?l=pt-BR&p={p}",
+                    data={"service": "prematch", "sportId": 23, "include": {}}, headers=hdr)
+    tids = [t["tournament"]["id"] for t in tor.get("result", {}).get("items", []) if alvo.search(t["tournament"].get("name", ""))]
+    jogos = {}
+    for tid in tids:
+        r = http_json(f"https://{WIN_API}/matches/get-many?l=pt-BR&p={p}",
+                      data={"service": "prematch", "sportId": 23, "excludeSportType": "polybet",
+                            "tournamentId": tid, "limit": 100}, headers=hdr)
+        jogos.update({m["id"]: m for m in r.get("result", {}).get("items", [])})
+    if not jogos:
+        return []
+    ws = WebSocket(WIN_API, f"/push-server-v2/socket.io/?Language=pt&externalPartnerId={p}&EIO=4&transport=websocket",
+                   {"User-Agent": UA, "Origin": origem, "x-external-partner-id": p})
+    out = []
+    try:
+        ws.receber()            # "0{...}" abertura do engine.io
+        ws.enviar("40")         # conecta no namespace
+        ws.receber()            # "40{sid}"
+        ws.enviar('42["subscribe",' + json.dumps({"messageType": "subscribe-match-odds",
+                                                    "data": {"matchIds": list(jogos), "isBaseOddsGroups": False}}) + "]")
+        faltam, fim = set(jogos), time.time() + 30
+        while faltam and time.time() < fim:
+            msg = ws.receber()
+            if msg == "2":
+                ws.enviar("3")  # ping/pong do engine.io
+                continue
+            if not msg.startswith('42["u"'):
+                continue
+            d = json.loads(msg[2:])[1]
+            if d.get("messageType") != "match-odds-snapshot" or not d.get("data"):
+                continue
+            mid = d["data"].get("matchId")
+            faltam.discard(mid)
+            j = jogos.get(mid, {})
+            link = f'{site}/betting/match/sport/{j.get("slug", "")}-{mid}'
+            for g in d["data"].get("oddsGroups", []):
+                nome = g.get("name", "")
+                if not re.match(r"(?i)apostas especiais (em|de) jogador\.", nome):
+                    continue
+                stat = STAT_1WIN.get(_sem_acento(nome.split(".", 1)[1]))
+                if not stat:
+                    continue
+                for o in g.get("oddsList", []):
+                    lado = {"over": "Mais de", "under": "Menos de"}.get(o.get("outcome"))
+                    v = (o.get("vars") or {}).get("v1")
+                    if not lado or v is None or o.get("status") != 1 or not o.get("cf"):
+                        continue
+                    jogador = re.sub(r"\s+(Acima|Abaixo)\s+De\s+[\d.,]+\s*$", "", o.get("name", ""), flags=re.I).strip()
+                    out.append({"jogador": jogador, "stat": stat, "lado": lado, "linha": float(v),
+                                "odd": float(o["cf"]), "link": link})
+    finally:
+        ws.fechar()
+    return out
+
+
+def nao_configurada(cfg_casa):
+    return []
+
+
+LEITORES = {"altenar": altenar, "1win": onewin, "pendente": nao_configurada}
+
+
+# ---------------------------------------------------------------- comparação
+def comparar(pin, ofertas_por_casa, abertura, todos=None):
+    idx = {}
+    for p in pin:
+        idx.setdefault((norm(p["jogador"]), p["stat"]), []).append(p)
+    achados = []
+    for casa, ofertas in ofertas_por_casa.items():
+        for of in ofertas:
+            refs_pin = idx.get((norm(of["jogador"]), of["stat"]))
+            if not refs_pin:
+                continue
+            ref = min(refs_pin, key=lambda r: abs(r["linha"] - of["linha"]))
+            if abs(ref["linha"] - of["linha"]) > 2:
+                continue
+            over = of["lado"] == "Mais de"
+            a, b = (ref["over"], ref["under"]) if over else (ref["under"], ref["over"])
+            chave_ab = f'{norm(ref["jogador"])}|{ref["stat"]}|{ref["linha"]}|{"o" if over else "u"}'
+            a0 = abertura.setdefault(chave_ab, a)
+            an = analisa(over, of["linha"], of["odd"], [{"nome": "pinnacle", "linha": ref["linha"], "a": a, "b": b, "a0": a0}])
+            if not an:
+                continue
+            item = {**of, "casa": casa, "jogo": ref["jogo"], "inicio": ref["inicio"],
+                    "ref_linha": ref["linha"], "ref_a": a, "ref_a0": a0, **an}
+            if todos is not None:
+                todos.append(item)
+            if an["ev"] >= an["ev_min"]:
+                achados.append(item)
+    achados.sort(key=lambda x: x["ev"] * x["mult"], reverse=True)
+    return achados
+
+
+# ---------------------------------------------------------------- Telegram
+FORCA = {3: "🟢 força alta", 2: "🟡 força média", 1: "🔴 força baixa"}
+
+
+def hora(iso):
+    try:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(BRT).strftime("%d/%m %H:%M")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def mensagem(x, pos, st, banca):
+    u = banca / 100
+    linhas = [f"<b>#{pos} ODD DESREGULADA</b> · {FORCA[x['f']]}",
+              f"<b>{esc(x['jogador'])}</b>",
+              f"{x['lado']} {br(x['linha'], 1)} {x['stat']}",
+              f"{esc(x['jogo'])} · {hora(x['inicio'])}",
+              "",
+              f"<b>@{br(x['odd'])} na {esc(x['casa']).upper()}</b>",
+              f"justa {br(x['justa'])} · <b>EV {pct(x['ev'])}</b>",
+              f"pinnacle {br(x['ref_a0']) + ' → ' if abs(x['ref_a0'] - x['ref_a']) > 0.005 else ''}{br(x['ref_a'])}"
+              + (f" na linha {br(x['ref_linha'], 1)}" if x["estim"] else "")]
+    if x["estim"]:
+        linhas.append("⚠️ linha diferente da referência: estimada por modelo")
+    if x["mov"] > 0:
+        linhas.append("📉 pinnacle se moveu a favor, casa ainda não")
+    if x["suspeito"]:
+        linhas.append("❗ EV acima de 20%: confira lesão/escalação antes")
+    linhas += ["", f"💰 <b>Stake: R$ {br(st)}</b> ({br(st / u)}u)" if st else "💰 limite do dia/jogo atingido: não apostar"]
+    if x.get("link", "").startswith("https://"):
+        linhas.append(f'<a href="{esc(x["link"])}">Abrir na {esc(x["casa"])}</a>')
+    return "\n".join(linhas)
+
+
+def tg(cfg, metodo, dados):
+    return http_json(f"https://api.telegram.org/bot{cfg['telegram_token']}/{metodo}", data=dados)
+
+
+def chat_id(cfg):
+    if cfg.get("telegram_chat_id"):
+        return cfg["telegram_chat_id"]
+    r = tg(cfg, "getUpdates", {})
+    msgs = [u.get("message") for u in r.get("result", []) if u.get("message")]
+    if not msgs:
+        sys.exit("Mande qualquer mensagem (ex.: oi) para o seu bot no Telegram e rode de novo.")
+    cfg["telegram_chat_id"] = msgs[-1]["chat"]["id"]
+    salvar(CFG_PATH, cfg)
+    log("chat do Telegram encontrado e salvo:", cfg["telegram_chat_id"])
+    return cfg["telegram_chat_id"]
+
+
+def enviar(cfg, texto):
+    tg(cfg, "sendMessage", {"chat_id": chat_id(cfg), "text": texto, "parse_mode": "HTML", "disable_web_page_preview": True})
+
+
+# ---------------------------------------------------------------- ciclo
+def ciclo(cfg, estado):
+    hoje = datetime.now(BRT).strftime("%Y-%m-%d")
+    if estado.get("dia") != hoje:
+        estado.update({"dia": hoje, "usado_dia": 0, "usado_jogo": {}, "alertados": {}, "abertura": {}})
+    status = {}
+    try:
+        pin = pinnacle()
+        status["pinnacle"] = f"{len(pin)} props"
+    except Exception as ex:  # noqa: BLE001
+        pin, status["pinnacle"] = [], f"falhou ({ex})"
+    log(f"pinnacle: {status['pinnacle']}")
+    ofertas = {}
+    for nome, c in cfg["casas"].items():
+        if not c.get("ativo"):
+            continue
+        try:
+            ofertas[nome] = LEITORES.get(c.get("leitor", "pendente"), nao_configurada)(c)
+            status[nome] = f"{len(ofertas[nome])} odds"
+        except Exception as ex:  # noqa: BLE001
+            status[nome] = f"falhou ({ex})"
+        log(f"{nome}: {status[nome]}")
+    todos = []
+    achados = comparar(pin, ofertas, estado["abertura"], todos)
+    pode_enviar = bool(cfg.get("telegram_token")) and "COLE" not in cfg["telegram_token"]
+    salvar(os.path.join(AQUI, "oportunidades.json"), achados)
+    banca = float(cfg["banca"])
+    novos = 0
+    for pos, x in enumerate(achados, 1):
+        chave = f"{x['casa']}|{norm(x['jogador'])}|{x['stat']}|{x['lado']}|{x['linha']}"
+        ant = estado["alertados"].get(chave)
+        if ant and x["odd"] < ant + 0.03:
+            continue  # já avisado e a odd não melhorou
+        if novos >= int(cfg.get("max_alertas_por_ciclo", 5)):
+            break  # as próximas ficam para o ciclo seguinte (sem spam)
+        st = stake(x, x["odd"], banca, estado["usado_jogo"].get(x["jogo"], 0), estado["usado_dia"])
+        if not st:
+            continue  # limite do dia ou do jogo atingido: não avisa
+        x["stake"] = st
+        if not pode_enviar:
+            # sem token: só mostra no painel, sem gastar a banca do dia nem marcar como avisado
+            log(f"[sem token, não enviado] {x['casa']} {x['jogador']} {x['lado']} {x['linha']} {x['stat']} @{x['odd']} EV {pct(x['ev'])}")
+            continue
+        enviar(cfg, mensagem(x, pos, st, banca))
+        estado["alertados"][chave] = x["odd"]
+        if st and not ant:
+            estado["usado_dia"] += st
+            estado["usado_jogo"][x["jogo"]] = estado["usado_jogo"].get(x["jogo"], 0) + st
+        novos += 1
+    salvar(ESTADO_PATH, estado)
+    try:
+        painel(status, achados, todos, banca, pode_enviar)
+    except Exception as ex:  # noqa: BLE001
+        log("painel: erro", ex)
+    try:
+        atualizar_clv(pin)
+    except Exception as ex:  # noqa: BLE001
+        log("clv: erro", ex)
+    log(f"{len(achados)} oportunidades, {novos} alertas {'enviados' if pode_enviar else 'NÃO enviados (sem token)'}")
+    dados = {"atualizado": time.time(), "status": status, "oportunidades": achados,
+             "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
+             "pinnacle": pin, "tg": pode_enviar}
+    try:
+        publicar_github(cfg, dados)
+    except Exception as ex:  # noqa: BLE001
+        log("github: não publicou", str(ex)[:200])
+    return dados
+
+
+# ---------------------------------------------------------------- site no GitHub Pages
+def publicar_github(cfg, dados):
+    """Manda o dados.json para o branch 'dados' do repositório do site (config: github.repo).
+    O site no GitHub Pages lê esse arquivo. Sempre um commit só (amend + force), para o repositório não crescer.
+    Só os dados das odds vão para lá: token, config e apostas nunca saem do PC."""
+    import subprocess
+    repo = (cfg.get("github") or {}).get("repo")
+    if not repo:
+        return
+    pasta = os.path.join(AQUI, ".publicar_dados")
+    def git(*a):
+        r = subprocess.run(["git", *a], cwd=pasta, capture_output=True, text=True, timeout=90)
+        if r.returncode:
+            raise RuntimeError(f"git {a[0]}: {(r.stderr or r.stdout).strip()}")
+        return r
+    if not os.path.isdir(os.path.join(pasta, ".git")):
+        os.makedirs(pasta, exist_ok=True)
+        git("init", "-q")
+        git("checkout", "-q", "-b", "dados")
+        git("remote", "add", "origin", f"https://github.com/{repo}.git")
+        git("config", "user.name", "odds-bot")
+        git("config", "user.email", "odds-bot@users.noreply.github.com")
+    salvar(os.path.join(pasta, "dados.json"), dados)
+    git("add", "dados.json")
+    tem_commit = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD"], cwd=pasta, capture_output=True).returncode == 0
+    git("commit", "-q", "--allow-empty", "-m", "dados", *(["--amend"] if tem_commit else []))
+    git("push", "-q", "--force", "origin", "dados")
+    log(f"github: odds publicadas no site")
+
+
+# ---------------------------------------------------------------- apostas registradas + CLV automático
+APOSTAS_PATH = os.path.join(AQUI, "apostas.json")
+import threading
+TRAVA_APOSTAS = threading.Lock()  # o servidor do site também mexe no apostas.json
+
+
+def atualizar_clv(pin):
+    """Para cada aposta pendente, guarda a odd justa atual da Pinnacle no mesmo lado/linha.
+    Quando o jogo começa a Pinnacle tira a prop do ar, e o último valor guardado vira a 'justa no fechamento'."""
+    if not pin:
+        return
+    with TRAVA_APOSTAS:
+        _atualizar_clv(pin)
+
+
+def _atualizar_clv(pin):
+    apostas = carregar(APOSTAS_PATH, [])
+    if not apostas:
+        return
+    idx = {(norm(p["jogador"]), p["stat"], p["linha"]): p for p in pin}
+    mudou = False
+    for a in apostas:
+        if a.get("res") != "pendente" or a.get("fech_manual"):
+            continue
+        p = idx.get((norm(a.get("jogador", "")), a.get("stat"), a.get("linha")))
+        if not p:
+            continue
+        over = a.get("lado") == "Mais de"
+        x, y = (p["over"], p["under"]) if over else (p["under"], p["over"])
+        justa = round(1 / devig(x, y), 3)
+        if a.get("fech") != justa:
+            a["fech"], a["fech_em"] = justa, time.time()
+            mudou = True
+    if mudou:
+        salvar(APOSTAS_PATH, apostas)
+
+
+# ---------------------------------------------------------------- painel (site local)
+def painel(status, achados, todos, banca, pode_enviar):
+    """Gera painel.html na pasta do bot. Abra no navegador; ele se atualiza sozinho a cada 60 s."""
+    agora = datetime.now(BRT).strftime("%d/%m %H:%M:%S")
+    def linha_op(x, destaque):
+        cls = "f%d" % x["f"]
+        return (f'<tr class="{"op" if destaque else ""}"><td>{esc(x["casa"])}</td><td><b>{esc(x["jogador"])}</b>'
+                f'<div class=sub>{esc(x["jogo"])} · {hora(x["inicio"])}</div></td>'
+                f'<td>{x["lado"]} {br(x["linha"], 1)} {esc(x["stat"])}</td><td class=n><b>{br(x["odd"])}</b></td>'
+                f'<td class=n>{br(x["justa"])}</td><td class="n {"pos" if x["ev"] > 0 else "neg"}">{pct(x["ev"])}</td>'
+                f'<td><span class="tag {cls}">{FORCA[x["f"]].split(" ", 1)[1]}</span>'
+                + (" ⚠️ linha estimada" if x["estim"] else "") + (" 📉 pinnacle mexeu" if x["mov"] > 0 else "")
+                + (f' · stake R$ {br(x["stake"])}' if x.get("stake") else "")
+                + (f' · <a href="{esc(x["link"])}" target=_blank>abrir</a>' if str(x.get("link", "")).startswith("https://") else "")
+                + "</td></tr>")
+    cab = "<tr><th>Casa</th><th>Jogador / jogo</th><th>Aposta</th><th>Odd</th><th>Justa</th><th>EV</th><th></th></tr>"
+    perto = sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40]
+    st = "".join(f'<div class="card"><div class=k>{esc(k)}</div><div class="v {"neg" if "falhou" in v else ""}">{esc(v)}</div></div>'
+                 for k, v in status.items())
+    html = f"""<!DOCTYPE html><html lang=pt-BR><head><meta charset=utf-8><meta http-equiv=refresh content=60>
+<title>Odds Desreguladas · painel</title><style>
+body{{font-family:system-ui,Segoe UI,sans-serif;background:#0f1419;color:#e6e6e6;margin:0;padding:24px;max-width:1200px;margin:auto}}
+h1{{font-size:22px;margin:0 0 4px}} h2{{font-size:16px;margin:28px 0 8px;color:#9fb3c8}} .sub{{color:#8a96a3;font-size:12px}}
+.cards{{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}} .card{{background:#17202a;border:1px solid #263241;border-radius:8px;padding:10px 14px;min-width:120px}}
+.k{{color:#8a96a3;font-size:12px}} .v{{font-size:17px;font-weight:600}} table{{width:100%;border-collapse:collapse;font-size:14px}}
+th,td{{text-align:left;padding:8px;border-bottom:1px solid #222c38;vertical-align:top}} th{{color:#8a96a3;font-weight:500}} td.n{{text-align:right;font-variant-numeric:tabular-nums}}
+tr.op{{background:#13261b}} .pos{{color:#4ade80}} .neg{{color:#f87171}} .tag{{padding:2px 8px;border-radius:10px;font-size:12px}}
+.f3{{background:#14532d}} .f2{{background:#713f12}} .f1{{background:#7f1d1d}} a{{color:#60a5fa}} .vazio{{color:#8a96a3;padding:12px 0}}
+.aviso{{background:#3b2f0b;border:1px solid #6b5412;padding:10px 14px;border-radius:8px;margin-top:14px}}
+</style></head><body>
+<h1>Odds Desreguladas · NBA</h1><div class=sub>Última checagem: {agora} (a página se atualiza sozinha a cada 60 s)</div>
+{'' if pode_enviar else '<div class=aviso>Sem token do Telegram no config.json: as oportunidades aparecem aqui, mas não são enviadas.</div>'}
+<div class=cards>{st}</div>
+<h2>Oportunidades (EV acima do mínimo) · {len(achados)}</h2>
+{"<table>" + cab + "".join(linha_op(x, True) for x in achados) + "</table>" if achados else '<div class=vazio>Nenhuma agora. As props da NBA saem algumas horas antes dos jogos.</div>'}
+<h2>Mais perto de dar valor · {len(perto)} de {len(todos)} comparações</h2>
+{"<table>" + cab + "".join(linha_op(x, False) for x in perto) + "</table>" if perto else '<div class=vazio>Nenhuma comparação possível agora (Pinnacle e casas precisam ter a mesma prop aberta).</div>'}
+</body></html>"""
+    with open(os.path.join(AQUI, "painel.html"), "w", encoding="utf-8") as f:
+        f.write(html)
+
+
+def teste(cfg):
+    x = {"jogador": "Draymond Green (EXEMPLO)", "stat": "Assistências", "lado": "Menos de", "linha": 5.5, "odd": 1.95,
+         "casa": "betrebels", "jogo": "Indiana Pacers x Golden State Warriors", "inicio": "2026-12-17T00:10:00Z",
+         "ref_linha": 5.5, "ref_a": 1.559, "ref_a0": 1.62, "link": "https://www.betrebels.bet.br"}
+    x.update(analisa(False, 5.5, 1.95, [{"nome": "pinnacle", "linha": 5.5, "a": 1.559, "b": 2.33, "a0": 1.62}]))
+    banca = float(cfg["banca"])
+    enviar(cfg, "✅ Bot conectado. Alerta de exemplo abaixo:\n\n" + mensagem(x, 1, stake(x, 1.95, banca, 0, 0), banca))
+    log("alerta de teste enviado")
+
+
+def diagnostico(cfg):
+    pasta = os.path.join(AQUI, "diag")
+    os.makedirs(pasta, exist_ok=True)
+    for nome, c in cfg["casas"].items():
+        for i, url in enumerate(c.get("diag_urls", [])):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": UA})
+                with urllib.request.urlopen(req, timeout=25) as r:
+                    corpo = r.read()
+                    st = r.status
+            except Exception as ex:  # noqa: BLE001
+                corpo, st = str(ex).encode(), "erro"
+            with open(os.path.join(pasta, f"{nome}_{i}.txt"), "wb") as f:
+                f.write(corpo)
+            log(f"{nome} [{i}] {st} {len(corpo)} bytes")
+
+
+def main():
+    cfg = carregar(CFG_PATH, None)
+    if not cfg:
+        sys.exit("Crie o config.json (copie o config.exemplo.json).")
+    if "--diagnostico" in sys.argv:
+        return diagnostico(cfg)
+    sem_token = not cfg.get("telegram_token") or "COLE" in cfg["telegram_token"]
+    if "--teste" in sys.argv:
+        if sem_token:
+            sys.exit("Coloque o token do seu bot do Telegram no config.json.")
+        return teste(cfg)
+    if sem_token:
+        log("AVISO: sem token do Telegram no config.json. O bot roda e atualiza o painel.html, mas não envia alertas.")
+    estado = carregar(ESTADO_PATH, {})
+    while True:
+        try:
+            ciclo(cfg, estado)
+        except Exception as ex:  # noqa: BLE001
+            log("erro no ciclo:", ex)
+        if "--uma-vez" in sys.argv:
+            break
+        time.sleep(int(cfg.get("intervalo_seg", 120)))
+
+
+if __name__ == "__main__":
+    main()

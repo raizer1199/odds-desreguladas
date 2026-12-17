@@ -1,0 +1,53 @@
+{
+  "telegram_token": "COLE_AQUI_O_TOKEN_DO_BOTFATHER",
+  "telegram_chat_id": null,
+  "banca": 1000,
+  "intervalo_seg": 120,
+  "max_alertas_por_ciclo": 5,
+  "casas": {
+    "betrebels": {
+      "ativo": true,
+      "leitor": "altenar",
+      "integration": "betrebels",
+      "sportId": "67",
+      "link": "https://www.betrebels.bet.br",
+      "diag_urls": [
+        "https://sb2frontend-altenar2.biahosted.com/api/widget/GetSportMenu?culture=pt-BR&timezoneOffset=180&integration=betrebels&deviceType=1&numFormat=en-GB&countryCode=BR&period=0"
+      ]
+    },
+    "br365": {
+      "ativo": true,
+      "leitor": "altenar",
+      "integration": "24games2",
+      "sportId": "67",
+      "link": "https://br365.io/sports",
+      "link_evento": "https://br365.io/sports#/sport/67/event/{id}",
+      "diag_urls": [
+        "https://br365.io/sports-native-api/api/v2/events?championshipId=2980&pageSize=40"
+      ]
+    },
+    "99play": {
+      "ativo": true,
+      "leitor": "altenar",
+      "integration": "24games1",
+      "sportId": "67",
+      "link": "https://99play.io/sports",
+      "link_evento": "https://99play.io/sports#/sport/67/event/{id}",
+      "diag_urls": [
+        "https://99play.io/sports-native-api/api/v2/events?championshipId=2980&pageSize=40"
+      ]
+    },
+    "1win": {
+      "ativo": true,
+      "leitor": "1win",
+      "link": "https://one-vv9092.com/pt",
+      "partner_id": "44ba10e5-7df2-47ab-a44d-dc93803c7a6e",
+      "diag_urls": [
+        "https://api-gateway.top-parser.com/tournaments/get?tournamentId=1323&l=pt-BR&p=44ba10e5-7df2-47ab-a44d-dc93803c7a6e"
+      ]
+    }
+  },
+  "github": {
+    "repo": "raizer1199/odds-desreguladas"
+  }
+}

@@ -1,0 +1,25 @@
+name: teste de acesso
+on: workflow_dispatch
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Ler Pinnacle e casas
+        working-directory: robo
+        run: |
+          python - <<'PY'
+          import json, bot
+          cfg = json.load(open("config.exemplo.json", encoding="utf-8"))
+          try:
+              print("pinnacle:", len(bot.pinnacle()), "props")
+          except Exception as e:
+              print("pinnacle: FALHOU", e)
+          for nome, c in cfg["casas"].items():
+              try:
+                  print(nome + ":", len(bot.LEITORES[c["leitor"]](c)), "odds")
+              except Exception as e:
+                  print(nome + ": FALHOU", e)
+          PY
