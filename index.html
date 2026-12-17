@@ -259,6 +259,42 @@ $('modal').addEventListener('click',e=>{if(e.target.id==='modal')$('modal').clas
 
 // ------------------------------------------------------------------ página: Caderneta
 const clvAp=a=>a.fech>1?a.odd/a.fech-1:null;
+// ------------------------------------------------------------------ acompanhamento ao vivo (box score da ESPN)
+const ESPN_B='https://site.api.espn.com/apis/site/v2/sports/basketball/nba/';
+let VIVO={};
+const apel=t=>nrm(String(t||'').split(' ').pop());
+function vivoHtml(a){return a.res==='pendente'?`<div id="vv-${a.id}" style="font-size:12.5px;margin-top:4px">${vivoTxt(a)}</div>`:'';}
+function vivoTxt(a){const v=VIVO[a.id];if(!v)return'';
+  if(v.st==='pre')return `<span class="mut">⏳ jogo começa ${esc(v.det)}</span>`;
+  const espn=v.ev?` · <a href="https://www.espn.com.br/nba/jogo/_/jogoId/${v.ev}" target="_blank" rel="noopener">ver na ESPN</a>`:'';
+  const quando=v.st==='in'?`🔴 <b>ao vivo</b> ${esc(v.det)}`:'🏁 fim de jogo';
+  if(v.v==null)return `<span class="mut">${quando} · ${v.jogou===false?'ainda não entrou em quadra':'sem estatística ainda'}${espn}</span>`;
+  const L=+a.linha,x=v.v,under=a.lado==='Menos de';let s,ok;
+  if(under){ok=x<L;s=!ok?'❌ passou da linha':v.st==='post'?'✅ ficou abaixo da linha':`🟢 abaixo da linha · pode fazer mais ${Math.floor(L-x)} e ainda ganha`;}
+  else{ok=x>L;s=ok?'✅ já bateu a linha':v.st==='post'?'❌ não bateu':`🟡 faltam ${Math.floor(L-x)+1}`;}
+  const p=Math.min(100,Math.round(x/Math.max(L,0.5)*100)),cor=ok?'#3fb950':(under||v.st==='post')?'#f85149':'#d29922';
+  return `<div>${quando} · <b class="mono">${x}</b> ${esc(a.stat.toLowerCase())} (linha ${ln(L)}) · <b class="${ok?'pos':'neg'}">${s}</b>${espn}</div>
+    <div style="height:5px;background:rgba(255,255,255,.08);border-radius:3px;margin-top:5px;max-width:260px"><div style="width:${p}%;height:5px;border-radius:3px;background:${cor}"></div></div>`;}
+function jogadorBox(sm,nome){const n=nrm(nome);
+  for(const t of ((sm||{}).boxscore||{}).players||[]){const b=(t.statistics||[])[0];if(!b)continue;const pos={};(b.keys||[]).forEach((k,i)=>pos[k]=i);
+    for(const at of b.athletes||[]){if(nrm(at.athlete&&at.athlete.displayName)!==n)continue;const st=at.stats||[];
+      const v=k=>{const i=pos[k];return i==null?0:parseInt(String(st[i]).split('-')[0])||0;};
+      return {points:v('points'),rebounds:v('rebounds'),assists:v('assists'),threes:v('threePointFieldGoalsMade-threePointFieldGoalsAttempted'),jogou:st.length>0&&!at.didNotPlay&&v('minutes')>0};}}
+  return null;}
+async function acompanhar(){
+  const pend=apostas.filter(a=>a.res==='pendente'&&ts(a.inicio)&&agora()>ts(a.inicio)-3*3600&&agora()-ts(a.inicio)<6*3600);
+  if(!pend.length)return;
+  const datas=[...new Set(pend.map(a=>new Date((ts(a.inicio)-5*3600)*1000).toISOString().slice(0,10).replace(/-/g,'')))],evs=[],box={};
+  for(const d of datas){try{const j=await(await fetch(ESPN_B+'scoreboard?dates='+d,{cache:'no-store'})).json();evs.push(...(j.events||[]));}catch(e){}}
+  for(const a of pend){const t0=ts(a.inicio),tms=(a.jogo||'').split(' x ').map(apel);
+    const e=evs.find(e=>Math.abs((ts(e.date)||0)-t0)<4*3600&&(e.competitions[0].competitors||[]).some(c=>tms.includes(apel(c.team.displayName))));
+    if(!e)continue;const st=e.status.type.state,det=e.status.type.shortDetail;
+    if(st==='pre'){VIVO[a.id]={st,det:'às '+hora(a.inicio)};continue;}
+    if(!(e.id in box)){try{box[e.id]=await(await fetch(ESPN_B+'summary?event='+e.id,{cache:'no-store'})).json();}catch(err){box[e.id]=null;}}
+    const js=jogadorBox(box[e.id],a.jogador);
+    VIVO[a.id]={st,det,ev:e.id,jogou:js?js.jogou:false,v:js&&js.jogou?(STAT_ESPN[a.stat]||['points']).reduce((s,k)=>s+(js[k]||0),0):null};}
+  for(const a of pend){const el=document.getElementById('vv-'+a.id);if(el)el.innerHTML=vivoTxt(a);}}
+setInterval(()=>{if(pagina==='caderneta')acompanhar();},30000);
 function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',fechadas:a=>a.res!=='pendente'}[filtroCad];
   const l=apostas.filter(f).sort((a,b)=>(b.criado||0)-(a.criado||0)),fe=apostas.filter(a=>a.res!=='pendente');
   const g=fe.filter(a=>a.res==='ganhou').length,r=fe.filter(a=>a.res==='perdeu').length,an=fe.filter(a=>/anulada|devolvida/.test(a.res)).length;
@@ -267,12 +303,12 @@ function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',f
    <div style="display:flex;gap:10px"><button class="btn" id="csv" type="button">⬇ CSV</button><button class="btn pri" id="nova" type="button">+ Nova aposta</button></div></div>
   <div class="tabs" id="tabsCad">${['todas','pendentes','fechadas'].map(k=>`<button data-k="${k}" class="${filtroCad===k?'on':''}" type="button">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
   <div class="box">${l.length?`<table><tr><th>Data</th><th>Aposta</th><th>Casa</th><th class="n">Odd</th><th class="n">Stake</th><th class="n">CLV</th><th>Resultado</th><th class="n">Lucro</th><th></th></tr>
-   ${l.map(a=>{const c=clvAp(a);return `<tr data-id="${a.id}"><td class="mut">${dia((a.criado||0)/1000)}</td><td><b>${esc(a.jogador)}</b> · ${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}<div class="mut" style="font-size:12px">${esc(a.jogo||'')}${a.valor!=null?' · fez '+a.valor:''}</div></td>
+   ${l.map(a=>{const c=clvAp(a);return `<tr data-id="${a.id}"><td class="mut">${dia((a.criado||0)/1000)}</td><td><b>${esc(a.jogador)}</b> · ${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}<div class="mut" style="font-size:12px">${esc(a.jogo||'')}${a.valor!=null?' · fez '+a.valor:''}</div>${vivoHtml(a)}</td>
      <td>${esc(a.casa)}</td><td class="n">${od(a.odd)}</td><td class="n">${brl(a.stake)}</td><td class="n ${c==null?'mut':c>=0?'pos':'neg'}">${c==null?'—':pc(c)}</td>
      <td><select class="rs" aria-label="Resultado">${['pendente','ganhou','perdeu','anulada','devolvida'].map(v=>`<option${a.res===v?' selected':''}>${v}</option>`).join('')}</select>${a.auto?' <span class="mut" style="font-size:11px">auto</span>':''}</td>
      <td class="n ${lucroAp(a)>=0?'pos':'neg'}">${a.res==='pendente'?'—':brl(lucroAp(a))}</td><td><button class="btn sm del" type="button" title="Apagar">✕</button></td></tr>`;}).join('')}</table>`:'<div class="mut">Nada por aqui.</div>'}</div>
   <p class="mut" style="font-size:12px">O resultado entra sozinho pelo box score da ESPN, cerca de 3h depois do início do jogo. Jogador que não entrou em quadra vira anulada. O CLV compara a sua odd com a odd justa no fechamento (Pinnacle + FanDuel): positivo = você pegou preço melhor que o mercado final.</p>`;}
-function ligarCaderneta(){$('nova').onclick=()=>modalAposta();
+function ligarCaderneta(){$('nova').onclick=()=>modalAposta();if(!ligarCaderneta.feito){ligarCaderneta.feito=1;acompanhar();}
   $('tabsCad').querySelectorAll('button').forEach(b=>b.onclick=()=>{filtroCad=b.dataset.k;render();});
   document.querySelectorAll('tr[data-id]').forEach(tr=>{const a=apostas.find(x=>x.id===tr.dataset.id);
     tr.querySelector('.rs').onchange=e=>{a.res=e.target.value;a.manual=true;a.auto=false;salvarAp();render();};
