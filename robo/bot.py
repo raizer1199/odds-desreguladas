@@ -207,11 +207,12 @@ def stake(a, odd, banca, usado_jogo, usado_dia, usado_jogador=0, maximo=None):
     jogador andam juntas). Valor redondo (múltiplo de 5 a partir de R$ 20) para parecer apostador comum."""
     teto = 0.01 if odd <= 2.5 else (0.0075 if odd <= 4 else 0.005)  # odd alta oscila mais: teto menor
     k = min(max(0.0, (a["p"] * odd - 1) / (odd - 1)) * 0.25 * a["mult"], teto * a["mult"])
-    s = min(k * banca, 0.08 * banca - usado_dia, 0.03 * banca - usado_jogo, 0.015 * banca - usado_jogador)
+    lim = min(0.08 * banca - usado_dia, 0.03 * banca - usado_jogo, 0.015 * banca - usado_jogador)
     if maximo:
-        s = min(s, float(maximo))
-    if s < max(1, banca / 400):
-        return 0
+        lim = min(lim, float(maximo))
+    if lim < 1 or k <= 0:
+        return 0  # limite do dia/jogo/jogador atingido
+    s = max(1.0, min(k * banca, lim))  # banca pequena: no mínimo R$ 1 (aposta mínima das casas)
     return 5 * math.floor(s / 5) if s >= 20 else (math.floor(s) if s >= 5 else math.floor(s * 2) / 2)  # banca pequena: aceita R$ 0,50
 
 
