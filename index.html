@@ -160,6 +160,7 @@ summary{cursor:pointer;font:600 17px Outfit,sans-serif}
   <p class="why">Fontes: estudo com 1,6 milhão de apostas reais seguindo quedas da Pinnacle (US$ 6,79 mi de lucro, 25 meses seguidos no verde), análise de CLV em 19 mil jogos (André Alfieri), apostador com 61 mil apostas e ROI de 6% (The Smart Bettor), especialistas em proteção de conta (Mr. Liiiimited, Spanky) e em props (Rufus Peabody). ✓ = o robô já faz.</p>
   <ol class="rules">
     <li>✓ <b>Odd justa pelo método Shin:</b> testado em 1,45 milhão de resultados, Shin/aditivo acertam o retorno real com erro de 0,06 ponto; o método "potência" (o favorito antigo) erra em mercado de margem alta como props: promete demais nos favoritos e de menos nas zebras.</li>
+    <li>✓ <b>Duas referências:</b> como recomendam os apostadores com mais volume, props usam a média de Pinnacle e FanDuel (a casa americana mais afiada em props da NBA). Quando as duas concordam, força alta; quando discordam, só entra com EV de 9%+.</li>
     <li>✓ <b>EV mínimo com folga em props:</b> 4% / 6% / 9% (força alta / média / baixa). Mercado com limite baixo na Pinnacle (caso das props) precisa de folga de 4-5%+, porque parte do valor some até o jogo.</li>
     <li>✓ <b>Horário:</b> nas últimas 2h antes do jogo, as apostas mantiveram 86-98% do valor; de 12 a 48h antes, só 68%. Mais de 12h: não entra. Últimas 2h: marcado com 🔥.</li>
     <li>✓ <b>Steam (queda da Pinnacle):</b> quando a Pinnacle cai forte e a casa não acompanha, o valor costuma até crescer até o jogo. As apostas em que mais gente entrou (as quedas mais fortes) deram 9,4% de retorno contra 3,6% das isoladas.</li>
@@ -262,7 +263,7 @@ const chave=o=>[o.casa,o.jogador,o.stat,o.lado,o.linha].join('|');
 const ha=t=>{if(!t)return'';const m=Math.max(0,Math.round((Date.now()/1000-t)/60));return m<1?'agora':m<60?`há ${m} min`:`há ${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}`;};
 const quando=t=>{const h=(new Date(t)-Date.now())/3600e3;return isNaN(h)?'':h<0?'começou':h<1?`em ${Math.round(h*60)} min`:`em ${h.toFixed(1).replace('.',',')}h`;};
 const hora=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit'});};
-function porque(x){const s=[`A Pinnacle dá ${(x.p*100).toFixed(0)}% de chance para este lado, o que vale odd ${od(x.justa)}. A ${esc(x.casa)} paga ${od(x.odd)}.`];
+function porque(x){const fz=(x.fontes||['pinnacle']).map(f=>f==='fanduel'?'FanDuel':'Pinnacle'),qm=fz.length>1?`A média de ${fz.join(' e ')}`:`A ${fz[0]}`;const s=[`${qm} dá ${(x.p*100).toFixed(0)}% de chance para este lado, o que vale odd ${od(x.justa)}. A ${esc(x.casa)} paga ${od(x.odd)}.`];
   if(x.mov>0)s.push('A Pinnacle mexeu a favor (provável notícia) e a casa ainda não acompanhou: é a janela que procuramos.');
   if(x.estim)s.push(`A linha da casa (${ln(x.linha)}) é diferente da Pinnacle (${ln(x.ref_linha)}), então a odd justa foi estimada por modelo: sinal mais fraco.`);
   if(x.suspeito)s.push('EV acima de 20%: confira lesão e escalação antes de apostar.');
@@ -281,7 +282,7 @@ function renderCards(){
       <div><div class="odd">@${od(x.odd)}</div><div class="bk">${esc(x.casa)}<span class="force f${x.f}">${FN[x.f]}</span></div>
         <div class="sm">justa ${od(x.justa)} · <span class="ev">EV ${pc(x.ev)}</span></div><div class="sm">pinnacle ${Math.abs(x.ref_a0-x.ref_a)>0.005?od(x.ref_a0)+' → ':''}${od(x.ref_a)}${x.estim?' na linha '+ln(x.ref_linha):''}</div>
         ${x.mov>0?'<div class="warn" style="color:var(--val)">referência se moveu a favor, casa ainda não</div>':''}
-        <div>${x.desde?`<span class="tag ok">aberta ${ha(x.desde)}</span>`:''}${x.vig!=null?`<span class="tag${x.vig>0.07?'':' ok'}">margem Pinnacle ${(x.vig*100).toFixed(1).replace('.',',')}%</span>`:''}${(x.avisos||[]).map(a=>`<span class="tag${/^(últimas|steam)/.test(a)?' ok':''}">${/^(últimas|steam)/.test(a)?'🔥 ':''}${esc(a)}</span>`).join('')}</div></div>
+        <div>${x.desde?`<span class="tag ok">aberta ${ha(x.desde)}</span>`:''}${x.vig!=null?`<span class="tag${x.vig>0.07?'':' ok'}">margem Pinnacle ${(x.vig*100).toFixed(1).replace('.',',')}%</span>`:''}${(x.avisos||[]).map(a=>`<span class="tag${/^(últimas|steam|Pinnacle e FanDuel concordam)/.test(a)?' ok':''}">${/^(últimas|steam)/.test(a)?'🔥 ':''}${esc(a)}</span>`).join('')}</div></div>
       <div>${st?`<div class="stake">${brl(st)}</div><div class="su">${(st/u).toFixed(2).replace('.',',')}u de stake</div>`:'<div class="stake" style="color:var(--mut)">R$ 0</div><div class="su">limite do dia/jogo atingido</div>'}</div>
       <div class="acts">${link}<button type="button">Registrar aposta</button></div>
       <div class="expl">${porque(x)}<div class="chk"><span>odd ainda igual na casa</span><span>jogador confirmado (sem lesão)</span><span>stake redonda${conta(x.casa).st==='lim'?' (conta limitada: teto aplicado)':''}</span></div></div></div>`;}).join('')

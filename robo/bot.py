@@ -247,6 +247,73 @@ def pinnacle():
     return props
 
 
+# ---------------------------------------------------------------- FanDuel (2ª referência afiada em props da NBA)
+FD = "https://sbapi.nj.sportsbook.fanduel.com/api/"
+FD_AK = "FhMFpcPWXMeyZxOx"
+STAT_FD = [("pts + reb + ast", "Pts+Reb+Ast"), ("points + rebounds + assists", "Pts+Reb+Ast"), ("made threes", "Cestas de 3"),
+           ("three pointers", "Cestas de 3"), ("threes", "Cestas de 3"), ("rebounds", "Rebotes"), ("assists", "Assistências"),
+           ("points", "Pontos")]
+
+
+def _fd_stat(nome):
+    n = nome.lower()
+    if any(x in n for x in ("alt ", "1st", "quarter", "half", "+ ", "milestone")) and "pts + reb + ast" not in n:
+        return None
+    for k, v in STAT_FD:
+        if n.endswith(k) or f"- {k}" in n or f" {k}" == n[-len(k) - 1:]:
+            return v
+    return None
+
+
+def fanduel():
+    """Props da NBA na FanDuel, no mesmo formato da Pinnacle (+ fonte='fanduel').
+    Lista os jogos, abre as abas 'Player ...' de cada um e lê os mercados Mais/Menos de cada jogador."""
+    q = f"_ak={FD_AK}&timezone=America%2FNew_York"
+    pag = http_json(f"{FD}content-managed-page?page=CUSTOM&customPageId=nba&{q}")
+    evs = [e for e in pag.get("attachments", {}).get("events", {}).values() if " @ " in (e.get("name") or "")]
+    props = []
+    for e in evs:
+        try:
+            ini = datetime.fromisoformat(e["openDate"].replace("Z", "+00:00"))
+        except Exception:  # noqa: BLE001
+            continue
+        if not (timedelta(0) < ini - datetime.now(timezone.utc) < timedelta(hours=20)):
+            continue  # só jogos que ainda não começaram e são de hoje
+        fora, casa = e["name"].split(" @ ", 1)
+        pg = http_json(f"{FD}event-page?eventId={e['eventId']}&{q}")
+        tabs = pg.get("layout", {}).get("tabs", {})
+        tabs = tabs.values() if isinstance(tabs, dict) else tabs
+        nomes = [t.get("title", "") for t in tabs if t.get("title", "").lower().startswith("player")]
+        for nome_tab in nomes:
+            slug = nome_tab.lower().replace(" ", "-")
+            d = http_json(f"{FD}event-page?eventId={e['eventId']}&tab={slug}&{q}")
+            for m in d.get("attachments", {}).get("markets", {}).values():
+                stat = _fd_stat(m.get("marketName", ""))
+                runners = m.get("runners") or []
+                if not stat or len(runners) != 2:
+                    continue
+                lados = {}
+                for r in runners:
+                    nm = (r.get("runnerName") or "").strip()
+                    try:
+                        odd = float(r["winRunnerOdds"]["trueOdds"]["decimalOdds"]["decimalOdds"])
+                    except Exception:  # noqa: BLE001
+                        try:
+                            odd = american_to_dec(r["winRunnerOdds"]["americanDisplayOdds"]["americanOdds"])
+                        except Exception:  # noqa: BLE001
+                            continue
+                    for lado in ("Over", "Under"):
+                        if nm.endswith(" " + lado):
+                            lados[lado] = (nm[: -len(lado) - 1].strip(), r.get("handicap"), odd)
+                if "Over" in lados and "Under" in lados and lados["Over"][1] is not None and r.get("runnerStatus", "ACTIVE") == "ACTIVE":
+                    jog, linha, o = lados["Over"]
+                    if " - " in m.get("marketName", ""):
+                        jog = m["marketName"].split(" - ")[0].strip()
+                    props.append({"jogador": jog, "stat": stat, "linha": float(linha), "over": o, "under": lados["Under"][2],
+                                  "jogo": f"{fora} x {casa}", "inicio": e["openDate"], "fonte": "fanduel"})
+    return props
+
+
 # ---------------------------------------------------------------- casas
 # Cada leitor devolve [{jogador, stat, lado ('Mais de'/'Menos de'), linha, odd, link}]
 STAT_PT = [("pontos, rebotes e assist", "Pts+Reb+Ast"), ("pts + reb + ast", "Pts+Reb+Ast"), ("pts+reb+ast", "Pts+Reb+Ast"),
@@ -492,19 +559,34 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None):
     achados = []
     for casa, ofertas in ofertas_por_casa.items():
         for of in ofertas:
-            refs_pin = idx.get((norm(of["jogador"]), of["stat"]))
-            if not refs_pin:
-                continue
-            ref = min(refs_pin, key=lambda r: abs(r["linha"] - of["linha"]))
-            if abs(ref["linha"] - of["linha"]) > 2:
+            refs_todas = idx.get((norm(of["jogador"]), of["stat"]))
+            if not refs_todas:
                 continue
             over = of["lado"] == "Mais de"
-            a, b = (ref["over"], ref["under"]) if over else (ref["under"], ref["over"])
-            chave_ab = f'{norm(ref["jogador"])}|{ref["stat"]}|{ref["linha"]}|{"o" if over else "u"}'
-            a0 = abertura.setdefault(chave_ab, a)
-            an = analisa(over, of["linha"], of["odd"], [{"nome": "pinnacle", "linha": ref["linha"], "a": a, "b": b, "a0": a0}])
+            # uma referência por fonte (Pinnacle, FanDuel): a linha mais próxima da casa
+            por_fonte = {}
+            for r in refs_todas:
+                f_ = r.get("fonte", "pinnacle")
+                if abs(r["linha"] - of["linha"]) <= 2 and (f_ not in por_fonte or abs(r["linha"] - of["linha"]) < abs(por_fonte[f_]["linha"] - of["linha"])):
+                    por_fonte[f_] = r
+            if not por_fonte:
+                continue
+            refs, evs = [], {}
+            for f_, r in por_fonte.items():
+                a_, b_ = (r["over"], r["under"]) if over else (r["under"], r["over"])
+                a0_ = abertura.setdefault(f'{f_}|{norm(r["jogador"])}|{r["stat"]}|{r["linha"]}|{"o" if over else "u"}', a_)
+                refs.append({"nome": f_, "linha": r["linha"], "a": a_, "b": b_, "a0": a0_})
+                one = analisa(over, of["linha"], of["odd"], [refs[-1]])
+                if one:
+                    evs[f_] = one["ev"]
+            ref = por_fonte.get("pinnacle") or next(iter(por_fonte.values()))
+            a, b, a0 = next((x["a"], x["b"], x["a0"]) for x in refs if x["nome"] == ref.get("fonte", "pinnacle"))
+            an = analisa(over, of["linha"], of["odd"], refs)
             if not an:
                 continue
+            fontes = sorted(por_fonte)
+            if len(evs) >= 2 and min(evs.values()) < 0:
+                an["f"], an["mult"], an["ev_min"] = 1, 0.5, max(an["ev_min"], 0.09)  # as referências discordam
             vig = margem(a, b)
             if vig > vig_max:
                 continue  # Pinnacle com margem alta nesse mercado = referência pouco confiável
@@ -527,7 +609,9 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None):
             if not (odd_min <= of["odd"] <= odd_max):
                 an["ev_min"] = max(an["ev_min"], 9.0)  # fora da faixa de odds: nunca vira entrada
                 avisos.append("odd fora da faixa")
-            item = {**of, "casa": casa, "jogo": ref["jogo"], "inicio": ref["inicio"],
+            if len(evs) >= 2:
+                avisos.append("Pinnacle e FanDuel concordam" if min(evs.values()) >= 0 else "Pinnacle e FanDuel discordam")
+            item = {**of, "casa": casa, "jogo": ref["jogo"], "inicio": ref["inicio"], "fontes": fontes, "ev_fontes": evs,
                     "ref_linha": ref["linha"], "ref_a": a, "ref_a0": a0, "ref_b": b, "vig": vig, "avisos": avisos, **an}
             if todos is not None:
                 todos.append(item)
@@ -624,7 +708,7 @@ def mensagem(x, pos, st, banca):
     if x["suspeito"]:
         linhas.append("❗ EV acima de 20%: confira lesão/escalação antes")
     for av in x.get("avisos", []):
-        bom = av.startswith(("últimas", "steam"))
+        bom = av.startswith(("últimas", "steam", "Pinnacle e FanDuel concordam"))
         linhas.append(("🔥 " if bom else "ℹ️ ") + av + ("" if bom else ": exigido EV maior"))
     if x.get("outras"):
         linhas.append("➕ também em: " + ", ".join(f"{esc(o['casa'])} @{br(o['odd'])}" for o in x["outras"]))
@@ -680,6 +764,14 @@ def ciclo(cfg, estado):
     except Exception as ex:  # noqa: BLE001
         pin, status["pinnacle"] = [], f"falhou ({ex})"
     log(f"pinnacle: {status['pinnacle']}")
+    fd = []
+    if cfg.get("fanduel", True):
+        try:
+            fd = fanduel()
+            status["fanduel"] = f"{len(fd)} props"
+        except Exception as ex:  # noqa: BLE001
+            status["fanduel"] = f"falhou ({str(ex)[:60]})"
+        log(f"fanduel: {status['fanduel']}")
     ofertas = {}
     for nome, c in cfg["casas"].items():
         if not c.get("ativo"):
@@ -691,7 +783,7 @@ def ciclo(cfg, estado):
             status[nome] = f"falhou ({ex})"
         log(f"{nome}: {status[nome]}")
     todos = []
-    achados = comparar(pin, ofertas, estado["abertura"], todos, cfg)
+    achados = comparar(pin + fd, ofertas, estado["abertura"], todos, cfg)
     agora = time.time()
     visto = estado.setdefault("visto", {})
     ativos = set()
