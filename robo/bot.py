@@ -118,10 +118,13 @@ PESO = {"fanduel": 1, "pinnacle": 1}
 
 
 def devig(a, b):
-    """Prob. justa do lado com odd a. Conservador: menor entre multiplicativo e potência."""
+    """Prob. justa do lado com odd a. "Pior caso" (como os profissionais usam no OddsJam):
+    o menor valor entre os 4 métodos de tirar a margem (multiplicativo, aditivo, potência e Shin)."""
     x, y = 1 / a, 1 / b
-    m = x / (x + y)
-    lo, hi = 0.5, 5.0
+    s_ = x + y
+    m = x / s_                                   # multiplicativo
+    ad = x - (s_ - 1) / 2                        # aditivo
+    lo, hi = 0.5, 5.0                            # potência
     for _ in range(60):
         k = (lo + hi) / 2
         if x ** k + y ** k > 1:
@@ -129,7 +132,23 @@ def devig(a, b):
         else:
             hi = k
     k = (lo + hi) / 2
-    return min(m, x ** k / (x ** k + y ** k))
+    pw = x ** k / (x ** k + y ** k)
+    def shin(z):                                 # Shin (corrige o viés de zebra)
+        return [(math.sqrt(z * z + 4 * (1 - z) * q * q / s_) - z) / (2 * (1 - z)) for q in (x, y)]
+    lo, hi = 0.0, 0.5
+    for _ in range(60):
+        z = (lo + hi) / 2
+        if sum(shin(z)) > 1:
+            lo = z
+        else:
+            hi = z
+    sh = shin((lo + hi) / 2)[0]
+    return max(0.001, min(m, ad, pw, sh))
+
+
+def margem(a, b):
+    """Margem (vig) do mercado: 1/a + 1/b - 1."""
+    return 1 / a + 1 / b - 1
 
 
 def p_over(mu, linha):
@@ -194,16 +213,22 @@ def analisa(lado_over, linha, odd, refs):
         f = 1
     if mov < 0:
         f = 1
-    ev_min = {3: 0.03, 2: 0.05, 1: 0.08}[f]
+    ev_min = {3: 0.04, 2: 0.06, 1: 0.09}[f]  # props pedem EV maior que mercado principal
     mult = {3: 1, 2: 0.75, 1: 0.5}[f]
     return {"p": p, "justa": 1 / p, "ev": ev, "f": f, "ev_min": ev_min, "mult": mult,
             "estim": estim, "mov": mov, "suspeito": ev > 0.20}
 
 
-def stake(a, odd, banca, usado_jogo, usado_dia):
+def stake(a, odd, banca, usado_jogo, usado_dia, usado_jogador=0, maximo=None):
+    """1/4 de Kelly, teto 2% por aposta, 10% por dia, 4% por jogo e 2% por jogador (props do mesmo
+    jogador andam juntas). Valor redondo (múltiplo de 5 a partir de R$ 20) para parecer apostador comum."""
     k = min(max(0.0, (a["p"] * odd - 1) / (odd - 1)) * 0.25 * a["mult"], 0.02 * a["mult"])
-    s = min(k * banca, 0.10 * banca - usado_dia, 0.04 * banca - usado_jogo)
-    return 0 if s < max(1, banca / 400) else math.floor(s)
+    s = min(k * banca, 0.10 * banca - usado_dia, 0.04 * banca - usado_jogo, 0.02 * banca - usado_jogador)
+    if maximo:
+        s = min(s, float(maximo))
+    if s < max(1, banca / 400):
+        return 0
+    return 5 * math.floor(s / 5) if s >= 20 else math.floor(s)
 
 
 # ---------------------------------------------------------------- Pinnacle
@@ -470,7 +495,17 @@ LEITORES = {"altenar": altenar, "1win": onewin, "pendente": nao_configurada}
 
 
 # ---------------------------------------------------------------- comparação
-def comparar(pin, ofertas_por_casa, abertura, todos=None):
+def horas_ate(iso):
+    try:
+        return (datetime.fromisoformat(iso.replace("Z", "+00:00")) - datetime.now(timezone.utc)).total_seconds() / 3600
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None):
+    cfg = cfg or {}
+    odd_min, odd_max = float(cfg.get("odd_min", 1.50)), float(cfg.get("odd_max", 4.0))
+    vig_max = float(cfg.get("margem_max_pinnacle", 0.10))
     idx = {}
     for p in pin:
         idx.setdefault((norm(p["jogador"]), p["stat"]), []).append(p)
@@ -490,14 +525,39 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None):
             an = analisa(over, of["linha"], of["odd"], [{"nome": "pinnacle", "linha": ref["linha"], "a": a, "b": b, "a0": a0}])
             if not an:
                 continue
+            vig = margem(a, b)
+            if vig > vig_max:
+                continue  # Pinnacle com margem alta nesse mercado = referência pouco confiável
+            avisos = []
+            if vig > 0.07:
+                an["ev_min"] += 0.01
+                avisos.append("margem alta na Pinnacle")
+            h = horas_ate(ref["inicio"])
+            if h is not None and h > 12:
+                an["ev_min"] = max(an["ev_min"], 9.0)  # cedo demais: a Pinnacle ainda não está afiada
+                avisos.append("mais de 12h para o jogo")
+            elif h is not None and h > 6:
+                an["ev_min"] += 0.01
+                avisos.append("linha cedo (Pinnacle ainda com limite baixo)")
+            if not (odd_min <= of["odd"] <= odd_max):
+                an["ev_min"] = max(an["ev_min"], 9.0)  # fora da faixa de odds: nunca vira entrada
+                avisos.append("odd fora da faixa")
             item = {**of, "casa": casa, "jogo": ref["jogo"], "inicio": ref["inicio"],
-                    "ref_linha": ref["linha"], "ref_a": a, "ref_a0": a0, **an}
+                    "ref_linha": ref["linha"], "ref_a": a, "ref_a0": a0, "ref_b": b, "vig": vig, "avisos": avisos, **an}
             if todos is not None:
                 todos.append(item)
             if an["ev"] >= an["ev_min"]:
                 achados.append(item)
     achados.sort(key=lambda x: x["ev"] * x["mult"], reverse=True)
-    return achados
+    # mesma aposta em várias casas: fica a melhor, as outras viram "também em"
+    melhor = {}
+    for x in achados:
+        k = (norm(x["jogador"]), x["stat"], x["lado"])
+        if k in melhor:
+            melhor[k].setdefault("outras", []).append({"casa": x["casa"], "odd": x["odd"], "linha": x["linha"], "ev": x["ev"], "link": x.get("link", "")})
+        else:
+            melhor[k] = x
+    return list(melhor.values())
 
 
 # ---------------------------------------------------------------- Telegram
@@ -532,7 +592,12 @@ def mensagem(x, pos, st, banca):
         linhas.append("📉 pinnacle se moveu a favor, casa ainda não")
     if x["suspeito"]:
         linhas.append("❗ EV acima de 20%: confira lesão/escalação antes")
-    linhas += ["", f"💰 <b>Stake: R$ {br(st)}</b> ({br(st / u)}u)" if st else "💰 limite do dia/jogo atingido: não apostar"]
+    for av in x.get("avisos", []):
+        linhas.append(f"ℹ️ {av}: exigido EV maior")
+    if x.get("outras"):
+        linhas.append("➕ também em: " + ", ".join(f"{esc(o['casa'])} @{br(o['odd'])}" for o in x["outras"]))
+    linhas += ["", f"💰 <b>Stake: R$ {br(st)}</b> ({br(st / u)}u)" if st else "💰 limite do dia/jogo atingido: não apostar",
+               "✅ antes: confira se a odd ainda está lá e se o jogador está confirmado"]
     if x.get("link", "").startswith("https://"):
         linhas.append(f'<a href="{esc(x["link"])}">Abrir na {esc(x["casa"])}</a>')
     return "\n".join(linhas)
@@ -563,7 +628,7 @@ def enviar(cfg, texto):
 def ciclo(cfg, estado):
     hoje = datetime.now(BRT).strftime("%Y-%m-%d")
     if estado.get("dia") != hoje:
-        estado.update({"dia": hoje, "usado_dia": 0, "usado_jogo": {}, "alertados": {}, "abertura": {}})
+        estado.update({"dia": hoje, "usado_dia": 0, "usado_jogo": {}, "usado_jogador": {}, "alertados": {}, "abertura": {}, "visto": {}})
     status = {}
     try:
         pin = pinnacle()
@@ -582,7 +647,17 @@ def ciclo(cfg, estado):
             status[nome] = f"falhou ({ex})"
         log(f"{nome}: {status[nome]}")
     todos = []
-    achados = comparar(pin, ofertas, estado["abertura"], todos)
+    achados = comparar(pin, ofertas, estado["abertura"], todos, cfg)
+    agora = time.time()
+    visto = estado.setdefault("visto", {})
+    ativos = set()
+    for x in achados:  # há quanto tempo a odd está desregulada
+        k = f"{x['casa']}|{norm(x['jogador'])}|{x['stat']}|{x['lado']}|{x['linha']}"
+        ativos.add(k)
+        x["desde"] = visto.setdefault(k, agora)
+    for k in list(visto):
+        if k not in ativos:
+            del visto[k]
     pode_enviar = bool(cfg.get("telegram_token")) and "COLE" not in cfg["telegram_token"]
     salvar(os.path.join(AQUI, "oportunidades.json"), achados)
     banca = float(cfg["banca"])
@@ -594,7 +669,9 @@ def ciclo(cfg, estado):
             continue  # já avisado e a odd não melhorou
         if novos >= int(cfg.get("max_alertas_por_ciclo", 5)):
             break  # as próximas ficam para o ciclo seguinte (sem spam)
-        st = stake(x, x["odd"], banca, estado["usado_jogo"].get(x["jogo"], 0), estado["usado_dia"])
+        jog = norm(x["jogador"])
+        st = stake(x, x["odd"], banca, estado["usado_jogo"].get(x["jogo"], 0), estado["usado_dia"],
+                   estado.setdefault("usado_jogador", {}).get(jog, 0), cfg["casas"].get(x["casa"], {}).get("stake_max"))
         if not st:
             continue  # limite do dia ou do jogo atingido: não avisa
         x["stake"] = st
@@ -607,6 +684,7 @@ def ciclo(cfg, estado):
         if st and not ant:
             estado["usado_dia"] += st
             estado["usado_jogo"][x["jogo"]] = estado["usado_jogo"].get(x["jogo"], 0) + st
+            estado["usado_jogador"][jog] = estado["usado_jogador"].get(jog, 0) + st
         novos += 1
     salvar(ESTADO_PATH, estado)
     try:
