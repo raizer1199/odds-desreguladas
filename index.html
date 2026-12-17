@@ -150,8 +150,20 @@ function juntarTelegram(){const fora=new Set(lsG('od_apagadas',[]));let n=0;
   for(const a of D.apostas_tg||[]){if(fora.has(a.id)||apostas.some(x=>x.id===a.id))continue;
     apostas.push({...a,tg:true});n++;}
   if(n)salvarAp();}
-async function carregar(){
-  try{const url=ESTATICO?ESTATICO.dados+'?t='+Date.now():'/api/dados';const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error(r.status);D=await r.json();
+// O raw.githubusercontent guarda cópia por até 5 min. A API do GitHub entrega a versão atual
+// (limite de 60 consultas/h por aparelho), então é usada ao abrir o site, ao entrar na caderneta e a cada 3 min.
+let nCarga=0;
+function urlApi(){const m=ESTATICO&&ESTATICO.dados.match(/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\/(.+)$/);
+  return m?`https://api.github.com/repos/${m[1]}/contents/${m[3]}?ref=${m[2]}`:null;}
+async function baixarDados(fresco){
+  const api=urlApi();
+  if(fresco&&api){try{const r=await fetch(api,{cache:'no-store',headers:{Accept:'application/vnd.github.raw'}});if(r.ok)return await r.json();}catch(e){}}
+  const r=await fetch(ESTATICO?ESTATICO.dados+'?t='+Date.now():'/api/dados',{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();}
+window.addEventListener('hashchange',()=>{if(location.hash==='#caderneta')carregar(true);});
+async function carregar(fresco){
+  try{const novo=await baixarDados(fresco===true||nCarga++%3===0||location.hash==='#caderneta'&&nCarga%2===0);
+    if(D.atualizado&&novo.atualizado<D.atualizado)return;  // não volta para uma cópia mais velha
+    D=novo;
     D.lab=D.lab||[];D.resultados=D.resultados||[];D.refs=D.refs||[];juntarTelegram();atualizarApostas();}catch(e){console.warn('dados',e);}
   render(true);
 }
