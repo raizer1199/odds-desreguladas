@@ -117,7 +117,7 @@ let contas=lsG('od_contas',{});const conta=c=>contas[c]||{st:'ok',max:0};
 // apostas antigas usavam green/red/void
 let apostas=lsG('od_apostas',[]).map(a=>({...a,res:{green:'ganhou',red:'perdeu',void:'anulada'}[a.res]||a.res||'pendente'}));
 const salvarAp=()=>lsS('od_apostas',apostas);
-const bancaIni=()=>+lsG('od_banca',0)||+D.banca_robo||150;
+const bancaIni=()=>+D.banca_robo||+lsG('od_banca',0)||150;  // a banca vem do robô (a mesma do Telegram)
 const lucroAp=a=>a.res==='ganhou'?a.stake*(a.odd-1):a.res==='perdeu'?-a.stake:0;
 const bancaAtual=()=>bancaIni()+apostas.reduce((s,a)=>s+lucroAp(a),0);
 const hojeIni=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()/1000;};
@@ -202,7 +202,6 @@ function pgHoje(){
   const soma=l=>l.reduce((s,a)=>s+lucroAp(a),0),b=bancaAtual();
   let novas=0;conf.forEach(x=>{if(!primeira&&!vistos.has(chave(x)))novas++;});if(novas&&lsG('od_som',true))bip();
   const html=`<div class="top"><div><h1>Hoje</h1><div class="sub">Só aparecem aqui as odds que passaram por toda a peneira (as mesmas que vão para o Telegram). A tela se atualiza sozinha.</div></div>${statusRobo()}</div>
-  ${!lsG('od_banca',0)?`<div class="warnbar">Defina a sua banca em <a href="#gestao">Gestão</a>. Por enquanto usamos a banca do robô: ${brl(bancaIni())}.</div>`:''}
   <div class="kpis"><div><div class="kl">Lucro hoje</div><div class="kv ${soma(hj)>=0?'pos':'neg'}">${brl(soma(hj))}</div><div class="ks">${hj.length} aposta(s) hoje</div></div>
    <div><div class="kl">Semana</div><div class="kv ${soma(sem)>=0?'pos':'neg'}">${brl(soma(sem))}</div><div class="ks">últimos 7 dias</div></div>
    <div><div class="kl">Banca</div><div class="kv">${brl(b)}</div><div class="ks">começou com ${brl(bancaIni())} · unidade ${brl(b/100)}</div></div>
@@ -318,9 +317,9 @@ function pgLinhas(){const lab=D.lab||[],fe=lab.filter(l=>/ganhou|perdeu/.test(l.
 // ------------------------------------------------------------------ página: Gestão
 function pgGestao(){const casas=[...new Set([...Object.keys(D.status||{}).filter(k=>!/pinnacle|fanduel/.test(k)),...Object.keys(contas)])].sort(),b=bancaIni();
   return `<div class="top"><div><h1>Gestão</h1><div class="sub">Tudo aqui fica salvo só neste navegador.</div></div></div>
-  <div class="box"><div class="kl">Banca</div><div class="form" style="margin-top:10px"><label>Banca inicial (R$)<input id="gBanca" inputmode="decimal" value="${String(b).replace('.',',')}"></label>
+  <div class="box"><div class="kl">Banca</div><div class="form" style="margin-top:10px"><label>Banca inicial (R$)<input id="gBanca" disabled inputmode="decimal" value="${String(b).replace('.',',')}"></label>
    <label>Banca atual<input disabled value="${brl(bancaAtual())}"></label><label>Unidade (1%)<input disabled value="${brl(bancaAtual()/100)}"></label></div>
-   <p class="mut" style="font-size:12.5px">O robô do Telegram calcula a stake com ${brl(D.banca_robo||150)}. Deixe igual aqui para os valores baterem.</p>
+   <p class="mut" style="font-size:12.5px">A banca vem do robô e é a mesma usada no Telegram, em qualquer navegador. Para mudar, peça ao Claude.</p>
    <div class="ex" style="font-size:13px"><b>Regras de stake (iguais às do robô)</b><br>¼ de Kelly, no máximo 1% da banca por aposta · 1,5% por jogador · 3% por jogo · 8% por dia. Força média vale ¾ e força baixa ½ da stake. Valores redondos para parecer apostador comum.</div></div>
   ${(()=>{const f=filtro();return `<div class="box" style="margin-top:16px"><div class="kl">Filtros das linhas</div><p class="mut" style="font-size:12.5px;margin:6px 0 0">O que aparece no seu Hoje. Não muda os alertas do Telegram.</p>
    <div class="form" style="margin-top:10px"><label>EV mínimo (%)<input id="fEv" inputmode="decimal" value="${f.ev}"></label><label>Mín. horas antes<input id="fHmin" inputmode="decimal" value="${f.hmin}"></label><label>Máx. horas antes<input id="fHmax" inputmode="decimal" value="${f.hmax}"></label><label>Odd máxima (0 = sem limite)<input id="fOmax" inputmode="decimal" value="${String(f.omax).replace('.',',')}"></label></div>
@@ -330,7 +329,7 @@ function pgGestao(){const casas=[...new Set([...Object.keys(D.status||{}).filter
    ${casas.map(c=>{const k=conta(c);return `<tr data-c="${esc(c)}"><td><b>${esc(c)}</b></td><td><select class="cs">${[['ok','Normal'],['lim','Limitada'],['blk','Bloqueada (esconder)']].map(([v,t])=>`<option value="${v}"${k.st===v?' selected':''}>${t}</option>`).join('')}</select></td><td><input class="cm" inputmode="decimal" value="${k.max||''}" ${k.st==='lim'?'':'disabled'} placeholder="R$"></td></tr>`;}).join('')}</table></div>
   <div class="box" style="margin-top:16px"><div class="kl">Preferências</div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="gSom" ${lsG('od_som',true)?'checked':''}> Tocar um som quando aparecer odd confirmada (com a página aberta)</label>
    <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" id="gExp" type="button">Baixar backup das apostas</button><label class="btn" style="cursor:pointer">Restaurar backup<input type="file" id="gImp" accept=".json" hidden></label></div></div>`;}
-function ligarGestao(){$('gBanca').onchange=e=>{const v=num(e.target.value);if(v>0){lsS('od_banca',v);render();}};
+function ligarGestao(){
   document.querySelectorAll('tr[data-c]').forEach(tr=>{const c=tr.dataset.c;tr.querySelector('.cs').onchange=e=>{contas[c]={...conta(c),st:e.target.value};lsS('od_contas',contas);render();};
     tr.querySelector('.cm').onchange=e=>{contas[c]={...conta(c),max:num(e.target.value)||0};lsS('od_contas',contas);};});
   $('gSom').onchange=e=>lsS('od_som',e.target.checked);
