@@ -634,8 +634,9 @@ def publicar_github(cfg, dados):
     O site no GitHub Pages lê esse arquivo. Sempre um commit só (amend + force), para o repositório não crescer.
     Só os dados das odds vão para lá: token, config e apostas nunca saem do PC."""
     import subprocess
-    repo = (cfg.get("github") or {}).get("repo")
-    if not repo:
+    gh = cfg.get("github") or {}
+    repo = gh.get("repo")
+    if not repo or (not os.environ.get("GITHUB_ACTIONS") and not gh.get("publicar_pelo_pc", True)):
         return
     pasta = os.path.join(AQUI, ".publicar_dados")
     def git(*a):
@@ -647,11 +648,17 @@ def publicar_github(cfg, dados):
         os.makedirs(pasta, exist_ok=True)
         git("init", "-q")
         git("checkout", "-q", "-b", "dados")
-        git("remote", "add", "origin", f"https://github.com/{repo}.git")
+        tok = os.environ.get("GITHUB_TOKEN")
+        git("remote", "add", "origin", f"https://x-access-token:{tok}@github.com/{repo}.git" if tok else f"https://github.com/{repo}.git")
         git("config", "user.name", "odds-bot")
         git("config", "user.email", "odds-bot@users.noreply.github.com")
     salvar(os.path.join(pasta, "dados.json"), dados)
     git("add", "dados.json")
+    if os.environ.get("GITHUB_ACTIONS"):
+        # no GitHub cada execução começa do zero: o estado (alertas já enviados, odds de abertura) viaja junto
+        import shutil
+        shutil.copy(ESTADO_PATH, os.path.join(pasta, "estado.json"))
+        git("add", "estado.json")
     tem_commit = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD"], cwd=pasta, capture_output=True).returncode == 0
     git("commit", "-q", "--allow-empty", "-m", "dados", *(["--amend"] if tem_commit else []))
     git("push", "-q", "--force", "origin", "dados")
@@ -770,6 +777,11 @@ def main():
         sys.exit("Crie o config.json (copie o config.exemplo.json).")
     if "--diagnostico" in sys.argv:
         return diagnostico(cfg)
+    # no GitHub Actions o token vem do segredo TELEGRAM_TOKEN (nunca fica no repositório)
+    if os.environ.get("TELEGRAM_TOKEN"):
+        cfg["telegram_token"] = os.environ["TELEGRAM_TOKEN"].strip()
+    if os.environ.get("TELEGRAM_CHAT_ID"):
+        cfg["telegram_chat_id"] = os.environ["TELEGRAM_CHAT_ID"].strip()
     sem_token = not cfg.get("telegram_token") or "COLE" in cfg["telegram_token"]
     if "--teste" in sys.argv:
         if sem_token:
@@ -778,14 +790,27 @@ def main():
     if sem_token:
         log("AVISO: sem token do Telegram no config.json. O bot roda e atualiza o painel.html, mas não envia alertas.")
     estado = carregar(ESTADO_PATH, {})
+    if estado.get("telegram_chat_id") and not cfg.get("telegram_chat_id"):
+        cfg["telegram_chat_id"] = estado["telegram_chat_id"]
+    # --minutos N: para sozinho depois de N minutos (usado no GitHub Actions)
+    # --janela: no GitHub, só roda das 10h às 01h de Brasília (13h-04h UTC), quando há props da NBA
+    fim = time.time() + 60 * float(sys.argv[sys.argv.index("--minutos") + 1]) if "--minutos" in sys.argv else None
     while True:
+        if "--janela" in sys.argv and 4 <= time.gmtime().tm_hour < 13:
+            log("fora da janela dos jogos da NBA; encerrando")
+            break
+        if cfg.get("telegram_chat_id"):
+            estado["telegram_chat_id"] = cfg["telegram_chat_id"]
         try:
             ciclo(cfg, estado)
         except Exception as ex:  # noqa: BLE001
             log("erro no ciclo:", ex)
         if "--uma-vez" in sys.argv:
             break
-        time.sleep(int(cfg.get("intervalo_seg", 120)))
+        espera = int(cfg.get("intervalo_seg", 120))
+        if fim and time.time() + espera > fim:
+            break
+        time.sleep(espera)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,32 @@
+name: robo das odds
+# Roda o robô no GitHub, com o PC desligado. Cada execução dura até ~5h30; o agendamento de hora em hora
+# deixa sempre uma na fila, então ele fica ligado direto das 10h à 01h (Brasília), quando há props da NBA.
+on:
+  schedule:
+    - cron: "5 13-23,0-3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: robo
+  cancel-in-progress: false
+jobs:
+  robo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Recuperar o estado da última execução
+        run: |
+          git fetch -q --depth 1 origin dados && git show origin/dados:estado.json > robo/estado.json || echo "sem estado anterior"
+          cp robo/config.exemplo.json robo/config.json
+      - name: Robô
+        working-directory: robo
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONUNBUFFERED: "1"
+        run: python bot.py --minutos 330 --janela
