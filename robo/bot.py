@@ -890,7 +890,7 @@ def ciclo(cfg, estado):
     except Exception as ex:  # noqa: BLE001
         cruz = []
         log("cruzar: erro", ex)
-    if pode_enviar:
+    if pode_enviar and cfg.get("alertar_surebets", False):  # desligado: o foco é o método EV+
         for r in [r for r in cruz if r["tipo"] == "surebet" and r["ganho"] >= 0.015][:2]:
             ch = f"sure|{norm(r['jogador'])}|{r['stat']}|{r['mais']['casa']}|{r['menos']['casa']}|{r['meio'][0]}"
             if ch in estado["alertados"]:
