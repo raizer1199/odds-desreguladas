@@ -645,7 +645,16 @@ def chat_id(cfg):
     r = tg(cfg, "getUpdates", {})
     msgs = [u.get("message") for u in r.get("result", []) if u.get("message")]
     if not msgs:
-        sys.exit("Mande qualquer mensagem (ex.: oi) para o seu bot no Telegram e rode de novo.")
+        try:
+            nome = "@" + tg(cfg, "getMe", {})["result"]["username"]
+        except Exception:  # noqa: BLE001
+            nome = "o seu bot"
+        try:
+            wh = tg(cfg, "getWebhookInfo", {})["result"].get("url")
+        except Exception:  # noqa: BLE001
+            wh = ""
+        sys.exit(f"Nenhuma mensagem recebida por {nome}. Mande 'oi' para {nome} no Telegram e rode de novo."
+                 + (" (o bot tem um webhook ligado, que consome as mensagens)" if wh else ""))
     cfg["telegram_chat_id"] = msgs[-1]["chat"]["id"]
     salvar(CFG_PATH, cfg)
     log("chat do Telegram encontrado e salvo:", cfg["telegram_chat_id"])
