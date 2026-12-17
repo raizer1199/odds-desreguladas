@@ -741,6 +741,8 @@ def mensagem(x, pos, st, banca):
               f"✅ Aposte se a odd estiver em <b>{br(x['justa'] * (1 + x['ev_min']))} ou mais</b>"]
     if x.get("parada"):
         linhas.append(f"Casa parada há {x['parada']['min']} min (referência caiu {x['parada']['queda'] * 100:.0f}%)")
+    if x.get("noticia"):
+        linhas.append(f"📰 Notícia: {esc(x['noticia']['jogador'])} está fora (há {x['noticia']['min']} min)")
     if x.get("outras"):
         linhas.append("Também em: " + ", ".join(f"{esc(o['casa'])} {br(o['odd'])}" for o in x["outras"]))
     if x["suspeito"]:
@@ -787,6 +789,77 @@ def enviar(cfg, texto):
 
 
 # ---------------------------------------------------------------- ciclo
+# ---------------------------------------------------------------- gatilho por lesão
+# Quando um jogador passa a "Out" no relatório da ESPN, as props dos colegas mudam na Pinnacle/FanDuel
+# em minutos e as casas lentas demoram. O robô avisa a notícia, olha mais rápido por 20 min
+# e marca as oportunidades daquele jogo com a notícia.
+def apelido(time_nome):
+    return norm(time_nome).split()[-1] if time_nome else ""
+
+
+def lesoes():
+    d = http_json(ESPN + "injuries")
+    out = {}
+    for t in d.get("injuries", []):
+        for i in t.get("injuries", []):
+            a = i.get("athlete") or {}
+            if a.get("displayName"):
+                out[norm(a["displayName"])] = {"nome": a["displayName"], "time": t.get("displayName", ""),
+                                               "status": i.get("status", ""), "data": i.get("date", ""),
+                                               "coment": i.get("shortComment", "")}
+    return out
+
+
+def checar_lesoes(cfg, estado, refs, agora, pode_enviar):
+    """Compara o relatório com o anterior; devolve as notícias novas de jogadores fora em jogos próximos."""
+    try:
+        atual = lesoes()
+    except Exception as ex:  # noqa: BLE001
+        log("lesões: erro", str(ex)[:80])
+        return
+    ant = estado.get("lesoes")
+    estado["lesoes"] = {k: v["status"] for k, v in atual.items()}
+    noticias = [n for n in estado.get("noticias", []) if agora - n["quando"] < 6 * 3600]
+    if ant is None:  # primeira leitura: só guarda a foto
+        estado["noticias"] = noticias
+        return
+    jogos = {}  # apelido do time -> (jogo, início) dos jogos das próximas 12h
+    for r in refs:
+        h = horas_ate(r["inicio"])
+        if h is not None and -0.5 < h < 12:
+            for lado in r["jogo"].split(" x "):
+                jogos[apelido(lado)] = (r["jogo"], r["inicio"])
+    for k, v in atual.items():
+        if v["status"].lower() != "out" or ant.get(k, "").lower() == "out":
+            continue
+        if k not in ant:  # entrou agora no relatório: só conta se a notícia é recente
+            d = ts(v["data"])
+            if not d or agora - d > 3 * 3600:
+                continue
+        jg = jogos.get(apelido(v["time"]))
+        if not jg:
+            continue
+        n = {"jogador": v["nome"], "time": v["time"], "jogo": jg[0], "inicio": jg[1], "quando": agora,
+             "antes": ant.get(k) or "fora do relatório"}
+        noticias.append(n)
+        estado["noticia_ate"] = agora + 60 * float(cfg.get("minutos_modo_rapido", 20))
+        log(f"LESÃO: {v['nome']} ({v['time']}) agora Out · {jg[0]}")
+        if pode_enviar and cfg.get("alertar_lesoes", True):
+            enviar(cfg, f"🚑 <b>NOTÍCIA: {esc(v['nome'])} FORA</b>\n{esc(v['time'])} · {esc(jg[0])} · {hora(jg[1])}\n"
+                        f"Antes: {esc(n['antes'])}\n{esc(v['coment'])[:200]}\n\n"
+                        "As props dos colegas devem mudar. O robô está olhando a cada 30 s nos próximos 20 min.")
+    estado["noticias"] = noticias
+
+
+def marcar_noticias(achados, estado, agora):
+    for x in achados:
+        for n in estado.get("noticias", []):
+            if apelido(n["time"]) in {apelido(t) for t in x.get("jogo", "").split(" x ")} and norm(n["jogador"]) != norm(x["jogador"]) and agora - n["quando"] < 3 * 3600:
+                x["noticia"] = {"jogador": n["jogador"], "min": int((agora - n["quando"]) / 60)}
+                x.setdefault("avisos", []).append(f"notícia: {n['jogador']} fora")
+                break
+
+
 def ciclo(cfg, estado):
     hoje = datetime.now(BRT).strftime("%Y-%m-%d")
     if estado.get("dia") != hoje:
@@ -839,6 +912,8 @@ def ciclo(cfg, estado):
         if k not in ativos:
             del visto[k]
     pode_enviar = bool(cfg.get("telegram_token")) and "COLE" not in cfg["telegram_token"]
+    checar_lesoes(cfg, estado, pin + fd, agora, pode_enviar)
+    marcar_noticias(achados, estado, agora)
     salvar(os.path.join(AQUI, "oportunidades.json"), achados)
     banca = float(cfg["banca"])
     novos = 0
@@ -1236,6 +1311,8 @@ def main():
         ph = estado.get("prox_jogo_h")
         if ph is not None and ph <= 2.5:
             espera = min(espera, int(cfg.get("intervalo_reta_final_seg", 60)))  # perto do jogo: olhar mais vezes
+        if estado.get("noticia_ate", 0) > time.time():
+            espera = min(espera, int(cfg.get("intervalo_noticia_seg", 30)))  # saiu lesão: modo rápido
         if fim and time.time() + espera > fim:
             break
         time.sleep(espera)
