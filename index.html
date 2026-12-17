@@ -107,7 +107,7 @@ summary{cursor:pointer;font:600 17px Outfit,sans-serif}
   <div class="head">
     <div><h2>Ranking: odds mais desreguladas</h2><p class="why">Cada card é uma aposta em que a casa paga mais do que deveria. A ordem leva em conta o EV e a força do sinal.</p></div>
     <div class="ctl">
-      <div><label for="fCasa">Casa</label><select id="fCasa"><option value="">Todas</option></select></div>
+      <div><label for="fCasa">Casa</label><select id="fCasa"><option value="">Todas</option></select></div><div><label><input type="checkbox" id="fMedia"> mostrar sinais médios</label></div>
       <div><label for="aSom">Alerta</label><select id="aSom"><option value="1">Som ligado</option><option value="0">Sem som</option></select></div>
     </div>
   </div>
@@ -270,7 +270,7 @@ function porque(x){const fz=(x.fontes||['pinnacle']).map(f=>f==='fanduel'?'FanDu
   if(x.suspeito)s.push('EV acima de 20%: confira lesão e escalação antes de apostar.');
   if(x.outras&&x.outras.length)s.push('Também com valor em: '+x.outras.map(o=>`${esc(o.casa)} @${od(o.odd)}`).join(', ')+'. Dá para dividir a stake entre as casas.');return s.join(' ');}
 function renderCards(){
-  const cs=$('fCasa').value,list=D.oportunidades.filter(x=>(!cs||x.casa===cs)&&conta(x.casa).st!=='blk');
+  const cs=$('fCasa').value,md=$('fMedia').checked,list=D.oportunidades.filter(x=>(!cs||x.casa===cs)&&(md||x.f===3)&&conta(x.casa).st!=='blk');
   let novas=0;list.forEach(x=>{const k=chave(x);x._nova=!primeira&&!vistos.has(k);if(x._nova)novas++;vistos.add(k);});if(novas)bip();primeira=false;
   document.title=(list.length?`(${list.length}) `:'')+'Odds Desreguladas';
   const casas=[...new Set([...D.oportunidades,...D.perto].map(o=>o.casa))].sort();
@@ -297,7 +297,7 @@ function renderExtras(){const c=D.cruzadas||[];$('nCruz').textContent=c.length?`
   const lk=(o)=>/^https:\/\//.test(o.link||'')?`<a href="${esc(o.link)}" target="_blank" rel="noopener">${esc(o.casa)}</a>`:esc(o.casa);
   $('cruz').querySelector('tbody').innerHTML=c.length?c.map(r=>`<tr><td>${esc(r.jogador)}<div class="sm">${esc(r.stat)}</div></td><td>${r.tipo==='surebet'?'<b class="ev">surebet</b>':'middle'}</td><td>${ln(r.mais.linha)} @${od(r.mais.odd)} · ${lk(r.mais)}</td><td>${ln(r.menos.linha)} @${od(r.menos.odd)} · ${lk(r.menos)}</td><td>${brl(100*r.frac_mais)} / ${brl(100-100*r.frac_mais)}</td><td class="${r.ganho>=0?'pos':'neg'}">${r.tipo==='surebet'?'lucro garantido '+pc(r.ganho):`${pc(r.ganho)} fora do meio; ganha as duas se der ${ln(Math.ceil(r.meio[0]))}${r.meio[1]-r.meio[0]>1?' a '+ln(Math.floor(r.meio[1])):''}`}</td></tr>`).join(''):'<tr><td colspan="6" class="sm">Nenhuma agora. Elas aparecem quando duas casas discordam muito na mesma prop.</td></tr>';
   const cb=D.cobertura||[];$('cob').querySelector('tbody').innerHTML=cb.length?cb.map(x=>`<tr><td>${esc(x.jogador)}<div class="sm">${esc(x.jogo)}</div></td><td>${esc(x.casa)}</td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${od(x.odd)}</td><td class="neg">${pc(x.ev)}</td></tr>`).join(''):'<tr><td colspan="5" class="sm">Nenhuma agora.</td></tr>';}
-$('fCasa').addEventListener('input',renderCards);
+$('fCasa').addEventListener('input',renderCards);$('fMedia').addEventListener('input',renderCards);
 function renderChips(){const s=D.status||{},t=D.atualizado?new Date(D.atualizado*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
   const velho=D.atualizado&&Date.now()/1000-D.atualizado>900;
   $('chips').innerHTML=`<span class="chip${velho?' err':''}">checado às <b>${t}</b>${velho?` · robô parado há ${Math.round((Date.now()/1000-D.atualizado)/60)} min: mostrando a última checagem`:''}</span>`+(D.tg?'':'<span class="chip err">Telegram sem token</span>')+Object.entries(s).map(([k,v])=>`<span class="chip${/falhou|erro/.test(v)?' err':''}"><b>${esc(k)}</b> ${esc(v)}</span>`).join('');}

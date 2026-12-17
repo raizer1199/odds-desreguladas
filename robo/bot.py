@@ -729,29 +729,23 @@ def esc(s):
 
 
 def mensagem(x, pos, st, banca):
-    u = banca / 100
-    linhas = [f"<b>#{pos} ODD DESREGULADA</b> · {FORCA[x['f']]}",
-              f"<b>{esc(x['jogador'])}</b>",
-              f"{x['lado']} {br(x['linha'], 1)} {x['stat']}",
+    """Alerta curto: odd justa da referência x odd da casa, a diferença e onde apostar."""
+    fontes = " + ".join("FanDuel" if f == "fanduel" else "Pinnacle" for f in x.get("fontes", ["pinnacle"]))
+    linhas = ["🔥 <b>ODD DESREGULADA</b>",
+              f"<b>{esc(x['jogador'])}</b> · {x['lado']} {br(x['linha'], 1)} {x['stat']}",
               f"{esc(x['jogo'])} · {hora(x['inicio'])}",
               "",
-              f"<b>@{br(x['odd'])} na {esc(x['casa']).upper()}</b>",
-              f"justa {br(x['justa'])} · <b>EV {pct(x['ev'])}</b>",
-              f"pinnacle {br(x['ref_a0']) + ' → ' if abs(x['ref_a0'] - x['ref_a']) > 0.005 else ''}{br(x['ref_a'])}"
-              + (f" na linha {br(x['ref_linha'], 1)}" if x["estim"] else "")]
-    if x["estim"]:
-        linhas.append("⚠️ linha diferente da referência: estimada por modelo")
-    if x["mov"] > 0:
-        linhas.append("📉 pinnacle se moveu a favor, casa ainda não")
-    if x["suspeito"]:
-        linhas.append("❗ EV acima de 20%: confira lesão/escalação antes")
-    for av in x.get("avisos", []):
-        bom = av.startswith(("casa parada", "últimas", "steam", "Pinnacle e FanDuel concordam"))
-        linhas.append(("🔥 " if bom else "ℹ️ ") + av + ("" if bom else ": exigido EV maior"))
+              f"Referência ({fontes}): <b>{br(x['justa'])}</b>",
+              f"{esc(x['casa']).upper()}: <b>{br(x['odd'])}</b>",
+              f"Diferença: <b>{pct(x['ev'])}</b>",
+              f"✅ Aposte se a odd estiver em <b>{br(x['justa'] * (1 + x['ev_min']))} ou mais</b>"]
+    if x.get("parada"):
+        linhas.append(f"Casa parada há {x['parada']['min']} min (referência caiu {x['parada']['queda'] * 100:.0f}%)")
     if x.get("outras"):
-        linhas.append("➕ também em: " + ", ".join(f"{esc(o['casa'])} @{br(o['odd'])}" for o in x["outras"]))
-    linhas += ["", f"💰 <b>Stake: R$ {br(st)}</b> ({br(st / u)}u)" if st else "💰 limite do dia/jogo atingido: não apostar",
-               "✅ antes: confira se a odd ainda está lá e se o jogador está confirmado"]
+        linhas.append("Também em: " + ", ".join(f"{esc(o['casa'])} {br(o['odd'])}" for o in x["outras"]))
+    if x["suspeito"]:
+        linhas.append("❗ Diferença muito alta: confira se o jogador vai jogar")
+    linhas += ["", f"💰 <b>Stake: R$ {br(st)}</b>"]
     if x.get("link", "").startswith("https://"):
         linhas.append(f'👉 <a href="{esc(x["link"])}">Abrir o jogo na {esc(x["casa"])}</a>')
         if x.get("onde"):
@@ -846,6 +840,8 @@ def ciclo(cfg, estado):
         ant = estado["alertados"].get(chave)
         if ant and x["odd"] < ant + 0.03:
             continue  # já avisado e a odd não melhorou
+        if x["f"] < int(cfg.get("alerta_forca_min", 3)):
+            continue  # no Telegram só vão os sinais confirmados (força alta)
         if novos >= int(cfg.get("max_alertas_por_ciclo", 5)):
             break  # as próximas ficam para o ciclo seguinte (sem spam)
         jog = norm(x["jogador"])
