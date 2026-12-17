@@ -607,9 +607,11 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None, hist=None, a
             if vig > vig_max:
                 continue  # Pinnacle com margem alta nesse mercado = referência pouco confiável
             avisos = []
-            if vig > 0.07:
+            fonte_ref = ref.get("fonte", "pinnacle")
+            limite_vig = 0.085 if fonte_ref == "fanduel" else 0.07  # FanDuel trabalha normalmente com ~7%
+            if vig > limite_vig:
                 an["ev_min"] += 0.01
-                avisos.append("margem alta na Pinnacle")
+                avisos.append(f"margem alta na {'FanDuel' if fonte_ref == 'fanduel' else 'Pinnacle'}")
             h = horas_ate(ref["inicio"])
             if h is not None and h > 12:
                 an["ev_min"] = max(an["ev_min"], 9.0)  # cedo demais: a Pinnacle ainda não está afiada
