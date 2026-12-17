@@ -549,14 +549,30 @@ def horas_ate(iso):
         return None
 
 
-def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None):
+def marca_parada(item, hist, agora):
+    """Linha atrasada: a referência (Pinnacle/FanDuel) andou a favor do nosso lado e a casa
+    não mexeu na odd desde então. É o sinal mais forte do método (a casa está lenta)."""
+    k = f'{item["casa"]}|{norm(item["jogador"])}|{item["stat"]}|{item["lado"]}|{item["linha"]}'
+    h = hist.get(k)
+    if not h or abs(h["odd"] - item["odd"]) > 1e-9:
+        hist[k] = {"odd": item["odd"], "ref": item["ref_a"], "t": agora}
+        return k
+    queda = h["ref"] / item["ref_a"] - 1 if item["ref_a"] > 1 else 0
+    if queda >= 0.03:
+        mins = int((agora - h["t"]) / 60)
+        item["parada"] = {"queda": round(queda, 4), "min": mins}
+        item["avisos"].insert(0, f"casa parada: a referência caiu {queda * 100:.0f}% e a {item['casa']} não mexeu há {mins} min")
+    return k
+
+
+def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None, hist=None, agora=None):
     cfg = cfg or {}
     odd_min, odd_max = float(cfg.get("odd_min", 1.50)), float(cfg.get("odd_max", 6.0))
     vig_max = float(cfg.get("margem_max_pinnacle", 0.10))
     idx = {}
     for p in pin:
         idx.setdefault((norm(p["jogador"]), p["stat"]), []).append(p)
-    achados = []
+    achados, vivos = [], set()
     for casa, ofertas in ofertas_por_casa.items():
         for of in ofertas:
             refs_todas = idx.get((norm(of["jogador"]), of["stat"]))
@@ -609,15 +625,23 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None):
             if not (odd_min <= of["odd"] <= odd_max):
                 an["ev_min"] = max(an["ev_min"], 9.0)  # fora da faixa de odds: nunca vira entrada
                 avisos.append("odd fora da faixa")
+            if an["mov"] < 0:
+                avisos.append("mercado indo contra: a referência subiu (exige EV maior)")
             if len(evs) >= 2:
                 avisos.append("Pinnacle e FanDuel concordam" if min(evs.values()) >= 0 else "Pinnacle e FanDuel discordam")
             item = {**of, "casa": casa, "jogo": ref["jogo"], "inicio": ref["inicio"], "fontes": fontes, "ev_fontes": evs,
                     "ref_linha": ref["linha"], "ref_a": a, "ref_a0": a0, "ref_b": b, "vig": vig, "avisos": avisos, **an}
+            if hist is not None:
+                vivos.add(marca_parada(item, hist, agora or time.time()))
             if todos is not None:
                 todos.append(item)
             if an["ev"] >= an["ev_min"]:
                 achados.append(item)
-    achados.sort(key=lambda x: x["ev"] * x["mult"], reverse=True)
+    if hist is not None:
+        for k in list(hist):
+            if k not in vivos:
+                del hist[k]
+    achados.sort(key=lambda x: x["ev"] * x["mult"] * (1.5 if x.get("parada") else 1), reverse=True)
     # mesma aposta em várias casas: fica a melhor, as outras viram "também em"
     melhor = {}
     for x in achados:
@@ -708,7 +732,7 @@ def mensagem(x, pos, st, banca):
     if x["suspeito"]:
         linhas.append("❗ EV acima de 20%: confira lesão/escalação antes")
     for av in x.get("avisos", []):
-        bom = av.startswith(("últimas", "steam", "Pinnacle e FanDuel concordam"))
+        bom = av.startswith(("casa parada", "últimas", "steam", "Pinnacle e FanDuel concordam"))
         linhas.append(("🔥 " if bom else "ℹ️ ") + av + ("" if bom else ": exigido EV maior"))
     if x.get("outras"):
         linhas.append("➕ também em: " + ", ".join(f"{esc(o['casa'])} @{br(o['odd'])}" for o in x["outras"]))
@@ -756,7 +780,7 @@ def enviar(cfg, texto):
 def ciclo(cfg, estado):
     hoje = datetime.now(BRT).strftime("%Y-%m-%d")
     if estado.get("dia") != hoje:
-        estado.update({"dia": hoje, "usado_dia": 0, "usado_jogo": {}, "usado_jogador": {}, "alertados": {}, "abertura": {}, "visto": {}})
+        estado.update({"dia": hoje, "usado_dia": 0, "usado_jogo": {}, "usado_jogador": {}, "alertados": {}, "abertura": {}, "visto": {}, "casa_hist": {}})
     status = {}
     try:
         pin = pinnacle()
@@ -783,8 +807,11 @@ def ciclo(cfg, estado):
             status[nome] = f"falhou ({ex})"
         log(f"{nome}: {status[nome]}")
     todos = []
-    achados = comparar(pin + fd, ofertas, estado["abertura"], todos, cfg)
     agora = time.time()
+    achados = comparar(pin + fd, ofertas, estado["abertura"], todos, cfg, estado.setdefault("casa_hist", {}), agora)
+    hs = [horas_ate(p["inicio"]) for p in pin + fd]
+    hs = [h for h in hs if h is not None and h > 0]
+    estado["prox_jogo_h"] = min(hs) if hs else None
     visto = estado.setdefault("visto", {})
     ativos = set()
     for x in achados:  # há quanto tempo a odd está desregulada
@@ -1042,6 +1069,9 @@ def main():
         if "--uma-vez" in sys.argv:
             break
         espera = int(cfg.get("intervalo_seg", 120))
+        ph = estado.get("prox_jogo_h")
+        if ph is not None and ph <= 2.5:
+            espera = min(espera, int(cfg.get("intervalo_reta_final_seg", 60)))  # perto do jogo: olhar mais vezes
         if fim and time.time() + espera > fim:
             break
         time.sleep(espera)
