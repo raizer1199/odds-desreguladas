@@ -368,7 +368,7 @@ def altenar(cfg_casa):
                 lado, linha = lado_linha(o.get("name", "") + " " + str(o.get("sv", m.get("sv", ""))).split("|")[0])
                 if lado and linha is not None:
                     out.append({"jogador": jogador, "stat": stat, "lado": lado, "linha": linha, "odd": float(o["price"]),
-                                "link": link})
+                                "link": link, "odd_id": oid, "evento_id": e["id"]})
     return out
 
 
@@ -549,6 +549,17 @@ def horas_ate(iso):
         return None
 
 
+def onde_clicar(x):
+    """Caminho na casa até a odd (as casas não aceitam link que já coloca a odd no cupom)."""
+    ln = f'{x["linha"]:g}'.replace(".", ",")
+    if x.get("odd_id"):  # plataforma Altenar (br365, 99play)
+        return f'aba "Especiais de Jogadores" → {x["stat"]} → "Mostrar todos os jogadores" → {x["jogador"]} → {x["lado"]} {ln}'
+    if "1win" in str(x.get("casa", "")).lower():
+        lado = "Acima De" if x["lado"] == "Mais de" else "Abaixo De"
+        return f'aba "Apostas em jogadores" → "Apostas especiais em jogador. {x["stat"]}" → {x["jogador"]} {lado} {ln}'
+    return f'mercados de jogador → {x["stat"]} → {x["jogador"]} → {x["lado"]} {ln}'
+
+
 def marca_parada(item, hist, agora):
     """Linha atrasada: a referência (Pinnacle/FanDuel) andou a favor do nosso lado e a casa
     não mexeu na odd desde então. É o sinal mais forte do método (a casa está lenta)."""
@@ -633,6 +644,7 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None, hist=None, a
                 avisos.append("Pinnacle e FanDuel concordam" if min(evs.values()) >= 0 else "Pinnacle e FanDuel discordam")
             item = {**of, "casa": casa, "jogo": ref["jogo"], "inicio": ref["inicio"], "fontes": fontes, "ev_fontes": evs,
                     "ref_linha": ref["linha"], "ref_a": a, "ref_a0": a0, "ref_b": b, "vig": vig, "avisos": avisos, **an}
+            item["onde"] = onde_clicar(item)
             if hist is not None:
                 vivos.add(marca_parada(item, hist, agora or time.time()))
             if todos is not None:
@@ -741,7 +753,9 @@ def mensagem(x, pos, st, banca):
     linhas += ["", f"💰 <b>Stake: R$ {br(st)}</b> ({br(st / u)}u)" if st else "💰 limite do dia/jogo atingido: não apostar",
                "✅ antes: confira se a odd ainda está lá e se o jogador está confirmado"]
     if x.get("link", "").startswith("https://"):
-        linhas.append(f'<a href="{esc(x["link"])}">Abrir na {esc(x["casa"])}</a>')
+        linhas.append(f'👉 <a href="{esc(x["link"])}">Abrir o jogo na {esc(x["casa"])}</a>')
+        if x.get("onde"):
+            linhas.append(f'↳ {esc(x["onde"])}')
     return "\n".join(linhas)
 
 

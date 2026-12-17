@@ -277,7 +277,7 @@ function renderCards(){
   $('fCasa').innerHTML='<option value="">Todas</option>'+casas.map(c=>`<option${c===cs?' selected':''}>${esc(c)}</option>`).join('');
   const u=unid()||1;
   $('cards').innerHTML=list.length?list.map((x,i)=>{const st=stake(x);
-    const link=/^https:\/\//.test(x.link||'')?`<a href="${esc(x.link)}" target="_blank" rel="noopener">Abrir na ${esc(x.casa)}</a>`:'';
+    const link=/^https:\/\//.test(x.link||'')?`<a href="${esc(x.link)}" target="_blank" rel="noopener">👉 Abrir o jogo na ${esc(x.casa)}</a>`:'';const onde=x.onde?`<div class="sm" style="margin-top:6px"><b>Onde clicar:</b> ${esc(x.onde)} <b>@${od(x.odd)}</b></div>`:'';
     return `<div class="card" data-i="${i}">
       <div style="display:flex;align-items:flex-start"><span class="rk">${i+1}</span><div><div class="pl">${esc(x.jogador)}${x._nova?'<span class="new">NOVA</span>':''}</div><div class="mk">${esc(x.lado)} ${ln(x.linha)} <span>${esc(x.stat)}</span></div><div class="gm">${esc(x.jogo)} · ${hora(x.inicio)} (${quando(x.inicio)})</div></div></div>
       <div><div class="odd">@${od(x.odd)}</div><div class="bk">${esc(x.casa)}<span class="force f${x.f}">${FN[x.f]}</span></div>
@@ -285,7 +285,7 @@ function renderCards(){
         ${x.mov>0?'<div class="warn" style="color:var(--val)">referência se moveu a favor, casa ainda não</div>':''}
         <div>${x.desde?`<span class="tag ok">aberta ${ha(x.desde)}</span>`:''}${x.vig!=null?`<span class="tag${x.vig>0.07?'':' ok'}">margem Pinnacle ${(x.vig*100).toFixed(1).replace('.',',')}%</span>`:''}${(x.avisos||[]).map(a=>`<span class="tag${/^(casa parada|últimas|steam|Pinnacle e FanDuel concordam)/.test(a)?' ok':''}">${/^(casa parada|últimas|steam)/.test(a)?'🔥 ':''}${esc(a)}</span>`).join('')}</div></div>
       <div>${st?`<div class="stake">${brl(st)}</div><div class="su">${(st/u).toFixed(2).replace('.',',')}u de stake</div>`:'<div class="stake" style="color:var(--mut)">R$ 0</div><div class="su">limite do dia/jogo atingido</div>'}</div>
-      <div class="acts">${link}<button type="button">Registrar aposta</button></div>
+      <div class="acts">${link}<button type="button">Registrar aposta</button>${onde}</div>
       <div class="expl">${porque(x)}<div class="chk"><span>odd ainda igual na casa</span><span>jogador confirmado (sem lesão)</span><span>stake redonda${conta(x.casa).st==='lim'?' (conta limitada: teto aplicado)':''}</span></div></div></div>`;}).join('')
     :`<div class="empty">Nenhuma odd desregulada agora. ${D.pinnacle.length?'O robô está comparando '+D.pinnacle.length+' props da Pinnacle com as casas.':'As props da NBA costumam sair algumas horas antes dos jogos.'} A página atualiza sozinha.</div>`;
   $('cards').querySelectorAll('.card').forEach(c=>{const x=list[+c.dataset.i];c.querySelector('button').onclick=async e=>{
