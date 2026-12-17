@@ -1,15 +1,17 @@
 name: robo das odds
-# Roda o robô no GitHub, com o PC desligado. Cada execução dura até ~5h30; o agendamento de hora em hora
-# deixa sempre uma na fila, então ele fica ligado direto das 10h à 01h (Brasília), quando há props da NBA.
+# Roda o robô no GitHub 24 horas, com o PC desligado. Cada execução dura ~5h30 e, ao terminar,
+# dispara a próxima sozinha (corrente). O agendamento a cada 30 min é só reserva, caso a corrente quebre:
+# o GitHub não garante o horário dos agendamentos.
 on:
   schedule:
-    - cron: "5 13-23,0-3 * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       minutos: {description: "Quantos minutos rodar", default: "330"}
       teste: {description: "Mandar alerta de teste no Telegram", type: boolean, default: false}
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: robo
   cancel-in-progress: false
@@ -32,4 +34,9 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
-        run: python bot.py ${{ inputs.teste && '--teste --uma-vez' || '' }} --minutos ${{ inputs.minutos || '330' }} ${{ github.event_name == 'schedule' && '--janela' || '' }}
+        run: python bot.py ${{ inputs.teste && '--teste --uma-vez' || '' }} --minutos ${{ inputs.minutos || '330' }}
+      - name: Disparar a próxima execução (mantém o robô ligado sem parar)
+        if: ${{ always() && !inputs.teste && (inputs.minutos == '' || inputs.minutos == null || inputs.minutos == '330') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run robo.yml -R ${{ github.repository }}
