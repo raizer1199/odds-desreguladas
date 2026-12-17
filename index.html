@@ -97,7 +97,7 @@ summary{cursor:pointer;font:600 17px Outfit,sans-serif}
 </div>
 
 <div class="steps">
-  <div><b>1. Odd justa</b>A Pinnacle é a casa mais afiada. Tiramos a margem dela pelo método mais conservador (o pior de 4 cálculos) e sobra a chance real de cada prop.</div>
+  <div><b>1. Odd justa</b>A Pinnacle é a casa mais afiada. Tiramos a margem dela pelo método Shin (o mais preciso nos testes com 1,45 milhão de resultados) e sobra a chance real de cada prop.</div>
   <div><b>2. Odd desregulada</b>Quando a nossa casa paga mais que essa odd justa, a aposta tem EV positivo: no longo prazo, ela dá lucro.</div>
   <div><b>3. Velocidade</b>A casa corrige em minutos, principalmente depois de notícia de lesão. Olhe o "aberta há": quanto mais nova, mais rápido aja.</div>
   <div><b>4. Prova</b>Não julgue por green/red. Julgue pelo CLV: se você pega odds melhores que as de fechamento, o método funciona.</div>
@@ -119,6 +119,18 @@ summary{cursor:pointer;font:600 17px Outfit,sans-serif}
   <summary>Quase entradas (EV positivo, mas abaixo do mínimo)</summary>
   <p class="why">Acompanhe: se a referência se mexer e a casa não, uma delas vira entrada.</p>
   <div class="scroll"><table id="perto"><thead><tr><th>Jogador</th><th>Casa</th><th>Aposta</th><th>Odd</th><th>Justa</th><th>EV</th><th>Falta</th></tr></thead><tbody></tbody></table></div>
+</details>
+
+<details id="dCruz">
+  <summary>Surebets e middles entre as casas <span id="nCruz" class="sm"></span></summary>
+  <p class="why"><b>Surebet:</b> "Mais de" numa casa e "Menos de" em outra, na mesma linha, pagando o suficiente para lucrar qualquer que seja o resultado. <b>Middle:</b> linhas diferentes; se o jogador cair no meio, você ganha as duas; senão, perde pouco. Divida a stake como indicado e aposte primeiro na casa que muda mais rápido.</p>
+  <div class="scroll"><table id="cruz"><thead><tr><th>Jogador</th><th>Tipo</th><th>Mais de</th><th>Menos de</th><th>Dividir R$ 100</th><th>Resultado</th></tr></thead><tbody></tbody></table></div>
+</details>
+
+<details>
+  <summary>Apostas de cobertura (proteger a conta)</summary>
+  <p class="why">Casa limita quem só pega odd errada. Profissionais misturam apostas "de cobertura": quase sem custo (EV entre -2,5% e 0), em mercado popular (Mais de pontos de jogador conhecido), para a conta parecer de apostador comum. Use quando a conta for nova ou estiver perto de ser limitada, com stake baixa. Não registre como aposta do método.</p>
+  <div class="scroll"><table id="cob"><thead><tr><th>Jogador</th><th>Casa</th><th>Aposta</th><th>Odd</th><th>Custo esperado</th></tr></thead><tbody></tbody></table></div>
 </details>
 
 <details>
@@ -144,21 +156,21 @@ summary{cursor:pointer;font:600 17px Outfit,sans-serif}
 </section>
 
 <details>
-  <summary>Guia EV+: o que os apostadores lucrativos fazem</summary>
-  <p class="why">Resumo do que ensinam os perfis com histórico grande e auditável no X (ex.: 61 mil apostas com ROI de 6%) e os estudos sobre o método. O robô já aplica as regras marcadas com ✓.</p>
+  <summary>Guia EV+: o que os dados e os profissionais mostram</summary>
+  <p class="why">Fontes: estudo com 1,6 milhão de apostas reais seguindo quedas da Pinnacle (US$ 6,79 mi de lucro, 25 meses seguidos no verde), análise de CLV em 19 mil jogos (André Alfieri), apostador com 61 mil apostas e ROI de 6% (The Smart Bettor), especialistas em proteção de conta (Mr. Liiiimited, Spanky) e em props (Rufus Peabody). ✓ = o robô já faz.</p>
   <ol class="rules">
-    <li>✓ <b>Odd justa pelo pior caso:</b> tiramos a margem da Pinnacle por 4 métodos (multiplicativo, aditivo, potência e Shin) e usamos o mais pessimista. Se mesmo assim sobra EV, o valor é real.</li>
-    <li>✓ <b>EV mínimo maior em props:</b> 4% (força alta), 6% (média), 9% (baixa). Mercado principal aceita 3-4%, mas props têm margem alta e a Pinnacle aceita pouco dinheiro nelas, então a referência é menos precisa.</li>
-    <li>✓ <b>Perto do jogo é melhor:</b> a linha da Pinnacle fica afiada conforme o jogo chega. Mais de 12h antes não vira entrada; de 6 a 12h exige 1% a mais.</li>
-    <li>✓ <b>Mercado ruim na Pinnacle não serve:</b> se a margem dela naquela prop passa de 10%, ignoramos; acima de 7%, exigimos 1% a mais.</li>
-    <li>✓ <b>Faixa de odds:</b> de 1,50 a 4,00. Fora disso o erro do cálculo pesa mais que o EV.</li>
-    <li>✓ <b>Stake:</b> 1/4 de Kelly, no máximo 2% da banca por aposta, 2% por jogador, 4% por jogo e 10% por dia. Props do mesmo jogador e do mesmo jogo andam juntas.</li>
-    <li>✓ <b>Mesma aposta em várias casas:</b> mostramos a melhor e listamos as outras ("também em"). Dá para dividir a stake entre elas e não chamar atenção numa casa só.</li>
-    <li><b>Confira antes de apostar:</b> a odd ainda está lá? O jogador está confirmado? EV acima de 20% quase sempre é lesão, escalação ou erro de linha. Uma odd "sozinha" pode ter motivo.</li>
-    <li><b>Lesão é o gatilho:</b> quando sai notícia, a Pinnacle reprecifica o jogador e os companheiros em segundos; casas lentas demoram minutos. Fique de olho perto do relatório de lesões (por volta de 20h30 de Brasília).</li>
-    <li><b>Atrasar a limitação:</b> não apostar como robô. Valores redondos (o robô já arredonda), variar horários e mercados, não sacar tudo de uma vez, espalhar entre casas e às vezes fazer apostas comuns. Quando uma casa limitar, marque em "Minhas contas".</li>
-    <li><b>Julgue pelo CLV, não pelo green:</b> se você pega odd melhor que a justa de fechamento, o método funciona, mesmo em semana de red. Resultado só significa algo depois de 500+ apostas.</li>
-    <li><b>Aguente a variância:</b> num estudo com 1,6 milhão de apostas EV+, metade dos apostadores que estavam ganhando no longo prazo desistiu no prejuízo, no meio de uma fase ruim. Quedas de 30-50 unidades acontecem com quem está certo.</li>
+    <li>✓ <b>Odd justa pelo método Shin:</b> testado em 1,45 milhão de resultados, Shin/aditivo acertam o retorno real com erro de 0,06 ponto; o método "potência" (o favorito antigo) erra em mercado de margem alta como props: promete demais nos favoritos e de menos nas zebras.</li>
+    <li>✓ <b>EV mínimo com folga em props:</b> 4% / 6% / 9% (força alta / média / baixa). Mercado com limite baixo na Pinnacle (caso das props) precisa de folga de 4-5%+, porque parte do valor some até o jogo.</li>
+    <li>✓ <b>Horário:</b> nas últimas 2h antes do jogo, as apostas mantiveram 86-98% do valor; de 12 a 48h antes, só 68%. Mais de 12h: não entra. Últimas 2h: marcado com 🔥.</li>
+    <li>✓ <b>Steam (queda da Pinnacle):</b> quando a Pinnacle cai forte e a casa não acompanha, o valor costuma até crescer até o jogo. As apostas em que mais gente entrou (as quedas mais fortes) deram 9,4% de retorno contra 3,6% das isoladas.</li>
+    <li>✓ <b>Zebras liberadas até 6,00:</b> no estudo, odds altas deram os maiores retornos (7-18%). O Kelly já reduz a stake nelas sozinho.</li>
+    <li>✓ <b>Stake pequena:</b> 1/4 de Kelly com teto de 1% da banca por aposta (profissionais ficam entre 0,5% e 1%), 1,5% por jogador, 3% por jogo e 8% por dia.</li>
+    <li><b>Prepare-se para quedas de 20 a 50 unidades:</b> 100% dos vencedores com 3.000+ apostas passaram por queda de 20u, metade por 50u. Por isso a stake é pequena.</li>
+    <li><b>Julgue pelo CLV a partir da aposta 50:</b> 95,6% dos que lucraram no longo prazo já tinham CLV positivo na aposta 50, mas 1/3 deles ainda estava no prejuízo. Metade dos que desistiram cedo estava certa e desistiu no vermelho.</li>
+    <li><b>Disciplina:</b> apostas feitas atrasadas (depois que a casa já corrigiu) ou "no feeling" renderam 1% contra 5,5% das com EV positivo. Se a odd mudou, não aposte.</li>
+    <li>✓ <b>Surebets e middles:</b> quando duas casas discordam, dá para lucrar dos dois lados ou ganhar as duas se cair no meio. Profissionais usam surebet para ganhar volume.</li>
+    <li>✓ <b>Proteção da conta:</b> quem só aposta em props é cortado rápido. Use apostas de cobertura (quase sem custo, em mercado popular), valores redondos, varie horários e espalhe entre casas. Quando limitar, marque em "Minhas contas".</li>
+    <li><b>Volume é tudo:</b> o apostador com 61 mil apostas usa 22 casas. Quanto mais casas com conta, mais oportunidades e mais tempo até ser limitado.</li>
   </ol>
 </details>
 
@@ -189,9 +201,7 @@ const ln=v=>String(v).replace('.',',');
 const FN={3:'força alta',2:'força média',1:'força baixa'};
 
 // matemática (igual à do robô)
-function devig(a,b){const x=1/a,y=1/b,S=x+y,m=x/S,ad=x-(S-1)/2;let lo=0.5,hi=5;for(let i=0;i<60;i++){const k=(lo+hi)/2;(x**k+y**k>1)?lo=k:hi=k;}const k=(lo+hi)/2,pw=x**k/(x**k+y**k);
-  const sh=z=>[x,y].map(q=>(Math.sqrt(z*z+4*(1-z)*q*q/S)-z)/(2*(1-z)));let zl=0,zh=0.5;for(let i=0;i<60;i++){const z=(zl+zh)/2;(sh(z)[0]+sh(z)[1]>1)?zl=z:zh=z;}
-  return Math.max(0.001,Math.min(m,ad,pw,sh((zl+zh)/2)[0]));}
+function devig(a,b){const x=1/a,y=1/b;return Math.max(0.001,Math.min(0.999,x-(x+y-1)/2));} // Shin = aditivo em 2 lados
 function lgam(z){const g=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];if(z<0.5)return Math.log(Math.PI/Math.sin(Math.PI*z))-lgam(1-z);z-=1;let x=g[0];for(let i=1;i<9;i++)x+=g[i]/(z+i);const t=z+7.5;return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);}
 function erf(x){const t=1/(1+0.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return x>=0?y:-y;}
 function pOver(mu,line){const k=Math.floor(line);if(mu>=12){const sd=Math.sqrt(1.6*mu);return 1-0.5*(1+erf((k+0.5-mu)/sd/Math.SQRT2));}const V=1.35*mu,q=mu/V,r=mu*q/(1-q);let c=0;for(let i=0;i<=k;i++)c+=Math.exp(lgam(i+r)-lgam(r)-lgam(i+1)+r*Math.log(q)+i*Math.log(1-q));return Math.max(0,Math.min(1,1-c));}
@@ -231,13 +241,13 @@ function renderContas(){const casas=[...new Set([...Object.keys(D.status||{}).fi
 // banca
 let bIni=1000,lucro=0,expHoje=0,resHoje=0,expJogo={},expJog={};
 const banca=()=>Math.max(0,bIni+lucro),unid=()=>banca()/100;
-function stake(x){const B=banca();if(!B)return 0;const k=Math.min(Math.max(0,(x.p*x.odd-1)/(x.odd-1))*0.25*x.mult,0.02*x.mult);
-  let s=Math.min(k*B,0.10*B-expHoje,0.04*B-(expJogo[x.jogo]||0),0.02*B-(expJog[nrm(x.jogador)]||0));const c=conta(x.casa);if(c.st==='lim'&&c.max>0)s=Math.min(s,c.max);
+function stake(x){const B=banca();if(!B)return 0;const k=Math.min(Math.max(0,(x.p*x.odd-1)/(x.odd-1))*0.25*x.mult,0.01*x.mult);
+  let s=Math.min(k*B,0.08*B-expHoje,0.03*B-(expJogo[x.jogo]||0),0.015*B-(expJog[nrm(x.jogador)]||0));const c=conta(x.casa);if(c.st==='lim'&&c.max>0)s=Math.min(s,c.max);
   if(s<Math.max(1,unid()*0.25))return 0;return s>=20?5*Math.floor(s/5):Math.floor(s);}
 function renderBanca(){const B=banca();$('bAt').textContent=brl(B);$('bUn').textContent=brl(unid());
   const h=$('bHoje');h.textContent=(resHoje>0?'+':'')+brl(resHoje);h.style.color=resHoje>0?'var(--val)':resHoje<0?'var(--bad)':'';
-  const lim=0.10*B,f=lim?Math.min(1,expHoje/lim):0;$('bBar').style.width=(f*100)+'%';$('bBar').style.background=f>=1?'var(--bad)':f>0.7?'var(--amber)':'var(--val)';
-  $('bExp').textContent=`${brl(expHoje)} de ${brl(lim)} (limite diário 10%)`+(f>=1?' · limite atingido, pare por hoje':'');}
+  const lim=0.08*B,f=lim?Math.min(1,expHoje/lim):0;$('bBar').style.width=(f*100)+'%';$('bBar').style.background=f>=1?'var(--bad)':f>0.7?'var(--amber)':'var(--val)';
+  $('bExp').textContent=`${brl(expHoje)} de ${brl(lim)} (limite diário 8%)`+(f>=1?' · limite atingido, pare por hoje':'');}
 $('bIni').addEventListener('change',()=>{const v=num($('bIni').value);if(v>0){bIni=v;api('/api/banca',{inicial:v}).catch(()=>{});renderLog();}});
 
 // alerta sonoro
@@ -271,7 +281,7 @@ function renderCards(){
       <div><div class="odd">@${od(x.odd)}</div><div class="bk">${esc(x.casa)}<span class="force f${x.f}">${FN[x.f]}</span></div>
         <div class="sm">justa ${od(x.justa)} · <span class="ev">EV ${pc(x.ev)}</span></div><div class="sm">pinnacle ${Math.abs(x.ref_a0-x.ref_a)>0.005?od(x.ref_a0)+' → ':''}${od(x.ref_a)}${x.estim?' na linha '+ln(x.ref_linha):''}</div>
         ${x.mov>0?'<div class="warn" style="color:var(--val)">referência se moveu a favor, casa ainda não</div>':''}
-        <div>${x.desde?`<span class="tag ok">aberta ${ha(x.desde)}</span>`:''}${x.vig!=null?`<span class="tag${x.vig>0.07?'':' ok'}">margem Pinnacle ${(x.vig*100).toFixed(1).replace('.',',')}%</span>`:''}${(x.avisos||[]).map(a=>`<span class="tag">${esc(a)}</span>`).join('')}</div></div>
+        <div>${x.desde?`<span class="tag ok">aberta ${ha(x.desde)}</span>`:''}${x.vig!=null?`<span class="tag${x.vig>0.07?'':' ok'}">margem Pinnacle ${(x.vig*100).toFixed(1).replace('.',',')}%</span>`:''}${(x.avisos||[]).map(a=>`<span class="tag${/^(últimas|steam)/.test(a)?' ok':''}">${/^(últimas|steam)/.test(a)?'🔥 ':''}${esc(a)}</span>`).join('')}</div></div>
       <div>${st?`<div class="stake">${brl(st)}</div><div class="su">${(st/u).toFixed(2).replace('.',',')}u de stake</div>`:'<div class="stake" style="color:var(--mut)">R$ 0</div><div class="su">limite do dia/jogo atingido</div>'}</div>
       <div class="acts">${link}<button type="button">Registrar aposta</button></div>
       <div class="expl">${porque(x)}<div class="chk"><span>odd ainda igual na casa</span><span>jogador confirmado (sem lesão)</span><span>stake redonda${conta(x.casa).st==='lim'?' (conta limitada: teto aplicado)':''}</span></div></div></div>`;}).join('')
@@ -281,6 +291,10 @@ function renderCards(){
     try{await api('/api/apostas',{evento:`${x.jogador} · ${x.lado} ${x.linha} ${x.stat}`,jogo:x.jogo,casa:x.casa,odd:x.odd,stake:st,ev:x.ev,p:x.p,forca:x.f,jogador:x.jogador,stat:x.stat,lado:x.lado,linha:x.linha,inicio:x.inicio});e.target.textContent='Registrada ✓';carregaApostas();}catch(err){e.target.textContent='Erro ao salvar';}};});
   $('perto').querySelector('tbody').innerHTML=D.perto.length?D.perto.map(x=>`<tr><td>${esc(x.jogador)}<div class="sm">${esc(x.jogo)}</div></td><td>${esc(x.casa)}</td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${od(x.odd)}</td><td>${od(x.justa)}</td><td class="${x.ev>0?'pos':'neg'}">${pc(x.ev)}</td><td>${pc(x.ev_min-x.ev).replace('+','')}</td></tr>`).join(''):'<tr><td colspan="7" class="sm">Nada para comparar agora.</td></tr>';
 }
+function renderExtras(){const c=D.cruzadas||[];$('nCruz').textContent=c.length?`(${c.filter(r=>r.tipo==='surebet').length} surebets, ${c.filter(r=>r.tipo==='middle').length} middles)`:'';
+  const lk=(o)=>/^https:\/\//.test(o.link||'')?`<a href="${esc(o.link)}" target="_blank" rel="noopener">${esc(o.casa)}</a>`:esc(o.casa);
+  $('cruz').querySelector('tbody').innerHTML=c.length?c.map(r=>`<tr><td>${esc(r.jogador)}<div class="sm">${esc(r.stat)}</div></td><td>${r.tipo==='surebet'?'<b class="ev">surebet</b>':'middle'}</td><td>${ln(r.mais.linha)} @${od(r.mais.odd)} · ${lk(r.mais)}</td><td>${ln(r.menos.linha)} @${od(r.menos.odd)} · ${lk(r.menos)}</td><td>${brl(100*r.frac_mais)} / ${brl(100-100*r.frac_mais)}</td><td class="${r.ganho>=0?'pos':'neg'}">${r.tipo==='surebet'?'lucro garantido '+pc(r.ganho):`${pc(r.ganho)} fora do meio; ganha as duas se der ${ln(Math.ceil(r.meio[0]))}${r.meio[1]-r.meio[0]>1?' a '+ln(Math.floor(r.meio[1])):''}`}</td></tr>`).join(''):'<tr><td colspan="6" class="sm">Nenhuma agora. Elas aparecem quando duas casas discordam muito na mesma prop.</td></tr>';
+  const cb=D.cobertura||[];$('cob').querySelector('tbody').innerHTML=cb.length?cb.map(x=>`<tr><td>${esc(x.jogador)}<div class="sm">${esc(x.jogo)}</div></td><td>${esc(x.casa)}</td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${od(x.odd)}</td><td class="neg">${pc(x.ev)}</td></tr>`).join(''):'<tr><td colspan="5" class="sm">Nenhuma agora.</td></tr>';}
 $('fCasa').addEventListener('input',renderCards);
 function renderChips(){const s=D.status||{},t=D.atualizado?new Date(D.atualizado*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
   const velho=D.atualizado&&Date.now()/1000-D.atualizado>900;
@@ -300,8 +314,9 @@ function renderLog(){
   const clvs=all.filter(d=>d.fech>1).map(d=>d.odd/d.fech-1);
   $('st').innerHTML=`<div>ROI <b>${st?pc(real/st):'—'}</b> &nbsp; apostado <b>${st.toLocaleString('pt-BR',{minimumFractionDigits:2})}</b></div><div><b>${g}</b> green · <b>${r}</b> red · <b>${pe}</b> pendente</div><div>esperado pelo EV <b>${exp>=0?'+':''}${exp.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</b>${clvs.length?` &nbsp; CLV médio <b>${pc(clvs.reduce((s,x)=>s+x,0)/clvs.length)}</b>`:''}</div>`;
   lucro=real;renderBanca();
-  const fech=all.filter(d=>d.res==='green'||d.res==='red').length,alvo=500;
-  $('amTxt').textContent=`Amostra: ${fech} de ${alvo} apostas resolvidas. Antes disso, o resultado é mais sorte que método; olhe o CLV.`;$('amBar').style.width=Math.min(100,fech/alvo*100)+'%';
+  const fech=all.filter(d=>d.res==='green'||d.res==='red').length,alvo=fech<50?50:500,cm=clvs.length?clvs.reduce((a,b)=>a+b,0)/clvs.length:null;
+  $('amTxt').textContent=fech<50?`Amostra: ${fech} de 50 apostas. Com 50, o CLV já diz se o método está funcionando (95% de quem lucrou no longo prazo já tinha CLV positivo nesse ponto, mesmo 1/3 estando no prejuízo).`
+    :`Amostra: ${fech} de 500. CLV médio ${cm==null?'—':pc(cm)}: ${cm>0?'você está batendo o mercado; o lucro vem com volume, aguente a variância.':'CLV negativo: reveja horários e casas antes de aumentar stake.'}`;$('amBar').style.width=Math.min(100,fech/alvo*100)+'%';
   const grupo=f=>{const g={};for(const d of all){const k=f(d)||'—';(g[k]=g[k]||[]).push(d);}return Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([k,ds])=>{let l=0,s=0;for(const d of ds){if(d.res==='green'){l+=d.stake*(d.odd-1);s+=d.stake;}else if(d.res==='red'){l-=d.stake;s+=d.stake;}}
     const c=ds.filter(d=>d.fech>1).map(d=>d.odd/d.fech-1);return `<tr><td>${esc(k)}</td><td>${ds.length}</td><td class="${l>0?'pos':l<0?'neg':''}">${brl(l)}</td><td>${s?pc(l/s):'—'}</td><td class="${c.length?(c.reduce((a,b)=>a+b,0)>0?'pos':'neg'):''}">${c.length?pc(c.reduce((a,b)=>a+b,0)/c.length):'—'}</td><td>${c.length?Math.round(c.filter(v=>v>0).length/c.length*100)+'%':'—'}</td></tr>`;}).join('')||'<tr><td colspan="6" class="sm">Sem apostas ainda.</td></tr>';};
   $('porCasa').querySelector('tbody').innerHTML=grupo(d=>d.casa);$('porStat').querySelector('tbody').innerHTML=grupo(d=>d.stat);
@@ -333,7 +348,7 @@ function calc(){const a=num($('cRa').value),b=num($('cRb').value),o=num($('cOdd'
 ['cRa','cRb','cLado','cLr','cLc','cOdd'].forEach(id=>$(id).addEventListener('input',calc));
 
 // carregar
-async function carregaDados(){try{D=await api('/api/dados');if(D.banca&&document.activeElement!==$('bIni')){bIni=D.banca;$('bIni').value=String(bIni).replace('.',',');}renderChips();renderBanca();renderContas();renderCards();renderPin();}catch(e){$('chips').innerHTML='<span class="chip err">Sem conexão com o robô</span>';}}
+async function carregaDados(){try{D=await api('/api/dados');if(D.banca&&document.activeElement!==$('bIni')){bIni=D.banca;$('bIni').value=String(bIni).replace('.',',');}renderChips();renderBanca();renderContas();renderCards();renderExtras();renderPin();}catch(e){$('chips').innerHTML='<span class="chip err">Sem conexão com o robô</span>';}}
 async function carregaApostas(){try{logs=await api('/api/apostas');$('logMsg').textContent=ESTATICO?'Apostas salvas neste navegador.':'';renderLog();}catch(e){$('logMsg').textContent='Erro ao carregar apostas';}}
 $('bIni').value='1000';calc();if(ESTATICO)$('logMsg').textContent='Apostas salvas neste navegador (no celular, registre por lá).';carregaDados().then(carregaApostas);setInterval(carregaDados,30000);setInterval(carregaApostas,120000);
 }

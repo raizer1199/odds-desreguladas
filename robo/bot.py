@@ -118,32 +118,12 @@ PESO = {"fanduel": 1, "pinnacle": 1}
 
 
 def devig(a, b):
-    """Prob. justa do lado com odd a. "Pior caso" (como os profissionais usam no OddsJam):
-    o menor valor entre os 4 métodos de tirar a margem (multiplicativo, aditivo, potência e Shin)."""
+    """Prob. justa do lado com odd a pelo método Shin, que em mercado de 2 lados é igual ao aditivo.
+    Estudo com 1,45 milhão de resultados (Pinnacle Odds Dropper, dez/2026): Shin/aditivo foram os mais precisos,
+    principalmente com margem de 7%+ (caso das props). O "potência" erra: superestima favoritos e subestima zebras."""
     x, y = 1 / a, 1 / b
-    s_ = x + y
-    m = x / s_                                   # multiplicativo
-    ad = x - (s_ - 1) / 2                        # aditivo
-    lo, hi = 0.5, 5.0                            # potência
-    for _ in range(60):
-        k = (lo + hi) / 2
-        if x ** k + y ** k > 1:
-            lo = k
-        else:
-            hi = k
-    k = (lo + hi) / 2
-    pw = x ** k / (x ** k + y ** k)
-    def shin(z):                                 # Shin (corrige o viés de zebra)
-        return [(math.sqrt(z * z + 4 * (1 - z) * q * q / s_) - z) / (2 * (1 - z)) for q in (x, y)]
-    lo, hi = 0.0, 0.5
-    for _ in range(60):
-        z = (lo + hi) / 2
-        if sum(shin(z)) > 1:
-            lo = z
-        else:
-            hi = z
-    sh = shin((lo + hi) / 2)[0]
-    return max(0.001, min(m, ad, pw, sh))
+    p = x - (x + y - 1) / 2
+    return max(0.001, min(0.999, p))
 
 
 def margem(a, b):
@@ -220,10 +200,10 @@ def analisa(lado_over, linha, odd, refs):
 
 
 def stake(a, odd, banca, usado_jogo, usado_dia, usado_jogador=0, maximo=None):
-    """1/4 de Kelly, teto 2% por aposta, 10% por dia, 4% por jogo e 2% por jogador (props do mesmo
+    """1/4 de Kelly, teto 1% por aposta, 8% por dia, 3% por jogo e 1,5% por jogador (props do mesmo
     jogador andam juntas). Valor redondo (múltiplo de 5 a partir de R$ 20) para parecer apostador comum."""
-    k = min(max(0.0, (a["p"] * odd - 1) / (odd - 1)) * 0.25 * a["mult"], 0.02 * a["mult"])
-    s = min(k * banca, 0.10 * banca - usado_dia, 0.04 * banca - usado_jogo, 0.02 * banca - usado_jogador)
+    k = min(max(0.0, (a["p"] * odd - 1) / (odd - 1)) * 0.25 * a["mult"], 0.01 * a["mult"])
+    s = min(k * banca, 0.08 * banca - usado_dia, 0.03 * banca - usado_jogo, 0.015 * banca - usado_jogador)
     if maximo:
         s = min(s, float(maximo))
     if s < max(1, banca / 400):
@@ -504,7 +484,7 @@ def horas_ate(iso):
 
 def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None):
     cfg = cfg or {}
-    odd_min, odd_max = float(cfg.get("odd_min", 1.50)), float(cfg.get("odd_max", 4.0))
+    odd_min, odd_max = float(cfg.get("odd_min", 1.50)), float(cfg.get("odd_max", 6.0))
     vig_max = float(cfg.get("margem_max_pinnacle", 0.10))
     idx = {}
     for p in pin:
@@ -539,6 +519,11 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None):
             elif h is not None and h > 6:
                 an["ev_min"] += 0.01
                 avisos.append("linha cedo (Pinnacle ainda com limite baixo)")
+            if h is not None and 0 < h <= 2:
+                avisos.append("últimas 2h: a melhor janela")
+            queda = a0 / a - 1 if a > 1 else 0
+            if queda >= 0.03:
+                avisos.append(f"steam: Pinnacle caiu {queda * 100:.0f}% desde a abertura")
             if not (odd_min <= of["odd"] <= odd_max):
                 an["ev_min"] = max(an["ev_min"], 9.0)  # fora da faixa de odds: nunca vira entrada
                 avisos.append("odd fora da faixa")
@@ -558,6 +543,52 @@ def comparar(pin, ofertas_por_casa, abertura, todos=None, cfg=None):
         else:
             melhor[k] = x
     return list(melhor.values())
+
+
+def cruzar_casas(ofertas_por_casa, pin_idx=None):
+    """Surebet: Mais numa casa + Menos em outra, mesma linha, com 1/a + 1/b < 1 (lucro garantido).
+    Middle: Mais na linha menor numa casa e Menos na linha maior em outra; se cair no meio, ganha as duas."""
+    por = {}
+    for casa, ofs in ofertas_por_casa.items():
+        for o in ofs:
+            por.setdefault((norm(o["jogador"]), o["stat"]), []).append({**o, "casa": casa})
+    res = []
+    for (_, stat), lst in por.items():
+        overs = [o for o in lst if o["lado"] == "Mais de"]
+        unders = [o for o in lst if o["lado"] == "Menos de"]
+        for ov in overs:
+            for un in unders:
+                if ov["casa"] == un["casa"] or un["linha"] < ov["linha"]:
+                    continue
+                soma = 1 / ov["odd"] + 1 / un["odd"]
+                if un["linha"] == ov["linha"] and soma < 0.995:
+                    tipo, ganho = "surebet", 1 / soma - 1
+                elif un["linha"] > ov["linha"] and soma < 1.06:
+                    tipo, ganho = "middle", 1 / soma - 1  # retorno se não cair no meio (pode ser negativo)
+                else:
+                    continue
+                st_ov = 1 / ov["odd"] / soma  # fração da stake total em cada lado (retorno igual)
+                res.append({"tipo": tipo, "jogador": ov["jogador"], "stat": stat, "ganho": ganho,
+                            "meio": [ov["linha"], un["linha"]], "frac_mais": st_ov,
+                            "mais": {k: ov.get(k) for k in ("casa", "odd", "linha", "link")},
+                            "menos": {k: un.get(k) for k in ("casa", "odd", "linha", "link")}})
+    res.sort(key=lambda r: (r["tipo"] != "surebet", -r["ganho"]))
+    return res[:30]
+
+
+def cobertura(todos):
+    """Apostas de cobertura (Mr. Liiiimited): quase sem custo (EV entre -2,5% e 0), em mercado popular
+    (Mais de, pontos ou PRA de jogador conhecido), para a conta parecer de apostador comum."""
+    ok = [t for t in todos if -0.025 <= t["ev"] < 0 and t["lado"] == "Mais de"
+          and t["stat"] in ("Pontos", "Pts+Reb+Ast") and 1.6 <= t["odd"] <= 2.4 and not t.get("estim")]
+    ok.sort(key=lambda t: t["ev"], reverse=True)
+    vistos, out = set(), []
+    for t in ok:
+        k = (t["casa"], norm(t["jogador"]))
+        if k not in vistos:
+            vistos.add(k)
+            out.append(t)
+    return out[:12]
 
 
 # ---------------------------------------------------------------- Telegram
@@ -593,7 +624,8 @@ def mensagem(x, pos, st, banca):
     if x["suspeito"]:
         linhas.append("❗ EV acima de 20%: confira lesão/escalação antes")
     for av in x.get("avisos", []):
-        linhas.append(f"ℹ️ {av}: exigido EV maior")
+        bom = av.startswith(("últimas", "steam"))
+        linhas.append(("🔥 " if bom else "ℹ️ ") + av + ("" if bom else ": exigido EV maior"))
     if x.get("outras"):
         linhas.append("➕ também em: " + ", ".join(f"{esc(o['casa'])} @{br(o['odd'])}" for o in x["outras"]))
     linhas += ["", f"💰 <b>Stake: R$ {br(st)}</b> ({br(st / u)}u)" if st else "💰 limite do dia/jogo atingido: não apostar",
@@ -696,7 +728,25 @@ def ciclo(cfg, estado):
     except Exception as ex:  # noqa: BLE001
         log("clv: erro", ex)
     log(f"{len(achados)} oportunidades, {novos} alertas {'enviados' if pode_enviar else 'NÃO enviados (sem token)'}")
-    dados = {"atualizado": time.time(), "status": status, "oportunidades": achados,
+    try:
+        cruz = cruzar_casas(ofertas)
+    except Exception as ex:  # noqa: BLE001
+        cruz = []
+        log("cruzar: erro", ex)
+    if pode_enviar:
+        for r in [r for r in cruz if r["tipo"] == "surebet" and r["ganho"] >= 0.015][:2]:
+            ch = f"sure|{norm(r['jogador'])}|{r['stat']}|{r['mais']['casa']}|{r['menos']['casa']}|{r['meio'][0]}"
+            if ch in estado["alertados"]:
+                continue
+            tot = max(10, math.floor(float(cfg["banca"]) * 0.02))
+            enviar(cfg, f"<b>💎 SUREBET +{pct(r['ganho'])}</b>\n<b>{esc(r['jogador'])}</b> · {r['stat']} {br(r['meio'][0], 1)}\n"
+                        f"Mais de @{br(r['mais']['odd'])} na {esc(r['mais']['casa'])}: R$ {br(tot * r['frac_mais'])}\n"
+                        f"Menos de @{br(r['menos']['odd'])} na {esc(r['menos']['casa'])}: R$ {br(tot * (1 - r['frac_mais']))}\n"
+                        "Lucro garantido se as duas entrarem. Aposte primeiro na casa que muda mais rápido.")
+            estado["alertados"][ch] = 1
+        salvar(ESTADO_PATH, estado)
+    dados = {"atualizado": time.time(), "status": status, "oportunidades": achados, "cruzadas": cruz,
+             "cobertura": cobertura(todos),
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
              "pinnacle": pin, "tg": pode_enviar}
     try:
