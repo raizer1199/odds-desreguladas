@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       minutos: {description: "Quantos minutos rodar", default: "330"}
+      teste: {description: "Mandar alerta de teste no Telegram", type: boolean, default: false}
 permissions:
   contents: write
 concurrency:
@@ -31,4 +32,4 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
-        run: python bot.py --minutos ${{ inputs.minutos || '330' }} ${{ github.event_name == 'schedule' && '--janela' || '' }}
+        run: python bot.py ${{ inputs.teste && '--teste --uma-vez' || '' }} --minutos ${{ inputs.minutos || '330' }} ${{ github.event_name == 'schedule' && '--janela' || '' }}

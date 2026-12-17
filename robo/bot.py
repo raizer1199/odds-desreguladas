@@ -864,7 +864,9 @@ def main():
     if "--teste" in sys.argv:
         if sem_token:
             sys.exit("Coloque o token do seu bot do Telegram no config.json.")
-        return teste(cfg)
+        teste(cfg)
+        if "--uma-vez" not in sys.argv:
+            return  # com --uma-vez segue para um ciclo (no GitHub isso guarda o chat do Telegram no estado)
     if sem_token:
         log("AVISO: sem token do Telegram no config.json. O bot roda e atualiza o painel.html, mas não envia alertas.")
     estado = carregar(ESTADO_PATH, {})
