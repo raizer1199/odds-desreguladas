@@ -98,7 +98,7 @@ input,select{background:#0c1424;border:1px solid var(--ln);border-radius:8px;pad
 .lv-top{display:flex;justify-content:space-between;gap:8px;color:var(--mut)}
 .lv-tag{color:#ff6b62;font-weight:700;letter-spacing:.5px;animation:pis 1.6s infinite}.lv-tag.fim{color:var(--mut);animation:none}@keyframes pis{50%{opacity:.45}}
 .lv-mid{display:flex;align-items:center;gap:12px;margin-top:6px}.lv-n{font:44px/1 "Space Grotesk"}.lv-st{font-weight:700;font-size:14px;text-transform:capitalize}
-.lv-s{margin-left:auto;text-align:right;font-weight:600;font-size:13px}
+.lv-esc{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:4px;font-family:"JetBrains Mono",monospace}.lv-s{margin-left:auto;text-align:right;font-weight:600;font-size:13px}
 .lv-bar{position:relative;height:7px;background:rgba(255,255,255,.08);border-radius:4px;margin-top:8px}.lv-bar i{display:block;height:7px;border-radius:4px}.lv-bar u{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #cfd8e8;text-decoration:none}
 @media (max-width:900px){
   .app{flex-direction:column}
@@ -378,18 +378,19 @@ function numsAp(a){const ret=(+a.stake||0)*(+a.odd||0),r=a.res;
 const STAT_NOME={'Pontos':['ponto','pontos'],'Rebotes':['rebote','rebotes'],'Assistências':['assistência','assistências'],'Cestas de 3':['cesta de 3','cestas de 3']};
 function vivoHtml(a){return a.res==='pendente'?`<div id="vv-${a.id}">${vivoTxt(a)}</div>`:'';}
 function vivoTxt(a){const v=VIVO[a.id];if(!v)return'';
-  if(v.st==='pre')return `<div class="live pre">⏳ Jogo começa ${esc(v.det)} · o acompanhamento ao vivo aparece aqui</div>`;
   const espn=v.ev?`<a href="https://www.espn.com.br/nba/jogo/_/jogoId/${v.ev}" target="_blank" rel="noopener">ver na ESPN</a>`:'';
-  const quando=v.st==='in'?`<span class="lv-tag">● AO VIVO</span> ${esc(v.det)}`:'<span class="lv-tag fim">FIM</span>';
-  if(v.v==null)return `<div class="live"><div class="lv-top">${quando}<span>${espn}</span></div><div class="mut" style="margin-top:6px">${v.jogou===false?'Ainda não entrou em quadra':'Sem estatística ainda'}</div></div>`;
-  const L=+a.linha,x=v.v,under=a.lado==='Menos de';let s,ok;
+  const quando=v.st==='pre'?`<span class="lv-tag fim">⏳ ANTES DO JOGO</span> ${esc(v.det)}`:v.st==='in'?`<span class="lv-tag">● AO VIVO</span> ${esc(v.det)}`:'<span class="lv-tag fim">FIM</span>';
+  // sem estatística ainda (jogo não começou ou jogador não entrou): conta como 0 e a barra começa vazia
+  const nota=v.v!=null?'':v.st==='pre'?'a barra começa a andar quando o jogo começar':v.achou===false&&v.st==='in'?'nome não achado no box score da ESPN ainda · confira pelo link':v.st==='post'?'não entrou em quadra (vira anulada)':'ainda não entrou em quadra · 0 até agora';
+  const L=+a.linha,x=v.v==null?0:v.v,under=a.lado==='Menos de';let s,ok;
   if(under){ok=x<L;s=!ok?'❌ Passou da linha':v.st==='post'?'✅ Ficou abaixo da linha':`🟢 Abaixo da linha · pode fazer mais ${Math.floor(L-x)}`;}
   else{ok=x>L;s=ok?'✅ Já bateu a linha':v.st==='post'?'❌ Não bateu':`🟡 Faltam ${Math.floor(L-x)+1}`;}
   const p=Math.min(100,Math.round(x/Math.max(L,0.5)*100)),cor=ok?'var(--ok)':(under||v.st==='post')?'var(--bad)':'var(--warn)';
   const nm=(STAT_NOME[a.stat]||[a.stat.toLowerCase(),a.stat.toLowerCase()])[x===1?0:1];
   return `<div class="live${v.st==='in'?' on':''}"><div class="lv-top">${quando}<span>${espn}</span></div>
     <div class="lv-mid"><b class="lv-n" style="color:${cor}">${x}</b><div><div class="lv-st">${esc(nm)}</div><div class="mut">linha ${esc(a.lado.toLowerCase())} ${ln(L)}</div></div><div class="lv-s ${ok?'pos':'neg'}">${s}</div></div>
-    <div class="lv-bar"><i style="width:${p}%;background:${cor}"></i><u style="left:${Math.min(100,L/Math.max(L,x,0.5)*100)}%"></u></div></div>`;}
+    <div class="lv-bar"><i style="width:${p}%;background:${cor}"></i><u style="left:${Math.min(100,L/Math.max(L,x,0.5)*100)}%"></u></div>
+    <div class="lv-esc"><span>0</span><span>${x} de ${ln(L)}</span><span>linha ${ln(L)}</span></div>${nota?`<div class="mut" style="margin-top:4px">${nota}</div>`:''}</div>`;}
 function jogadorBox(sm,nome){const n=nrm(nome);
   for(const t of ((sm||{}).boxscore||{}).players||[]){const b=(t.statistics||[])[0];if(!b)continue;const pos={};(b.keys||[]).forEach((k,i)=>pos[k]=i);
     for(const at of b.athletes||[]){if(nrm(at.athlete&&at.athlete.displayName)!==n)continue;const st=at.stats||[];
@@ -404,10 +405,10 @@ async function acompanhar(){
   for(const a of pend){const t0=ts(a.inicio),tms=(a.jogo||'').split(' x ').map(apel);
     const e=evs.find(e=>Math.abs((ts(e.date)||0)-t0)<4*3600&&(e.competitions[0].competitors||[]).some(c=>tms.includes(apel(c.team.displayName))));
     if(!e)continue;const st=e.status.type.state,det=e.status.type.shortDetail;
-    if(st==='pre'){VIVO[a.id]={st,det:'às '+hora(a.inicio)};continue;}
+    if(st==='pre'){VIVO[a.id]={st,det:'às '+hora(a.inicio),ev:e.id};continue;}
     if(!(e.id in box)){try{box[e.id]=await(await fetch(ESPN_B+'summary?event='+e.id,{cache:'no-store'})).json();}catch(err){box[e.id]=null;}}
     const js=jogadorBox(box[e.id],a.jogador);
-    VIVO[a.id]={st,det,ev:e.id,jogou:js?js.jogou:false,v:js&&js.jogou?(STAT_ESPN[a.stat]||['points']).reduce((s,k)=>s+(js[k]||0),0):null};}
+    VIVO[a.id]={st,det,ev:e.id,achou:!!js,jogou:js?js.jogou:false,v:js&&js.jogou?(STAT_ESPN[a.stat]||['points']).reduce((s,k)=>s+(js[k]||0),0):null};}
   for(const a of pend){const el=document.getElementById('vv-'+a.id);if(el)el.innerHTML=vivoTxt(a);}}
 setInterval(()=>{if(pagina==='caderneta')acompanhar();},30000);
 // na tela Hoje: as suas apostas em andamento (começam em até 1h ou já estão rolando), com o ao vivo
