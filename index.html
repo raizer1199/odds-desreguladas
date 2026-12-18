@@ -163,6 +163,22 @@ input,select{background:rgba(6,8,15,.7);border-radius:10px}input:focus,select:fo
 .fez{font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:20px;background:rgba(255,255,255,.07)}
 .apc-r{text-align:right;flex:none;font-size:12.5px}.apc-r .mono{margin-top:3px;font-weight:600}
 .apc-b{display:none;padding:0 14px 12px 36px;border-top:1px solid rgba(255,255,255,.05)}.apc.aberta .apc-b{display:block}
+/* contador ao vivo compacto */
+.live{margin-top:8px!important;padding:7px 10px!important;font-size:12px!important}
+.lv-top{align-items:center;font-size:11.5px}.lv-top .lv-s{font-size:12px;margin:0}
+.lv-row{display:flex;align-items:center;gap:10px;margin-top:5px}
+.lv-c{white-space:nowrap;font-size:12.5px}.lv-c b{font:700 16px "Space Grotesk"}
+.lv-row .lv-bar{flex:1;margin:0;height:5px}.lv-row .lv-bar i{height:5px}
+.lv-l{font-size:11px;white-space:nowrap}.lv-nota{font-size:11px;margin-top:3px}
+.vmini{margin-left:4px;font-family:"JetBrains Mono",monospace;font-size:12px}
+/* caderneta ainda mais enxuta */
+.apc-l{padding:7px 12px!important;gap:8px!important}.apc-t{font-size:13px!important}.apc-t .gm{font-size:11.5px!important}
+.apc-r{font-size:12px!important}.apc-r .res{font-size:10.5px;padding:1px 7px}.apc{margin-bottom:5px!important;border-radius:12px!important}
+.apc-b{padding:0 12px 10px 32px!important}
+.nums{gap:6px!important;margin:8px 0 4px!important}.nums>div{padding:6px 10px!important}.nums .o{font-size:15px!important}.nums .l{font-size:9.5px!important}
+.fezl{font-size:12.5px!important;margin-top:6px!important}.movl{font-size:11.5px!important}
+.edit{margin-top:6px}.edit select{padding:4px 8px;font-size:12.5px}
+.diah{margin:12px 2px 5px!important;font-size:11px!important}
 @media (max-width:900px){.kv{font-size:19px!important}.chip b{font-size:15px!important}.apc-b{padding-left:14px}}
 </style>
 </head>
@@ -404,10 +420,12 @@ function vivoTxt(a){const v=VIVO[a.id];if(!v)return'';
   else{ok=x>L;s=ok?'✅ Já bateu a linha':v.st==='post'?'❌ Não bateu':`🟡 Faltam ${Math.floor(L-x)+1}`;}
   const p=Math.min(100,Math.round(x/Math.max(L,0.5)*100)),cor=ok?'var(--ok)':(under||v.st==='post')?'var(--bad)':'var(--warn)';
   const nm=(STAT_NOME[a.stat]||[a.stat.toLowerCase(),a.stat.toLowerCase()])[x===1?0:1];
-  return `<div class="live${v.st==='in'?' on':''}"><div class="lv-top">${quando}<span>${espn}</span></div>
-    <div class="lv-mid"><b class="lv-n" style="color:${cor}">${x}</b><div><div class="lv-st">${esc(nm)}</div><div class="mut">linha ${esc(a.lado.toLowerCase())} ${ln(L)}</div></div><div class="lv-s ${ok?'pos':'neg'}">${s}</div></div>
-    <div class="lv-bar"><i style="width:${p}%;background:${cor}"></i><u style="left:${Math.min(100,L/Math.max(L,x,0.5)*100)}%"></u></div>
-    <div class="lv-esc"><span>0</span><span>${x} de ${ln(L)}</span><span>linha ${ln(L)}</span></div>${nota?`<div class="mut" style="margin-top:4px">${nota}</div>`:''}</div>`;}
+  return `<div class="live${v.st==='in'?' on':''}"><div class="lv-top">${quando}<span class="lv-s ${ok?'pos':'neg'}">${s}</span></div>
+    <div class="lv-row"><span class="lv-c"><b style="color:${cor}">${x}</b> <span class="mut">/ ${ln(L)} ${esc(nm)}</span></span>
+    <div class="lv-bar"><i style="width:${p}%;background:${cor}"></i><u style="left:${Math.min(100,L/Math.max(L,x,0.5)*100)}%"></u></div>${espn?`<span class="lv-l">${espn}</span>`:''}</div>${nota?`<div class="mut lv-nota">${nota}</div>`:''}</div>`;}
+// contagem curta que aparece na linha fechada da caderneta
+function vivoMini(a){const v=VIVO[a.id];if(!v||a.res!=='pendente'||v.st==='pre')return'';const x=v.v==null?0:v.v,L=+a.linha,ok=a.lado==='Menos de'?x<L:x>L;
+  return `<b class="${ok?'pos':v.st==='in'&&a.lado!=='Menos de'?'':'neg'}">${v.st==='in'?'● ':''}${x}/${ln(L)}</b>`;}
 function jogadorBox(sm,nome){const n=nrm(nome);
   for(const t of ((sm||{}).boxscore||{}).players||[]){const b=(t.statistics||[])[0];if(!b)continue;const pos={};(b.keys||[]).forEach((k,i)=>pos[k]=i);
     for(const at of b.athletes||[]){if(nrm(at.athlete&&at.athlete.displayName)!==n)continue;const st=at.stats||[];
@@ -426,7 +444,7 @@ async function acompanhar(){
     if(!(e.id in box)){try{box[e.id]=await(await fetch(ESPN_B+'summary?event='+e.id,{cache:'no-store'})).json();}catch(err){box[e.id]=null;}}
     const js=jogadorBox(box[e.id],a.jogador);
     VIVO[a.id]={st,det,ev:e.id,achou:!!js,jogou:js?js.jogou:false,v:js&&js.jogou?(STAT_ESPN[a.stat]||['points']).reduce((s,k)=>s+(js[k]||0),0):null};}
-  for(const a of pend){const el=document.getElementById('vv-'+a.id);if(el)el.innerHTML=vivoTxt(a);}}
+  for(const a of pend){const el=document.getElementById('vv-'+a.id);if(el)el.innerHTML=vivoTxt(a);const m=document.getElementById('vm-'+a.id);if(m)m.innerHTML=vivoMini(a);}}
 setInterval(()=>{if(pagina==='caderneta')acompanhar();},30000);
 // na tela Hoje: as suas apostas em andamento (começam em até 1h ou já estão rolando), com o ao vivo
 function minhasAoVivo(){const l=apostas.filter(a=>a.res==='pendente'&&ts(a.inicio)&&ts(a.inicio)-agora()<3600&&agora()-ts(a.inicio)<6*3600);
@@ -450,10 +468,10 @@ function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',f
   <div class="tabs" id="tabsCad">${['todas','pendentes','fechadas'].map(k=>`<button data-k="${k}" class="${filtroCad===k?'on':''}" type="button">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
   <div style="display:flex;justify-content:flex-end;margin:-4px 0 8px"><button class="btn sm" id="expTodas" type="button">${ABERTAS.size?'Recolher todas':'Expandir todas'}</button></div>
   ${l.length?Object.entries(l.reduce((g,a)=>{(g[dia((a.criado||0)/1000)]=g[dia((a.criado||0)/1000)]||[]).push(a);return g;},{})).map(([d,xs])=>{const ld=xs.reduce((s,a)=>s+lucroAp(a),0),fd=xs.filter(a=>a.res!=='pendente').length;
-   return `<div class="diah"><span>${d}</span><span class="mut">${xs.length} aposta${xs.length>1?'s':''}${fd?` · <b class="${ld>=0?'pos':'neg'}">${ld>=0?'+':''}${brl(ld)}</b>`:''}</span></div>`+xs.map(a=>{const c=clvAp(a),lu=lucroAp(a),aoVivo=VIVO[a.id]&&VIVO[a.id].st==='in',ab=ABERTAS.has(a.id)||(aoVivo&&a.res==='pendente'&&!FECHADAS.has(a.id));
+   return `<div class="diah"><span>${d}</span><span class="mut">${xs.length} aposta${xs.length>1?'s':''}${fd?` · <b class="${ld>=0?'pos':'neg'}">${ld>=0?'+':''}${brl(ld)}</b>`:''}</span></div>`+xs.map(a=>{const c=clvAp(a),lu=lucroAp(a),aoVivo=VIVO[a.id]&&VIVO[a.id].st==='in',ab=ABERTAS.has(a.id);
    return `<div class="apc ${a.res}${aoVivo&&a.res==='pendente'?' vivo':''}${ab?' aberta':''}" data-id="${a.id}">
     <div class="apc-l" role="button" tabindex="0" aria-expanded="${ab}"><span class="seta">${ab?'▾':'▸'}</span>
-     <div class="apc-t"><b>${esc(a.jogador)}</b> <span>${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}</span>${a.valor!=null?` <span class="fez">fez ${a.valor}</span>`:''}<div class="gm">${esc(a.casa)} @${od(a.odd)} · ${brl(a.stake)}${aoVivo&&a.res==='pendente'?' · <b class="neg">● ao vivo</b>':''}</div></div>
+     <div class="apc-t"><b>${esc(a.jogador)}</b> <span>${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}</span>${a.valor!=null?` <span class="fez">fez ${a.valor}</span>`:''}<div class="gm">${esc(a.casa)} @${od(a.odd)} · ${brl(a.stake)} <span id="vm-${a.id}" class="vmini">${vivoMini(a)}</span></div></div>
      <div class="apc-r"><span class="res ${a.res}">${a.res}</span><div class="mono ${a.res==='pendente'?'mut':lu>=0?'pos':'neg'}">${a.res==='pendente'?'retorno '+brl(a.stake*a.odd):/anulada|devolvida/.test(a.res)?'devolvido':(lu>=0?'+':'')+brl(lu)}</div></div></div>
     <div class="apc-b">${a.jogo?`<div class="gm" style="margin-top:8px">${esc(a.jogo)}${a.inicio&&ts(a.inicio)?' · '+hora(a.inicio):''}</div>`:''}
     ${a.valor!=null?`<div class="fezl ${a.res}">Fez <b>${a.valor} ${esc((STAT_NOME[a.stat]||[a.stat,a.stat])[a.valor===1?0:1])}</b> · linha ${esc(a.lado.toLowerCase())} ${ln(a.linha)} → <b>${a.res}</b></div>`:''}
