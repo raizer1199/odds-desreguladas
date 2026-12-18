@@ -203,9 +203,9 @@ def analisa(lado_over, linha, odd, refs, mov_ext=None):
 
 
 # Gestão de banca (config.json -> "gestao"; o site usa a mesma, publicada em dados.json).
-# Padrão "agressiva com controle" (banca R$ 100, unidade R$ 4,50 = 4,5%): sinal forte = 1 unidade,
-# no máximo 2 unidades por jogador, 3 por jogo e 8 por dia. Força média vale 3/4 e força baixa 1/2 da stake.
-GESTAO = {"kelly": 1.0, "max_aposta": 0.045, "max_jogador": 0.09, "max_jogo": 0.135, "max_dia": 0.36, "unidade": 0.045}
+# Padrão "equilibrada" (banca R$ 300 somando as casas, unidade R$ 4,50 = 1,5%): 1/2 Kelly, sinal forte = 1 unidade,
+# no máximo 2 unidades por jogador, 3 por jogo e 8 por dia. Se o método se provar, sobe a unidade aos poucos. Força média vale 3/4 e força baixa 1/2 da stake.
+GESTAO = {"kelly": 0.5, "max_aposta": 0.015, "max_jogador": 0.03, "max_jogo": 0.045, "max_dia": 0.12, "unidade": 0.015}
 
 
 def stake(a, odd, banca, usado_jogo, usado_dia, usado_jogador=0, maximo=None):

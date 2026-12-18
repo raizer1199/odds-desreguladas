@@ -1,7 +1,7 @@
 {
   "telegram_token": "COLE_AQUI_O_TOKEN_DO_BOTFATHER",
   "telegram_chat_id": null,
-  "banca": 100,
+  "banca": 300,
   "intervalo_seg": 120,
   "max_alertas_por_ciclo": 5,
   "filtro_alertas": {
@@ -76,12 +76,12 @@
   "odd_max": 1000,
   "alerta_forca_min": 2,
   "gestao": {
-    "kelly": 1.0,
-    "max_aposta": 0.045,
-    "max_jogador": 0.09,
-    "max_jogo": 0.135,
-    "max_dia": 0.36,
-    "unidade": 0.045
+    "kelly": 0.5,
+    "max_aposta": 0.015,
+    "max_jogador": 0.03,
+    "max_jogo": 0.045,
+    "max_dia": 0.12,
+    "unidade": 0.015
   },
   "lados": [
     "Menos de"
