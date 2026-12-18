@@ -323,6 +323,7 @@ function cardSinal(x){const st=stakeDe(x),min=x.justa*(1+(x.ev_min||0.04)),k=cha
   if(x.noticia)tags.push(`<span class="tag hot">📰 ${esc(x.noticia.jogador)} fora (há ${x.noticia.min} min)</span>`);
   if(x.ja)tags.push(`<span class="tag hot">🔁 você já pegou ${esc(x.ja.casa)} ${ln(x.ja.linha)} @${od(x.ja.odd)} · agora está melhor, vale reforçar</span>`);
   if(x.suspeito)tags.push('<span class="tag hot">❗ diferença muito alta: confira se o jogador vai jogar</span>');
+  if(x.origem)tags.push(`<span class="tag">odd: ${esc(x.origem)}</span>`);
   if(x.outras&&x.outras.length)tags.push(`<span class="tag">também em ${x.outras.map(o=>esc(o.casa)+' '+od(o.odd)).join(', ')}</span>`);
   const fz=(x.fontes||['pinnacle']).map(f=>f==='fanduel'?'FanDuel':'Pinnacle').join(' + ');
   const hot=tags.filter(t=>t.includes('tag hot')),resto=tags.filter(t=>!t.includes('tag hot'));
@@ -358,10 +359,37 @@ function pgHoje(){
   ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>Nenhuma odd confirmada agora</b>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.${obs.length?` Há ${obs.length} em observação abaixo (sinal ainda fraco).`:''}</div>`}
   ${obs.length?`<details class="fold"><summary>Em observação (${obs.length})<small>sinal ainda fraco · não vão para o Telegram</small></summary><div class="box" style="overflow-x:auto"><table><tr><th>Jogador</th><th>Aposta</th><th>Casa</th><th class="n">Ref.</th><th class="n">Casa</th><th class="n">Dif.</th><th>Motivo</th></tr>
    ${obs.map(x=>`<tr><td><b>${esc(x.jogador)}</b><div class="mut" style="font-size:12px">${esc(x.jogo)} · ${hora(x.inicio)}</div></td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${esc(x.casa)}</td><td class="n">${od(x.justa)}</td><td class="n">${od(x.odd)}</td><td class="n pos">${pc(x.ev)}</td><td class="mut" style="font-size:12px">${esc(FORCA[x.f])}${(x.avisos||[]).filter(a=>/contra|discordam|cedo|estimad/.test(a)).map(a=>' · '+esc(a.split(':')[0])).join('')}</td></tr>`).join('')}</table></div></details>`:''}
-  `;
+  ${stakeBox()}`;
   conf.forEach(x=>vistos.add(chave(x)));lsS('od_vistos',[...vistos].slice(-500));primeira=false;
   return html;}
-function ligarHoje(){document.querySelectorAll('.sig .reg').forEach(b=>b.onclick=()=>{const x=D.oportunidades.find(o=>chave(o)===b.closest('.sig').dataset.k);if(x)modalAposta(x);});}
+// ------------------------------------------------------------------ Stake.jp: conferir uma odd
+// A Stake não deixa robô ler o site. Você vê a odd lá e confere aqui (conta rápida com a referência da mesma linha)
+// ou manda pelo Telegram (/stake ...), que entra no motor completo do robô por 30 min.
+const STAT_CMD_JS={'Pontos':'pontos','Rebotes':'rebotes','Assistências':'assist','Cestas de 3':'3','Pts+Reb+Ast':'pra','Pts+Reb':'pr','Pts+Ast':'pa','Reb+Ast':'ra'};
+function stakeBox(){const st=(D.status||{})['stake.jp'];
+  return `<details class="fold" id="stkFold"${lsG('od_stk_aberto',false)?' open':''}><summary>Stake.jp · conferir uma odd<small>${st?esc(st):'aguardando o robô'}</small></summary><div class="box">
+   <p class="mut" style="font-size:12.5px;margin:0 0 10px">A Stake bloqueia leitura por robô, então a odd vem de você (ou do fornecedor licenciado, quando houver chave). Digite o que está na Stake.jp:</p>
+   <div class="form"><label>Jogador<input id="kJog" placeholder="ex.: Shai"></label>
+    <label>Mercado<select id="kStat">${STATS.map(s=>`<option>${s}</option>`).join('')}</select></label>
+    <label>Lado<select id="kLado"><option>Mais de</option><option>Menos de</option></select></label>
+    <label>Linha<input id="kLinha" inputmode="decimal" placeholder="29,5"></label><label>Odd na Stake.jp<input id="kOdd" inputmode="decimal" placeholder="1,83"></label></div>
+   <div style="margin-top:10px"><button class="btn pri" id="kCalc" type="button">Conferir</button></div><div id="kRes" style="margin-top:12px"></div></div></details>`;}
+function calcStake(){const jt=$('kJog').value.trim(),j=nrm(jt),s=$('kStat').value,lado=$('kLado').value,l=num($('kLinha').value),o=num($('kOdd').value),out=$('kRes');
+  if(j.length<3||!(l>0)||!(o>1)){out.innerHTML='<div class="mut">Preencha jogador (3 letras ou mais), linha e odd.</div>';return;}
+  const cmd=`/stake ${jt} ${STAT_CMD_JS[s]} ${lado==='Mais de'?'acima':'abaixo'} ${String(l)} ${String(o)}`;
+  const tgl=`<div class="ex" style="font-size:12.5px">Para o robô acompanhar (motor completo, entra nos alertas, laboratório e CLV), mande no Telegram:<br><code id="kCmd">${esc(cmd)}</code> <button class="btn sm" id="kCopiar" type="button">Copiar</button></div>`;
+  const cand=(D.refs||[]).filter(r=>r.s===s&&r.j.includes(j)),nomes=[...new Set(cand.map(r=>r.j))];
+  let html;
+  if(!cand.length)html='<div class="mut">Sem referência (Pinnacle/FanDuel) para esse jogador e mercado agora.</div>';
+  else if(nomes.length>1)html=`<div class="mut">Mais de um jogador combina: ${nomes.slice(0,5).map(esc).join(', ')}. Escreva mais do nome.</div>`;
+  else{const r=cand.find(r=>+r.l===l);
+    if(!r)html=`<div class="mut">A referência está na(s) linha(s) ${cand.map(r=>ln(r.l)).join(', ')}, e a Stake em ${ln(l)}. A conta rápida só vale na mesma linha: mande pelo Telegram que o robô ajusta a linha.</div>`;
+    else{const pp=lado==='Mais de'?r.p:1-r.p,justa=1/pp,ev=o*pp-1,min=justa*1.04;
+      html=`<div class="nums"><div><span class="l">Referência justa</span><b class="o">${od(justa)}</b></div><div><span class="l">Stake.jp</span><b class="o">${od(o)}</b></div><div class="${ev>=.04?'ret':''}"><span class="l">Diferença</span><b class="o ${ev>=0?'pos':'neg'}">${pc(ev)}</b></div></div>
+       <div style="font-size:13.5px">${ev>=.04?'✅ <b>Tem valor.</b>':'❌ <b>Sem valor suficiente.</b>'} Aposte se a odd estiver em <b>${od(min)} ou mais</b> <span class="mut">(mínimo de 4%; o robô pede mais em sinal fraco ou longe do jogo)</span>.</div>`;}}
+  out.innerHTML=html+tgl;
+  $('kCopiar').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(cmd).then(()=>{$('kCopiar').textContent='Copiado';});};}
+function ligarHoje(){if($('kCalc')){$('kCalc').onclick=calcStake;$('stkFold').ontoggle=e=>lsS('od_stk_aberto',e.target.open);}document.querySelectorAll('.sig .reg').forEach(b=>b.onclick=()=>{const x=D.oportunidades.find(o=>chave(o)===b.closest('.sig').dataset.k);if(x)modalAposta(x);});}
 
 // ------------------------------------------------------------------ modal de aposta
 function modalAposta(x){x=x||{};const st=x.p?stakeDe(x):'';
@@ -371,7 +399,7 @@ function modalAposta(x){x=x||{};const st=x.p?stakeDe(x):'';
    <label>Mercado<select id="mStat">${STATS.map(s=>`<option${s===x.stat?' selected':''}>${s}</option>`).join('')}</select></label>
    <label>Lado<select id="mLado"><option${x.lado==='Mais de'?' selected':''}>Mais de</option><option${x.lado==='Menos de'?' selected':''}>Menos de</option></select></label>
    <label>Linha<input id="mLinha" inputmode="decimal" value="${x.linha!=null?ln(x.linha):''}"></label>
-   <label>Casa<input id="mCasa" value="${esc(x.casa||'')}"></label>
+   <label>Casa<input id="mCasa" list="mCasas" value="${esc(x.casa||'')}"><datalist id="mCasas">${[...new Set([...Object.keys(D.status||{}).filter(k=>!/pinnacle|fanduel/.test(k)),'stake.jp'])].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
    <label>Odd que você pegou<input id="mOdd" inputmode="decimal" value="${x.odd?od(x.odd):''}"></label>
    <label>Stake (R$)<input id="mStake" inputmode="decimal" value="${st?String(st).replace('.',','):''}"></label>
    <label>Início do jogo<input id="mIni" type="datetime-local" value="${x.inicio&&ts(x.inicio)?new Date(ts(x.inicio)*1000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):''}"></label>
@@ -557,6 +585,8 @@ function pgGestao(){const casas=[...new Set([...Object.keys(D.status||{}).filter
    <div class="form" style="margin-top:10px"><label>EV mínimo (%)<input id="fEv" inputmode="decimal" value="${f.ev}"></label><label>Mín. horas antes<input id="fHmin" inputmode="decimal" value="${f.hmin}"></label><label>Máx. horas antes<input id="fHmax" inputmode="decimal" value="${f.hmax}"></label><label>Odd máxima (0 = sem limite)<input id="fOmax" inputmode="decimal" value="${String(f.omax).replace('.',',')}"></label></div>
    <div class="kl" style="margin-top:12px">Casas</div><div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:6px">${casas.map(c=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="fc" data-c="${esc(c)}" ${f.casas[c]===false?'':'checked'}> ${esc(c)}</label>`).join('')}</div>
    <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" id="fSalvar" type="button">Salvar filtros</button><button class="btn" id="fLimpar" type="button">Limpar</button></div></div>`;})()}
+  <div class="box" style="margin-top:16px"><div class="kl">Fontes de dados (última checagem do robô)</div><table style="margin-top:6px">${Object.entries(D.status||{}).map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td class="mut">${esc(v)}</td></tr>`).join('')}</table>
+   <p class="mut" style="font-size:12px">Stake.jp: sem leitura do site (bloqueio anti-robô). Odds vêm do fornecedor licenciado OddsPapi (liga com a chave) ou de você pelo Telegram (/stake).</p></div>
   <div class="box" style="margin-top:16px"><div class="kl">Minhas contas nas casas</div><table style="margin-top:6px"><tr><th>Casa</th><th>Situação</th><th>Stake máxima (se limitada)</th></tr>
    ${casas.map(c=>{const k=conta(c);return `<tr data-c="${esc(c)}"><td><b>${esc(c)}</b></td><td><select class="cs">${[['ok','Normal'],['lim','Limitada'],['blk','Bloqueada (esconder)']].map(([v,t])=>`<option value="${v}"${k.st===v?' selected':''}>${t}</option>`).join('')}</select></td><td><input class="cm" inputmode="decimal" value="${k.max||''}" ${k.st==='lim'?'':'disabled'} placeholder="R$"></td></tr>`;}).join('')}</table></div>
   <div class="box" style="margin-top:16px"><div class="kl">Preferências</div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="gSom" ${lsG('od_som',true)?'checked':''}> Tocar um som quando aparecer odd confirmada (com a página aberta)</label>

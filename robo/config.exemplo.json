@@ -57,6 +57,16 @@
       "diag_urls": [
         "https://api-gateway.top-parser.com/tournaments/get?tournamentId=1323&l=pt-BR&p=44ba10e5-7df2-47ab-a44d-dc93803c7a6e"
       ]
+    },
+    "stake.jp": {
+      "ativo": true,
+      "leitor": "stakejp",
+      "link": "https://stake.jp/pt/sports/basketball/usa/nba",
+      "fornecedor": "oddspapi",
+      "slug_fornecedor": "stake",
+      "intervalo_fornecedor_min": 200,
+      "manual_validade_min": 30,
+      "obs": "Sem leitura do site (bloqueio anti-robô). Fontes: OddsPapi (liga com o segredo ODDSPAPI_KEY) e cotação manual pelo Telegram (/stake)."
     }
   },
   "github": {

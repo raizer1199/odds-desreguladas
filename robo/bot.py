@@ -270,6 +270,23 @@ def _fd_stat(nome):
     return None
 
 
+def nomes_completos(props):
+    """A FanDuel abrevia o nome em alguns mercados ("S Gilgeous-Alexander" no Pts+Reb+Ast).
+    Troca pelo nome completo visto nos outros mercados, para casar com as casas."""
+    cheio = {}
+    for p in props:
+        partes = p["jogador"].split()
+        if len(partes) >= 2 and len(partes[0].rstrip(".")) > 1:
+            cheio.setdefault((partes[0][0].lower(), norm(" ".join(partes[1:]))), set()).add(p["jogador"])
+    for p in props:
+        partes = p["jogador"].split()
+        if len(partes) >= 2 and len(partes[0].rstrip(".")) == 1:
+            k = (partes[0][0].lower(), norm(" ".join(partes[1:])))
+            if len(cheio.get(k, ())) == 1:
+                p["jogador"] = next(iter(cheio[k]))
+    return props
+
+
 def fanduel():
     """Props da NBA na FanDuel, no mesmo formato da Pinnacle (+ fonte='fanduel').
     Lista os jogos, abre as abas 'Player ...' de cada um e lê os mercados Mais/Menos de cada jogador."""
@@ -316,7 +333,7 @@ def fanduel():
                         jog = m["marketName"].split(" - ")[0].strip()
                     props.append({"jogador": jog, "stat": stat, "linha": float(linha), "over": o, "under": lados["Under"][2],
                                   "jogo": f"{fora} x {casa}", "inicio": e["openDate"], "fonte": "fanduel"})
-    return props
+    return nomes_completos(props)
 
 
 # ---------------------------------------------------------------- casas
@@ -539,11 +556,200 @@ def onewin(cfg_casa):
     return out
 
 
+# ---------------------------------------------------------------- Stake.jp
+# A Stake não tem API pública de odds e o site barra leitura automática (verificação da Fastly),
+# então o robô NÃO lê o site. Duas fontes autorizadas, ambas marcadas na odd ("origem"):
+#  1) fornecedor licenciado de odds (OddsPapi, casa "stake"): liga sozinho quando existir a chave
+#     ODDSPAPI_KEY (segredo no GitHub). Plano grátis = 250 consultas/mês -> 1 consulta a cada ~3h20.
+#  2) cotação manual: você vê a odd na Stake e manda no Telegram:  /stake Shai pontos acima 29.5 1.83
+#     O robô responde na hora com odd justa, diferença e odd mínima, e compara a cada ciclo por 30 min.
+ODDSPAPI = "https://api.oddspapi.io/v4/"
+STAKE_LINK = "https://stake.jp/pt/sports/basketball/usa/nba"
+STAT_ODDSPAPI = {"playertotals-points": "Pontos", "playertotals-rebounds": "Rebotes", "playertotals-assists": "Assistências",
+                 "playertotals-3pointers": "Cestas de 3", "playertotals-ptsassreb": "Pts+Reb+Ast", "playertotals-ptsreb": "Pts+Reb",
+                 "playertotals-ptsass": "Pts+Ast", "playertotals-assreb": "Reb+Ast"}
+STAKE_CTX = {"estado": None, "refs": [], "nota": ""}  # o ciclo preenche (estado, referências da última checagem)
+
+
+def _op_get(caminho, chave, **params):
+    params["apiKey"] = chave
+    return http_json(ODDSPAPI + caminho + "?" + urllib.parse.urlencode(params), timeout=40)
+
+
+def _nome_jogador(n):
+    n = str(n or "").strip()
+    if "," in n:  # "Gilgeous-Alexander, Shai" -> "Shai Gilgeous-Alexander"
+        sob, _, nome = n.partition(",")
+        n = f"{nome.strip()} {sob.strip()}"
+    return n
+
+
+def oddspapi_parse(resp, catalogo, slug="stake"):
+    """Props de jogador de uma casa na resposta do OddsPapi (/odds-by-tournaments = lista de jogos, /odds = um jogo).
+    catalogo: {marketId: {"tipo", "linha", "periodo", "outs": {outcomeId: nome}}} vindo de /markets."""
+    out = []
+    for j in resp if isinstance(resp, list) else [resp]:
+        bk = (j.get("bookmakerOdds") or {}).get(slug)
+        if not bk or bk.get("suspended") is True:
+            continue
+        caminho = str(bk.get("fixturePath") or "")
+        link = ("https://stake.jp/pt" + caminho) if caminho.startswith("/sports") else STAKE_LINK
+        for mid, m in (bk.get("markets") or {}).items():
+            info = catalogo.get(str(mid))
+            if not info or m.get("marketActive") is False or str(info.get("periodo", "result")).lower() not in ("result", "fulltime", ""):
+                continue
+            stat = STAT_ODDSPAPI.get(info["tipo"])
+            if not stat:
+                continue
+            for oid, o in (m.get("outcomes") or {}).items():
+                nome_out = str(info["outs"].get(str(oid), "")).lower()
+                for p in (o.get("players") or {}).values():
+                    if not p.get("active") or not p.get("price") or not p.get("playerName"):
+                        continue
+                    bo = str(p.get("bookmakerOutcomeId") or "").lower()
+                    txt = nome_out + " " + bo
+                    lado = "Mais de" if "over" in txt else "Menos de" if "under" in txt else None
+                    linha = info.get("linha")
+                    if linha in (None, 0):
+                        mm = re.search(r"\d+(?:\.\d+)?", bo)
+                        linha = float(mm.group()) if mm else None
+                    if not lado or linha is None:
+                        continue
+                    out.append({"jogador": _nome_jogador(p["playerName"]), "stat": stat, "lado": lado, "linha": float(linha),
+                                "odd": float(p["price"]), "link": link, "origem": "OddsPapi (fornecedor licenciado)",
+                                "odd_em": p.get("changedAt") or p.get("bookmakerChangedAt")})
+    return out
+
+
+def oddspapi_stake(cfg_casa, est, chave):
+    """Consulta o fornecedor no máximo a cada `intervalo_fornecedor_min` e guarda a última leitura no estado."""
+    op = est.setdefault("oddspapi", {})
+    agora = time.time()
+    if not op.get("catalogo") or agora - op.get("catalogo_t", 0) > 7 * 86400:
+        cat = {}
+        for m in _op_get("markets", chave, language="en"):
+            if m.get("sportId") == 11 and m.get("playerProp") and m.get("marketType") in STAT_ODDSPAPI:
+                cat[str(m["marketId"])] = {"tipo": m["marketType"], "linha": m.get("handicap"), "periodo": m.get("period", "result"),
+                                           "outs": {str(x["outcomeId"]): x.get("outcomeName", "") for x in m.get("outcomes", [])}}
+        op["catalogo"], op["catalogo_t"] = cat, agora
+    if not op.get("nba_id"):
+        tor = _op_get("tournaments", chave, sportId=11)
+        nba = [x for x in tor if str(x.get("tournamentName", "")).strip().upper() == "NBA"]
+        if not nba:
+            raise RuntimeError("NBA não encontrada em /tournaments")
+        op["nba_id"] = nba[0]["tournamentId"]
+    if agora - op.get("odds_t", 0) >= 60 * float(cfg_casa.get("intervalo_fornecedor_min", 200)):
+        op["odds_t"] = agora
+        resp = _op_get("odds-by-tournaments", chave, bookmaker=cfg_casa.get("slug_fornecedor", "stake"),
+                       tournamentIds=op["nba_id"], oddsFormat="decimal")
+        op["ofertas"] = oddspapi_parse(resp, op["catalogo"], cfg_casa.get("slug_fornecedor", "stake"))
+        op["lido_t"] = agora
+        log(f"oddspapi: {len(op['ofertas'])} props da Stake lidas")
+    idade = (agora - op.get("lido_t", agora)) / 60
+    STAKE_CTX["nota"] = f"fornecedor lido há {idade:.0f} min"
+    return [{**o, "origem": f"{o['origem']}, lida há {idade:.0f} min"} for o in op.get("ofertas", [])]
+
+
+def stakejp(cfg_casa):
+    est = STAKE_CTX["estado"] if STAKE_CTX["estado"] is not None else {}
+    out, notas = [], []
+    chave = os.environ.get("ODDSPAPI_KEY") or cfg_casa.get("oddspapi_key")
+    if cfg_casa.get("fornecedor") == "oddspapi" and chave:
+        try:
+            out += oddspapi_stake(cfg_casa, est, chave)
+            notas.append(STAKE_CTX["nota"])
+        except Exception as ex:  # noqa: BLE001
+            notas.append(f"fornecedor com erro ({str(ex)[:60]})")
+    else:
+        notas.append("fornecedor desligado (sem chave)")
+    agora, val = time.time(), 60 * float(cfg_casa.get("manual_validade_min", 30))
+    man = [m for m in est.get("stake_manual", []) if agora - m["t"] < val]
+    est["stake_manual"] = man
+    for m in man:
+        quando = datetime.fromtimestamp(m["t"], BRT).strftime("%H:%M")
+        out.append({k: m[k] for k in ("jogador", "stat", "lado", "linha", "odd")} | {"link": STAKE_LINK, "origem": f"manual (você, às {quando})"})
+    notas.append(f"{len(man)} manual")
+    STAKE_CTX["nota"] = " · ".join(n for n in notas if n)
+    return out
+
+
+STAT_CMD = {"pontos": "Pontos", "ponto": "Pontos", "pts": "Pontos", "rebotes": "Rebotes", "reb": "Rebotes",
+            "assistencias": "Assistências", "assist": "Assistências", "ast": "Assistências",
+            "3": "Cestas de 3", "3pts": "Cestas de 3", "cestas": "Cestas de 3", "triplos": "Cestas de 3",
+            "pra": "Pts+Reb+Ast", "pr": "Pts+Reb", "pa": "Pts+Ast", "ra": "Reb+Ast"}
+LADO_CMD = {"acima": "Mais de", "mais": "Mais de", "over": "Mais de", "abaixo": "Menos de", "menos": "Menos de", "under": "Menos de"}
+AJUDA_STAKE = ("Mande a odd que você viu na Stake.jp assim:\n<code>/stake Shai pontos acima 29.5 1.83</code>\n"
+               "mercados: pontos, rebotes, assist, 3, pra, pr, pa, ra · lado: acima/abaixo\n"
+               "<code>/stake limpar</code> apaga as cotações manuais.")
+
+
+def ler_comando_stake(texto, refs):
+    """'/stake Shai pontos acima 29.5 1.83' -> oferta (ou texto de erro)."""
+    t = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().strip()
+    m = re.match(r"^/stake(?:@\w+)?\s+(.+?)\s+(\S+)\s+(\S+)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s*$", t, re.I)
+    if not m:
+        return None, AJUDA_STAKE
+    nome, st, lado, linha, odd = m.groups()
+    stat, ld = STAT_CMD.get(st.lower()), LADO_CMD.get(lado.lower())
+    if not stat or not ld:
+        return None, "Não entendi o mercado ou o lado.\n" + AJUDA_STAKE
+    odd, linha = float(odd.replace(",", ".")), float(linha.replace(",", "."))
+    if odd <= 1.01:
+        return None, "Odd inválida."
+    alvo = norm(nome)
+    nomes = sorted({r["jogador"] for r in refs if r["stat"] == stat and alvo in norm(r["jogador"])}) or \
+        sorted({r["jogador"] for r in refs if alvo in norm(r["jogador"])})
+    if len(nomes) > 1:
+        exatos = [n for n in nomes if norm(n) == alvo]
+        if len(exatos) != 1:
+            return None, "Mais de um jogador com esse nome: " + ", ".join(nomes[:6]) + ". Escreva o nome completo."
+        nomes = exatos
+    jogador = nomes[0] if nomes else nome.strip()
+    return {"jogador": jogador, "stat": stat, "lado": ld, "linha": linha, "odd": odd}, None
+
+
+def analisar_manual(cfg, estado, of):
+    """Mesma conta do robô para uma cotação manual da Stake (sem gravar nada no histórico)."""
+    todos = []
+    comparar(STAKE_CTX["refs"], {"stake.jp": [{**of, "link": STAKE_LINK, "origem": "manual"}]},
+             dict(estado.get("abertura", {})), todos, cfg, None, time.time(), None)
+    return todos[0] if todos else None
+
+
+def resposta_stake(cfg, estado, texto):
+    if re.match(r"^/stake(?:@\w+)?\s+limpar\s*$", texto.strip(), re.I):
+        estado["stake_manual"] = []
+        return "Cotações manuais da Stake.jp apagadas."
+    of, erro = ler_comando_stake(texto, STAKE_CTX["refs"])
+    if erro:
+        return erro
+    estado.setdefault("stake_manual", []).append({**of, "t": time.time()})
+    estado["stake_manual"] = estado["stake_manual"][-40:]
+    cab = f"🎰 <b>Stake.jp · cotação manual</b>\n<b>{esc(of['jogador'])}</b> · {of['lado']} {br(of['linha'], 1)} {of['stat']} @ <b>{br(of['odd'])}</b>"
+    x = analisar_manual(cfg, estado, of)
+    if not x:
+        return (cab + "\n\nSem referência (Pinnacle/FanDuel) para esse jogador e mercado agora, então não dá para calcular.\n"
+                "Fica guardada 30 min: se a referência abrir, o robô compara sozinho.")
+    fontes = " + ".join("FanDuel" if f == "fanduel" else "Pinnacle" for f in x.get("fontes", ["pinnacle"]))
+    minimo = x["justa"] * (1 + x["ev_min"])
+    if x["ev_min"] >= 1:  # regra do robô: fora da janela, nunca vira entrada
+        motivo = ("faltam mais de 12h para o jogo: a referência ainda não está afiada, o robô só recomenda a partir de 12h antes"
+                  if any("12h" in a for a in x.get("avisos", [])) else "odd fora da faixa que o robô aceita")
+        return (cab + f"\n\nReferência ({' + '.join('FanDuel' if f == 'fanduel' else 'Pinnacle' for f in x.get('fontes', ['pinnacle']))}): "
+                f"<b>{br(x['justa'])}</b> · diferença hoje <b>{pct(x['ev'])}</b>\n⏳ Ainda não: {motivo}.\n"
+                "Fica guardada 30 min; mande de novo mais perto do jogo.")
+    linha_ref = "" if x["ref_linha"] == of["linha"] else f" (linha {br(x['ref_linha'], 1)} ajustada)"
+    veredito = ("✅ <b>Tem valor.</b> Entra na comparação do robô e vai pro site e pro alerta se passar na peneira."
+                if x["ev"] >= x["ev_min"] else "❌ <b>Sem valor suficiente</b> nessa odd.")
+    return (cab + f"\n\nReferência ({fontes}){linha_ref}: <b>{br(x['justa'])}</b>\nDiferença: <b>{pct(x['ev'])}</b> · {FORCA[x['f']]}"
+            f"\n✅ Aposte se a odd estiver em <b>{br(minimo)} ou mais</b>\n{veredito}\nFonte da odd: você (manual). Guardada por 30 min.")
+
+
 def nao_configurada(cfg_casa):
     return []
 
 
-LEITORES = {"altenar": altenar, "1win": onewin, "pendente": nao_configurada}
+LEITORES = {"altenar": altenar, "1win": onewin, "stakejp": stakejp, "pendente": nao_configurada}
 
 
 # ---------------------------------------------------------------- comparação
@@ -562,6 +768,9 @@ def onde_clicar(x):
     if "1win" in str(x.get("casa", "")).lower():
         lado = "Acima De" if x["lado"] == "Mais de" else "Abaixo De"
         return f'aba "Apostas em jogadores" → "Apostas especiais em jogador. {x["stat"]}" → {x["jogador"]} {lado} {ln}'
+    if "stake" in str(x.get("casa", "")).lower():
+        lado = "Acima" if x["lado"] == "Mais de" else "Abaixo"
+        return f'jogo → aba "Aposta ao Jogador" → {x["jogador"]} → {x["stat"]} {ln} → {lado}'
     return f'mercados de jogador → {x["stat"]} → {x["jogador"]} → {x["lado"]} {ln}'
 
 
@@ -800,7 +1009,7 @@ def mensagem(x, pos, st, banca):
               f"{esc(x['jogo'])} · {hora(x['inicio'])}",
               "",
               f"Referência ({fontes}): <b>{br(x['justa'])}</b>",
-              f"{esc(x['casa']).upper()}: <b>{br(x['odd'])}</b>",
+              f"{esc(x['casa']).upper()}: <b>{br(x['odd'])}</b>" + (f" <i>(odd: {esc(x['origem'])})</i>" if x.get("origem") else ""),
               f"Diferença: <b>{pct(x['ev'])}</b>",
               f"✅ Aposte se a odd estiver em <b>{br(x['justa'] * (1 + x['ev_min']))} ou mais</b>"]
     if x.get("parada"):
@@ -876,7 +1085,7 @@ def processar_telegram(cfg, estado, espera=0):
     """Lê os toques nos botões (espera até `espera` s por eles) e registra as apostas."""
     try:
         r = tg(cfg, "getUpdates", {"offset": estado.get("tg_offset", 0), "timeout": int(espera),
-                                   "allowed_updates": ["callback_query"]})
+                                   "allowed_updates": ["callback_query", "message"]})
     except Exception as ex:  # noqa: BLE001
         log("telegram: erro lendo botões", str(ex)[:80])
         time.sleep(min(espera, 5))
@@ -885,6 +1094,15 @@ def processar_telegram(cfg, estado, espera=0):
     for u in r.get("result", []):
         estado["tg_offset"] = u["update_id"] + 1
         q = u.get("callback_query")
+        msg_txt = u.get("message") or {}
+        if not q and str(msg_txt.get("text", "")).lower().startswith("/stake"):
+            if str(msg_txt.get("chat", {}).get("id")) == str(cfg.get("telegram_chat_id")):  # só o seu chat
+                try:
+                    enviar(cfg, resposta_stake(cfg, estado, msg_txt["text"]))
+                    log("stake.jp: cotação manual recebida:", msg_txt["text"][:80])
+                except Exception as ex:  # noqa: BLE001
+                    log("stake.jp: erro no comando", str(ex)[:100])
+            continue
         if not q:
             continue
         dado, msg, texto = q.get("data", ""), q.get("message") or {}, "Ok"
@@ -1020,12 +1238,13 @@ def ciclo(cfg, estado):
             status["fanduel"] = f"falhou ({str(ex)[:60]})"
         log(f"fanduel: {status['fanduel']}")
     ofertas = {}
+    STAKE_CTX["estado"], STAKE_CTX["refs"] = estado, pin + fd
     for nome, c in cfg["casas"].items():
         if not c.get("ativo"):
             continue
         try:
             ofertas[nome] = LEITORES.get(c.get("leitor", "pendente"), nao_configurada)(c)
-            status[nome] = f"{len(ofertas[nome])} odds"
+            status[nome] = f"{len(ofertas[nome])} odds" + (f" · {STAKE_CTX['nota']}" if c.get("leitor") == "stakejp" else "")
         except Exception as ex:  # noqa: BLE001
             status[nome] = f"falhou ({ex})"
         log(f"{nome}: {status[nome]}")
