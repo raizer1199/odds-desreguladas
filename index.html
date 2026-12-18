@@ -89,6 +89,17 @@ input,select{background:#0c1424;border:1px solid var(--ln);border-radius:8px;pad
 .apc-n{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 2px;font-size:13px;color:var(--mut)}.apc-n b{color:var(--tx);font-family:"JetBrains Mono",monospace;font-weight:600}
 .apc .ln2{font-size:12.5px;margin-top:6px}
 .edit{display:flex;gap:8px;align-items:center;margin-top:6px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 6px}
+.nums>div{background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:8px 12px}
+.nums .l{display:block;font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nums .o{display:block;font:26px/1.15 "Bebas Neue";letter-spacing:.3px}.nums .ret{border-color:#1f5a43;background:#0f2a21}
+.movl{font-size:12.5px;color:var(--mut);margin-top:6px}
+.live{margin-top:10px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:12.5px}.live.on{border-color:#5a2424}.live.pre{color:var(--mut)}
+.lv-top{display:flex;justify-content:space-between;gap:8px;color:var(--mut)}
+.lv-tag{color:#ff6b62;font-weight:700;letter-spacing:.5px;animation:pis 1.6s infinite}.lv-tag.fim{color:var(--mut);animation:none}@keyframes pis{50%{opacity:.45}}
+.lv-mid{display:flex;align-items:center;gap:12px;margin-top:6px}.lv-n{font:44px/1 "Bebas Neue"}.lv-st{font-weight:700;font-size:14px;text-transform:capitalize}
+.lv-s{margin-left:auto;text-align:right;font-weight:600;font-size:13px}
+.lv-bar{position:relative;height:7px;background:rgba(255,255,255,.08);border-radius:4px;margin-top:8px}.lv-bar i{display:block;height:7px;border-radius:4px}.lv-bar u{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #cfd8e8;text-decoration:none}
 @media (max-width:900px){
   .app{flex-direction:column}
   nav.side{position:fixed;bottom:0;left:0;right:0;top:auto;width:auto;height:auto;z-index:5;flex-direction:row;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--ln);background:#0d1626f2;backdrop-filter:blur(8px)}
@@ -251,7 +262,7 @@ function cardSinal(x){const st=stakeDe(x),min=x.justa*(1+(x.ev_min||0.04)),k=cha
    <div class="bet">${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</div>
    <div class="sig-n"><div><span class="l">${esc(x.casa)}</span><b class="o big">${od(x.odd)}</b></div>
      <div><span class="l">Justa</span><b class="o">${od(x.justa)}</b><span class="gm">${fz}</span></div>
-     <div><span class="l">Apostar</span>${st?`<b class="o">${brl(st)}</b><span class="gm">${(st/(bancaAtual()/100)).toFixed(2).replace('.',',')} un.</span>`:'<span class="gm">limite do dia/jogo</span>'}</div></div>
+     <div><span class="l">Apostar</span>${st?`<b class="o">${brl(st)}</b><span class="gm">${(st/(bancaAtual()/100)).toFixed(2).replace('.',',')} un. · retorno <b class="pos">${brl(st*x.odd)}</b></span>`:'<span class="gm">limite do dia/jogo</span>'}</div></div>
    ${hot.length?`<div class="tags">${hot.join('')}</div>`:''}
    <div class="sig-a">${/^https:\/\//.test(x.link||'')?`<a class="btn pri" href="${esc(x.link)}" target="_blank" rel="noopener">Abrir na ${esc(x.casa)}</a>`:''}<button class="btn reg" type="button">Registrar</button></div>
    <div class="hint">✅ Vale apostar com odd de <b>${od(min)} ou mais</b></div>
@@ -272,6 +283,7 @@ function pgHoje(){
    <div><div class="kl">Semana</div><div class="kv ${soma(sem)>=0?'pos':'neg'}">${brl(soma(sem))}</div><div class="ks">últimos 7 dias</div></div>
    <div><div class="kl">Banca</div><div class="kv">${brl(b)}</div><div class="ks">começou com ${brl(bancaIni())} · unidade ${brl(b/100)}</div></div>
    <div><div class="kl">Em jogo</div><div class="kv">${pend.length}</div><div class="ks">${brl(pend.reduce((s,a)=>s+(+a.stake||0),0))} esperando resultado</div></div></div>
+  ${minhasAoVivo()}
   <h2>Odds desreguladas <small>${conf.length} confirmada(s)${escond?` · ${escond} escondida(s) pelos <a href="#gestao">filtros</a>`:''}</small></h2>
   ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>Nenhuma odd confirmada agora</b>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.${obs.length?` Há ${obs.length} em observação abaixo (sinal ainda fraco).`:''}</div>`}
   ${obs.length?`<details class="fold"><summary>Em observação (${obs.length})<small>sinal ainda fraco · não vão para o Telegram</small></summary><div class="box" style="overflow-x:auto"><table><tr><th>Jogador</th><th>Aposta</th><th>Casa</th><th class="n">Ref.</th><th class="n">Casa</th><th class="n">Dif.</th><th>Motivo</th></tr>
@@ -279,7 +291,7 @@ function pgHoje(){
   `;
   conf.forEach(x=>vistos.add(chave(x)));lsS('od_vistos',[...vistos].slice(-500));primeira=false;
   return html;}
-function ligarHoje(){document.querySelectorAll('.sig .reg').forEach(b=>b.onclick=()=>{const x=D.oportunidades.find(o=>chave(o)===b.closest('.sig').dataset.k);if(x)modalAposta(x);});}
+function ligarHoje(){if(!ligarHoje.feito){ligarHoje.feito=1;acompanhar();}document.querySelectorAll('.sig .reg').forEach(b=>b.onclick=()=>{const x=D.oportunidades.find(o=>chave(o)===b.closest('.sig').dataset.k);if(x)modalAposta(x);});}
 
 // ------------------------------------------------------------------ modal de aposta
 function modalAposta(x){x=x||{};const st=x.p?stakeDe(x):'';
@@ -317,21 +329,30 @@ function movHtml(a){if(!(a.atual>1)&&!(a.fech>1))return'';
   const fechou=ts(a.inicio)&&ts(a.inicio)<agora(),q=a.atual>1?a.odd/a.atual-1:null,c=a.fech>1?a.odd/a.fech-1:null;
   const caiu=q!=null?q>0.005:c!=null&&c>0,subiu=q!=null?q<-0.005:c!=null&&c<0;
   const msg=caiu?`<b class="pos">📉 caiu: você pegou preço melhor</b>`:subiu?`<b class="neg">📈 subiu: mercado contra</b>`:'<span class="mut">odd parada</span>';
-  return `<div style="font-size:12.5px;margin-top:4px">Pegou <b class="mono">${od(a.odd)}</b>`
-    +(a.atual>1?` · ${fechou?'fechou':'agora'} na ${esc(a.casa)} <b class="mono">${od(a.atual)}</b>`:'')
-    +(a.fech>1?` · justa ${fechou?'no fechamento':'agora'} <b class="mono">${od(a.fech)}</b>`:'')+` · ${msg}</div>`;}
-function vivoHtml(a){return a.res==='pendente'?`<div id="vv-${a.id}" style="font-size:12.5px;margin-top:4px">${vivoTxt(a)}</div>`:'';}
+  return `<div class="movl">${a.atual>1?`Odd ${fechou?'de fechamento':'agora'}: <b class="mono">${od(a.atual)}</b>`:''}`
+    +(a.fech>1?`${a.atual>1?' · ':''}justa <b class="mono">${od(a.fech)}</b>`:'')+` · ${msg}</div>`;}
+// odd, valor apostado e possível retorno em destaque
+function numsAp(a){const ret=(+a.stake||0)*(+a.odd||0),r=a.res;
+  const lr=r==='ganhou'?'Recebeu':r==='perdeu'?'Retorno':r==='anulada'||r==='devolvida'?'Devolvido':'Possível retorno';
+  const vr=r==='perdeu'?`<s class="mut">${brl(ret)}</s>`:r==='anulada'||r==='devolvida'?brl(a.stake):brl(ret);
+  return `<div class="nums"><div><span class="l">Odd · ${esc(a.casa)}</span><b class="o">${od(a.odd)}</b></div>
+    <div><span class="l">Apostado</span><b class="o">${brl(a.stake)}</b></div>
+    <div class="ret"><span class="l">${lr}</span><b class="o ${r==='perdeu'?'':'pos'}">${vr}</b></div></div>`;}
+const STAT_NOME={'Pontos':['ponto','pontos'],'Rebotes':['rebote','rebotes'],'Assistências':['assistência','assistências'],'Cestas de 3':['cesta de 3','cestas de 3']};
+function vivoHtml(a){return a.res==='pendente'?`<div id="vv-${a.id}">${vivoTxt(a)}</div>`:'';}
 function vivoTxt(a){const v=VIVO[a.id];if(!v)return'';
-  if(v.st==='pre')return `<span class="mut">⏳ jogo começa ${esc(v.det)}</span>`;
-  const espn=v.ev?` · <a href="https://www.espn.com.br/nba/jogo/_/jogoId/${v.ev}" target="_blank" rel="noopener">ver na ESPN</a>`:'';
-  const quando=v.st==='in'?`🔴 <b>ao vivo</b> ${esc(v.det)}`:'🏁 fim de jogo';
-  if(v.v==null)return `<span class="mut">${quando} · ${v.jogou===false?'ainda não entrou em quadra':'sem estatística ainda'}${espn}</span>`;
+  if(v.st==='pre')return `<div class="live pre">⏳ Jogo começa ${esc(v.det)} · o acompanhamento ao vivo aparece aqui</div>`;
+  const espn=v.ev?`<a href="https://www.espn.com.br/nba/jogo/_/jogoId/${v.ev}" target="_blank" rel="noopener">ver na ESPN</a>`:'';
+  const quando=v.st==='in'?`<span class="lv-tag">● AO VIVO</span> ${esc(v.det)}`:'<span class="lv-tag fim">FIM</span>';
+  if(v.v==null)return `<div class="live"><div class="lv-top">${quando}<span>${espn}</span></div><div class="mut" style="margin-top:6px">${v.jogou===false?'Ainda não entrou em quadra':'Sem estatística ainda'}</div></div>`;
   const L=+a.linha,x=v.v,under=a.lado==='Menos de';let s,ok;
-  if(under){ok=x<L;s=!ok?'❌ passou da linha':v.st==='post'?'✅ ficou abaixo da linha':`🟢 abaixo da linha · pode fazer mais ${Math.floor(L-x)} e ainda ganha`;}
-  else{ok=x>L;s=ok?'✅ já bateu a linha':v.st==='post'?'❌ não bateu':`🟡 faltam ${Math.floor(L-x)+1}`;}
-  const p=Math.min(100,Math.round(x/Math.max(L,0.5)*100)),cor=ok?'#3fb950':(under||v.st==='post')?'#f85149':'#d29922';
-  return `<div>${quando} · <b class="mono">${x}</b> ${esc(a.stat.toLowerCase())} (linha ${ln(L)}) · <b class="${ok?'pos':'neg'}">${s}</b>${espn}</div>
-    <div style="height:5px;background:rgba(255,255,255,.08);border-radius:3px;margin-top:5px;max-width:260px"><div style="width:${p}%;height:5px;border-radius:3px;background:${cor}"></div></div>`;}
+  if(under){ok=x<L;s=!ok?'❌ Passou da linha':v.st==='post'?'✅ Ficou abaixo da linha':`🟢 Abaixo da linha · pode fazer mais ${Math.floor(L-x)}`;}
+  else{ok=x>L;s=ok?'✅ Já bateu a linha':v.st==='post'?'❌ Não bateu':`🟡 Faltam ${Math.floor(L-x)+1}`;}
+  const p=Math.min(100,Math.round(x/Math.max(L,0.5)*100)),cor=ok?'var(--ok)':(under||v.st==='post')?'var(--bad)':'var(--warn)';
+  const nm=(STAT_NOME[a.stat]||[a.stat.toLowerCase(),a.stat.toLowerCase()])[x===1?0:1];
+  return `<div class="live${v.st==='in'?' on':''}"><div class="lv-top">${quando}<span>${espn}</span></div>
+    <div class="lv-mid"><b class="lv-n" style="color:${cor}">${x}</b><div><div class="lv-st">${esc(nm)}</div><div class="mut">linha ${esc(a.lado.toLowerCase())} ${ln(L)}</div></div><div class="lv-s ${ok?'pos':'neg'}">${s}</div></div>
+    <div class="lv-bar"><i style="width:${p}%;background:${cor}"></i><u style="left:${Math.min(100,L/Math.max(L,x,0.5)*100)}%"></u></div></div>`;}
 function jogadorBox(sm,nome){const n=nrm(nome);
   for(const t of ((sm||{}).boxscore||{}).players||[]){const b=(t.statistics||[])[0];if(!b)continue;const pos={};(b.keys||[]).forEach((k,i)=>pos[k]=i);
     for(const at of b.athletes||[]){if(nrm(at.athlete&&at.athlete.displayName)!==n)continue;const st=at.stats||[];
@@ -351,7 +372,13 @@ async function acompanhar(){
     const js=jogadorBox(box[e.id],a.jogador);
     VIVO[a.id]={st,det,ev:e.id,jogou:js?js.jogou:false,v:js&&js.jogou?(STAT_ESPN[a.stat]||['points']).reduce((s,k)=>s+(js[k]||0),0):null};}
   for(const a of pend){const el=document.getElementById('vv-'+a.id);if(el)el.innerHTML=vivoTxt(a);}}
-setInterval(()=>{if(pagina==='caderneta')acompanhar();},30000);
+setInterval(()=>{if(pagina==='caderneta'||pagina==='hoje')acompanhar();},30000);
+// na tela Hoje: as suas apostas em andamento (começam em até 1h ou já estão rolando), com o ao vivo
+function minhasAoVivo(){const l=apostas.filter(a=>a.res==='pendente'&&ts(a.inicio)&&ts(a.inicio)-agora()<3600&&agora()-ts(a.inicio)<6*3600);
+  if(!l.length)return'';
+  return `<h2>Suas apostas agora <small>${l.length} em andamento</small></h2>`+l.map(a=>`<div class="apc${VIVO[a.id]&&VIVO[a.id].st==='in'?' vivo':''}">
+    <div class="apc-h"><div><div class="pl">${esc(a.jogador)}</div><div style="font-weight:600">${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}</div><div class="gm">${esc(a.jogo||'')}</div></div></div>
+    ${numsAp(a)}${vivoHtml(a)}</div>`).join('');}
 function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',fechadas:a=>a.res!=='pendente'}[filtroCad];
   const l=apostas.filter(f).sort((a,b)=>(b.criado||0)-(a.criado||0)),fe=apostas.filter(a=>a.res!=='pendente');
   const g=fe.filter(a=>a.res==='ganhou').length,r=fe.filter(a=>a.res==='perdeu').length,an=fe.filter(a=>/anulada|devolvida/.test(a.res)).length;
@@ -370,7 +397,8 @@ function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',f
     <div class="apc-h"><div><div class="pl">${esc(a.jogador)}</div><div style="font-weight:600">${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}</div>
       <div class="gm">${esc(a.jogo||'')} · ${dia((a.criado||0)/1000)}${a.valor!=null?' · fez <b>'+a.valor+'</b>':''}</div></div>
       <div style="text-align:right"><span class="res ${a.res}">${a.res}</span>${a.res!=='pendente'?`<div class="mono ${lu>=0?'pos':'neg'}" style="margin-top:6px;font-weight:600">${lu>=0?'+':''}${brl(lu)}</div>`:''}</div></div>
-    <div class="apc-n"><span>${esc(a.casa)}</span><span>odd <b>${od(a.odd)}</b></span><span>aposta <b>${brl(a.stake)}</b></span>${c!=null?`<span>CLV <b class="${c>=0?'pos':'neg'}">${pc(c)}</b></span>`:''}</div>
+    ${numsAp(a)}
+    ${c!=null?`<div class="apc-n"><span>CLV <b class="${c>=0?'pos':'neg'}">${pc(c)}</b></span></div>`:''}
     ${movHtml(a)}${vivoHtml(a)}
     <details class="det"><summary>Editar</summary><div class="edit"><select class="rs" aria-label="Resultado">${['pendente','ganhou','perdeu','anulada','devolvida'].map(v=>`<option${a.res===v?' selected':''}>${v}</option>`).join('')}</select>${a.auto?'<span class="mut" style="font-size:11px">resultado automático</span>':''}<button class="btn sm del" type="button">Apagar</button></div></details></div>`;}).join(''):'<div class="empty"><b>Nada por aqui</b>Toque em "Fiz a aposta" no Telegram ou em "+ Nova".</div>'}
   <p class="mut" style="font-size:12px">CLV: a sua odd comparada com a odd justa no fechamento (Pinnacle + FanDuel). Positivo = você pegou preço melhor que o mercado final.</p>`;}
