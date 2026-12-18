@@ -1200,9 +1200,9 @@ def lab_registrar(estado, achados, refs, agora):
 
 
 def buscar_resultados(estado, agora):
-    """Box score dos jogos terminados (ESPN), no máximo a cada 20 min."""
+    """Box score dos jogos terminados (ESPN), no máximo a cada 5 min."""
     jogos = estado.setdefault("jogos", {})
-    if agora - estado.get("res_checado", 0) < 1200:
+    if agora - estado.get("res_checado", 0) < 300:
         return
     estado["res_checado"] = agora
     datas = {time.strftime("%Y%m%d", time.gmtime(agora - 5 * 3600 - d * 86400)) for d in (0, 1)}

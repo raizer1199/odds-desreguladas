@@ -259,7 +259,7 @@ function atualizarApostas(){let mud=false;const refs={},cas={};for(const r of D.
     if(t0&&t0>agora()){const p=refs[nrm(a.jogador)+'|'+a.stat+'|'+(+a.linha)];if(p){const j=Math.round(1000/(a.lado==='Mais de'?p:1-p))/1000;if(a.fech!==j){a.fech=j;mud=true;}}
       // odd atual na mesma casa (até o jogo começar; depois fica a última, a de fechamento)
       const o=cas[nrm(a.jogador)+'|'+a.stat+'|'+(+a.linha)+'|'+(a.lado==='Mais de'?'o':'u')+'|'+a.casa];if(o&&a.atual!==o){a.atual=o;a.atual_t=Date.now();mud=true;}}
-    else if(t0&&agora()-t0>2.5*3600&&!a.manual){const js=acharJogador(a.inicio,a.jogador);if(js){const[r,v]=liquidar(a,js);a.res=r;a.valor=v;a.auto=true;mud=true;}}}
+    else if(t0&&agora()-t0>1.5*3600&&!a.manual){const js=acharJogador(a.inicio,a.jogador);if(js){const[r,v]=liquidar(a,js);a.res=r;a.valor=v;a.auto=true;mud=true;}}}
   if(mud)salvarAp();}
 
 // ------------------------------------------------------------------ dados
@@ -435,7 +435,7 @@ function jogadorBox(sm,nome){const n=nrm(nome);
 async function acompanhar(){
   const pend=apostas.filter(a=>a.res==='pendente'&&ts(a.inicio)&&agora()>ts(a.inicio)-3*3600&&agora()-ts(a.inicio)<6*3600);
   if(!pend.length)return;
-  const datas=[...new Set(pend.map(a=>new Date((ts(a.inicio)-5*3600)*1000).toISOString().slice(0,10).replace(/-/g,'')))],evs=[],box={};
+  const datas=[...new Set(pend.map(a=>new Date((ts(a.inicio)-5*3600)*1000).toISOString().slice(0,10).replace(/-/g,'')))],evs=[],box={};let fechou=false;
   for(const d of datas){try{const j=await(await fetch(ESPN_B+'scoreboard?dates='+d,{cache:'no-store'})).json();evs.push(...(j.events||[]));}catch(e){}}
   for(const a of pend){const t0=ts(a.inicio),tms=(a.jogo||'').split(' x ').map(apel);
     const e=evs.find(e=>Math.abs((ts(e.date)||0)-t0)<4*3600&&(e.competitions[0].competitors||[]).some(c=>tms.includes(apel(c.team.displayName))));
@@ -443,9 +443,12 @@ async function acompanhar(){
     if(st==='pre'){VIVO[a.id]={st,det:'às '+hora(a.inicio),ev:e.id};continue;}
     if(!(e.id in box)){try{box[e.id]=await(await fetch(ESPN_B+'summary?event='+e.id,{cache:'no-store'})).json();}catch(err){box[e.id]=null;}}
     const js=jogadorBox(box[e.id],a.jogador);
-    VIVO[a.id]={st,det,ev:e.id,achou:!!js,jogou:js?js.jogou:false,v:js&&js.jogou?(STAT_ESPN[a.stat]||['points']).reduce((s,k)=>s+(js[k]||0),0):null};}
+    VIVO[a.id]={st,det,ev:e.id,achou:!!js,jogou:js?js.jogou:false,v:js&&js.jogou?(STAT_ESPN[a.stat]||['points']).reduce((s,k)=>s+(js[k]||0),0):null};
+    // jogo terminou: fecha a aposta na hora com o box score final da ESPN
+    if(st==='post'&&js&&!a.manual){const[r,v]=liquidar(a,js);a.res=r;a.valor=v;a.auto=true;fechou=true;}}
+  if(fechou){salvarAp();render();return;}
   for(const a of pend){const el=document.getElementById('vv-'+a.id);if(el)el.innerHTML=vivoTxt(a);const m=document.getElementById('vm-'+a.id);if(m)m.innerHTML=vivoMini(a);}}
-setInterval(()=>{if(pagina==='caderneta')acompanhar();},30000);
+setInterval(acompanhar,30000);setTimeout(acompanhar,1500);
 // na tela Hoje: as suas apostas em andamento (começam em até 1h ou já estão rolando), com o ao vivo
 function minhasAoVivo(){const l=apostas.filter(a=>a.res==='pendente'&&ts(a.inicio)&&ts(a.inicio)-agora()<3600&&agora()-ts(a.inicio)<6*3600);
   if(!l.length)return'';
