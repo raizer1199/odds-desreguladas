@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Odds Desreguladas</title>
+<title>SharpEdge · NBA +EV</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0b1220;--pn:#111a2c;--pn2:#162238;--ln:#22304a;--tx:#e8edf6;--mut:#8b98b0;--ac:#f5a524;--ok:#22b07d;--bad:#e5534b;--warn:#e0b341;--blue:#6aa8ff}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 Inter,system-ui,sans-serif}
 a{color:var(--blue)}button,input,select{font:inherit;color:inherit}
 .app{display:flex;min-height:100vh}
 nav.side{width:220px;flex:none;background:#0d1626;border-right:1px solid var(--ln);padding:20px 14px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
-.logo{font:32px/1 "Bebas Neue";letter-spacing:.5px;margin:0 8px 26px}.logo b{color:var(--ac);font-weight:400}
+.logo{font:32px/1 "Space Grotesk";letter-spacing:.5px;margin:0 8px 26px}.logo b{color:var(--ac);font-weight:400}
 .nav a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:9px;color:var(--mut);text-decoration:none;font-weight:500;margin-bottom:4px;border-left:3px solid transparent}
 .nav a:hover{background:var(--pn);color:var(--tx)}.nav a.on{background:var(--pn2);color:var(--tx);border-left-color:var(--ac)}
 .nav svg{width:17px;height:17px;flex:none}
 .side .rod{margin-top:auto;border-top:1px solid var(--ln);padding:12px 8px 0;font-size:12px;color:var(--mut)}
 main{flex:1;min-width:0;padding:26px 40px 60px;max-width:1240px}
-h1{font:56px/1 "Bebas Neue";margin:0;letter-spacing:.5px}
-h2{font:24px/1 "Bebas Neue";letter-spacing:.5px;margin:30px 0 12px;display:flex;gap:10px;align-items:baseline}h2 small{font:13px Inter;color:var(--mut)}
+h1{font:56px/1 "Space Grotesk";margin:0;letter-spacing:.5px}
+h2{font:24px/1 "Space Grotesk";letter-spacing:.5px;margin:30px 0 12px;display:flex;gap:10px;align-items:baseline}h2 small{font:13px Inter;color:var(--mut)}
 .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
 .sub{color:var(--mut);font-size:13px;max-width:640px}
 .pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #22b07d33}.dot.off{background:var(--bad);box-shadow:0 0 0 3px #e5534b33}
@@ -27,22 +27,22 @@ h2{font:24px/1 "Bebas Neue";letter-spacing:.5px;margin:30px 0 12px;display:flex;
 .kpis>div{padding:16px 18px;border-right:1px solid var(--ln)}.kpis>div:last-child{border-right:0}
 .kpis.sep{gap:12px;border:0;background:none}.kpis.sep>div{border:1px solid var(--ln);border-radius:12px;background:var(--pn)}
 .kl{font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--mut);text-transform:uppercase}
-.kv{font:34px/1.15 "Bebas Neue";margin:6px 0 2px}.ks{font-size:12px;color:var(--mut)}
+.kv{font:34px/1.15 "Space Grotesk";margin:6px 0 2px}.ks{font-size:12px;color:var(--mut)}
 .pos{color:var(--ok)}.neg{color:var(--bad)}.mut{color:var(--mut)}.mono{font-family:"JetBrains Mono",monospace}
 .box{border:1px solid var(--ln);border-radius:12px;background:var(--pn);padding:18px 20px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
-.empty{border:1px dashed var(--ln);border-radius:12px;padding:34px;text-align:center;color:var(--mut)}.empty b{display:block;font:22px "Bebas Neue";color:var(--tx);letter-spacing:.5px;margin-bottom:4px}
+.empty{border:1px dashed var(--ln);border-radius:12px;padding:34px;text-align:center;color:var(--mut)}.empty b{display:block;font:22px "Space Grotesk";color:var(--tx);letter-spacing:.5px;margin-bottom:4px}
 /* sinais */
 .sig{border:1px solid var(--ln);border-radius:12px;background:var(--pn);padding:16px 18px;display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:18px;align-items:center;margin-bottom:10px}
 .sig.nova{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
 .sig .pl{font-weight:700;font-size:16px}.sig .mk{font-size:15px}.sig .gm{font-size:12px;color:var(--mut)}
-.cmp{display:flex;gap:16px;align-items:flex-end}.cmp .l{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}.cmp .o{font:30px/1 "Bebas Neue"}.cmp .o.big{color:var(--ok)}
-.dif{font:26px/1 "Bebas Neue";color:var(--ok)}.min{font-size:12.5px;margin-top:4px}
+.cmp{display:flex;gap:16px;align-items:flex-end}.cmp .l{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}.cmp .o{font:30px/1 "Space Grotesk"}.cmp .o.big{color:var(--ok)}
+.dif{font:26px/1 "Space Grotesk";color:var(--ok)}.min{font-size:12.5px;margin-top:4px}
 .tags{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:11.5px;padding:2px 8px;border-radius:20px;background:var(--pn2);color:var(--mut);border:1px solid var(--ln)}.tag.hot{color:#ffcf7a;border-color:#6b4f17;background:#2a2112}
 .acts{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:150px}
 .btn{border:1px solid var(--ln);background:var(--pn2);border-radius:9px;padding:8px 14px;cursor:pointer;font-weight:600;text-align:center;text-decoration:none;color:var(--tx)}.btn:hover{border-color:#3a4c6e}
 .btn.pri{background:var(--ac);border-color:var(--ac);color:#1a1205}.btn.pri:hover{filter:brightness(1.08)}.btn.sm{padding:4px 10px;font-size:12.5px}
-.stk{font:22px "Bebas Neue";text-align:center}
+.stk{font:22px "Space Grotesk";text-align:center}
 .onde{grid-column:1/-1;font-size:12.5px;color:var(--mut);border-top:1px solid var(--ln);padding-top:10px}
 /* tabelas */
 table{width:100%;border-collapse:collapse;font-size:13.5px}th{font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--mut);text-align:left;font-weight:700;padding:8px 10px;border-bottom:1px solid var(--ln)}
@@ -61,28 +61,28 @@ details summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:8px}
 input,select{background:#0c1424;border:1px solid var(--ln);border-radius:8px;padding:8px 10px}input:focus,select:focus{outline:2px solid #f5a52455;border-color:var(--ac)}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9;padding:16px}.modal.on{display:flex}
 .modal .box{max-width:560px;width:100%}
-.ev p,.ev li{color:#cdd6e6;max-width:780px}.ev h3{font:22px "Bebas Neue";letter-spacing:.5px;margin:26px 0 6px;color:var(--ac)}
+.ev p,.ev li{color:#cdd6e6;max-width:780px}.ev h3{font:22px "Space Grotesk";letter-spacing:.5px;margin:26px 0 6px;color:var(--ac)}
 .ex{background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:12px 16px;margin:10px 0;max-width:780px}
 .warnbar{background:#2a2112;border:1px solid #6b4f17;color:#ffcf7a;border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:13px}
 /* cartão de oportunidade (v2) */
 .sig{display:block;padding:16px 18px}
 .sig-h{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.evb{flex:none;text-align:center;background:#123d2e;color:#5fe0ae;border-radius:10px;padding:6px 10px;font:26px/1 "Bebas Neue"}.evb small{display:block;font:600 10px Inter;letter-spacing:.8px;opacity:.8}
+.evb{flex:none;text-align:center;background:#123d2e;color:#5fe0ae;border-radius:10px;padding:6px 10px;font:26px/1 "Space Grotesk"}.evb small{display:block;font:600 10px Inter;letter-spacing:.8px;opacity:.8}
 .bet{font-size:17px;font-weight:600;margin:8px 0 12px}
 .sig-n{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px 12px}
 .sig-n .l{display:block;font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--mut)}
-.sig-n .o{font:28px/1.1 "Bebas Neue";display:block}.sig-n .o.big{color:var(--ok)}.sig-n .gm{display:block;font-size:11px;color:var(--mut)}
+.sig-n .o{font:28px/1.1 "Space Grotesk";display:block}.sig-n .o.big{color:var(--ok)}.sig-n .gm{display:block;font-size:11px;color:var(--mut)}
 .sig-a{display:flex;gap:8px;margin-top:12px}.sig-a .btn{flex:1;padding:10px 12px}
 .hint{font-size:12.5px;color:var(--mut);margin-top:8px}
 .det{margin-top:10px;border-top:1px solid var(--ln);padding-top:2px}.det summary{font-size:12.5px;padding:6px 0;list-style:none}.det summary::-webkit-details-marker{display:none}
 .det summary:before{content:"▸ ";color:var(--ac)}.det[open] summary:before{content:"▾ "}
 .det .onde{border:0;padding:4px 0 0}
-.fold{border:1px solid var(--ln);border-radius:12px;background:var(--pn);padding:4px 18px;margin-top:22px}.fold>summary{font:20px/2.2 "Bebas Neue";letter-spacing:.5px;color:var(--tx);list-style:none;margin:0}
+.fold{border:1px solid var(--ln);border-radius:12px;background:var(--pn);padding:4px 18px;margin-top:22px}.fold>summary{font:20px/2.2 "Space Grotesk";letter-spacing:.5px;color:var(--tx);list-style:none;margin:0}
 .fold>summary::-webkit-details-marker{display:none}.fold>summary small{font:12.5px Inter;color:var(--mut);margin-left:8px}.fold>summary:before{content:"▸ ";color:var(--ac)}.fold[open]>summary:before{content:"▾ "}
 .fold .box{border:0;padding:0 0 12px;background:none}
 /* caderneta em cartões */
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.chip{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:8px 12px;min-width:92px}
-.chip .l{display:block;font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--mut)}.chip b{font:22px/1.1 "Bebas Neue";letter-spacing:.3px}
+.chip .l{display:block;font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--mut)}.chip b{font:22px/1.1 "Space Grotesk";letter-spacing:.3px}
 .apc{border:1px solid var(--ln);border-left:4px solid #3a4a66;border-radius:12px;background:var(--pn);padding:14px 16px;margin-bottom:10px}
 .apc.ganhou{border-left-color:var(--ok)}.apc.perdeu{border-left-color:var(--bad)}.apc.anulada,.apc.devolvida{border-left-color:var(--warn)}.apc.vivo{border-left-color:#ff5a52}
 .apc-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.apc-h .pl{font-weight:700;font-size:15.5px}
@@ -92,12 +92,12 @@ input,select{background:#0c1424;border:1px solid var(--ln);border-radius:8px;pad
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 6px}
 .nums>div{background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:8px 12px}
 .nums .l{display:block;font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nums .o{display:block;font:26px/1.15 "Bebas Neue";letter-spacing:.3px}.nums .ret{border-color:#1f5a43;background:#0f2a21}
+.nums .o{display:block;font:26px/1.15 "Space Grotesk";letter-spacing:.3px}.nums .ret{border-color:#1f5a43;background:#0f2a21}
 .movl{font-size:12.5px;color:var(--mut);margin-top:6px}
 .live{margin-top:10px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:12.5px}.live.on{border-color:#5a2424}.live.pre{color:var(--mut)}
 .lv-top{display:flex;justify-content:space-between;gap:8px;color:var(--mut)}
 .lv-tag{color:#ff6b62;font-weight:700;letter-spacing:.5px;animation:pis 1.6s infinite}.lv-tag.fim{color:var(--mut);animation:none}@keyframes pis{50%{opacity:.45}}
-.lv-mid{display:flex;align-items:center;gap:12px;margin-top:6px}.lv-n{font:44px/1 "Bebas Neue"}.lv-st{font-weight:700;font-size:14px;text-transform:capitalize}
+.lv-mid{display:flex;align-items:center;gap:12px;margin-top:6px}.lv-n{font:44px/1 "Space Grotesk"}.lv-st{font-weight:700;font-size:14px;text-transform:capitalize}
 .lv-s{margin-left:auto;text-align:right;font-weight:600;font-size:13px}
 .lv-bar{position:relative;height:7px;background:rgba(255,255,255,.08);border-radius:4px;margin-top:8px}.lv-bar i{display:block;height:7px;border-radius:4px}.lv-bar u{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #cfd8e8;text-decoration:none}
 @media (max-width:900px){
@@ -117,12 +117,42 @@ input,select{background:#0c1424;border:1px solid var(--ln);border-radius:8px;pad
   .grid2{grid-template-columns:1fr}.bars .row{grid-template-columns:100px 1fr 110px}
   .chips{gap:6px}.chip{min-width:0;flex:1 1 28%;padding:6px 10px}.chip b{font-size:19px}.chip .l{font-size:9.5px}
 }
-</style>
+/* ===== tema SharpEdge ===== */
+:root{--bg:#06080f;--pn:rgba(20,26,44,.62);--pn2:rgba(38,46,74,.7);--ln:rgba(140,160,220,.13);--tx:#eef1fb;--mut:#8f9abb;--ac:#8b6cff;--ac2:#22d3ee;--ok:#2ee59d;--bad:#ff5d73;--warn:#ffc65c}
+body{background:radial-gradient(900px 500px at 85% -10%,rgba(139,108,255,.18),transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(34,211,238,.10),transparent 60%),var(--bg);background-attachment:fixed}
+h1,h2,.kv,.o,.dif,.stk,.evb,.lv-n,.chip b,.empty b,.ev h3{font-weight:700!important;letter-spacing:-.02em!important}
+h1{font-size:44px;background:linear-gradient(90deg,#fff,#b9a9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:18px;text-transform:uppercase;letter-spacing:.06em!important}
+.kv{font-size:28px}.sig-n .o,.nums .o{font-size:24px}.lv-n{font-size:40px}.chip b{font-size:19px}
+nav.side{background:rgba(8,11,20,.75);backdrop-filter:blur(14px);border-right:1px solid var(--ln)}
+.logo{font:700 22px/1 "Space Grotesk";letter-spacing:.02em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.logo b{font-weight:700;background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo small{flex-basis:100%;font:600 10.5px Inter;letter-spacing:.18em;color:var(--mut);margin-left:30px}
+.lg-i{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;font-size:13px;color:#fff;background:linear-gradient(135deg,var(--ac),var(--ac2));box-shadow:0 0 18px rgba(139,108,255,.55)}
+.nav a.on{background:linear-gradient(90deg,rgba(139,108,255,.22),rgba(139,108,255,.04));border-left-color:var(--ac);color:#fff}
+.box,.sig,.kpis,.apc,.fold,.chip,.tabs{backdrop-filter:blur(10px);box-shadow:0 10px 30px -12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.04)}
+.box,.sig,.kpis,.apc,.fold{border-radius:16px}
+.sig{position:relative;overflow:hidden;transition:transform .15s,border-color .15s}.sig:hover{transform:translateY(-2px);border-color:rgba(139,108,255,.45)}
+.sig:before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,var(--ac),var(--ac2))}
+.sig.nova{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset,0 0 30px -6px rgba(139,108,255,.6)}
+.evb{background:linear-gradient(135deg,rgba(46,229,157,.2),rgba(34,211,238,.12));color:var(--ok);border:1px solid rgba(46,229,157,.35);box-shadow:0 0 22px -6px rgba(46,229,157,.6)}
+.sig-n,.nums>div,.live{background:rgba(6,8,15,.55)}
+.nums .ret{background:linear-gradient(135deg,rgba(46,229,157,.14),rgba(46,229,157,.03));border-color:rgba(46,229,157,.35)}
+.btn{border-radius:11px;transition:all .15s}
+.btn.pri{background:linear-gradient(135deg,var(--ac),#6a8dff 60%,var(--ac2));border:0;color:#fff;box-shadow:0 8px 22px -8px rgba(139,108,255,.8)}.btn.pri:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.tabs button.on{background:linear-gradient(135deg,var(--ac),#6a8dff);color:#fff}
+.tag.hot{color:#ffd27a;border-color:rgba(255,198,92,.35);background:rgba(255,198,92,.08)}
+.dot{background:var(--ok);box-shadow:0 0 0 3px rgba(46,229,157,.2),0 0 12px var(--ok);animation:pis 2s infinite}
+.res.ganhou{background:rgba(46,229,157,.15);color:var(--ok)}.res.perdeu{background:rgba(255,93,115,.15);color:var(--bad)}
+.apc.vivo{border-left-color:var(--bad);box-shadow:0 0 26px -10px rgba(255,93,115,.6)}
+input,select{background:rgba(6,8,15,.7);border-radius:10px}input:focus,select:focus{outline:2px solid rgba(139,108,255,.4);border-color:var(--ac)}
+.kl,.sig-n .l,.nums .l,.chip .l{letter-spacing:.1em}
+@media (max-width:900px){nav.side{background:rgba(8,11,20,.85)}.nav a.on{background:none;color:#fff}.nav a.on svg{color:var(--ac);filter:drop-shadow(0 0 6px rgba(139,108,255,.8))}h1{font-size:34px}.kv{font-size:22px}}</style>
 </head>
 <body>
 <div class="app">
 <nav class="side">
-  <div class="logo">ODDS <b>DESREGULADAS</b></div>
+  <div class="logo"><span class="lg-i">◆</span>SHARP<b>EDGE</b><small>NBA · +EV</small></div>
   <div class="nav" id="nav">
     <a href="#hoje" data-p="hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Hoje</a>
     <a href="#caderneta" data-p="caderneta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Caderneta</a>
