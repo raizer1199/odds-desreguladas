@@ -1134,6 +1134,9 @@ def ciclo(cfg, estado):
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
              "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "forca_min": int(cfg.get("alerta_forca_min", 3)),
              "lab": estado.get("lab", []), "apostas_tg": estado.get("apostas_tg", []),
+             # odd atual de cada casa em cada linha: o site compara com a odd que você pegou
+             "atuais": [{"j": norm(t["jogador"]), "s": t["stat"], "l": t["linha"], "d": "o" if t["lado"] == "Mais de" else "u",
+                         "c": t["casa"], "o": round(t["odd"], 3)} for t in todos],
              "refs": [{"j": k[0], "s": k[1], "l": k[2], "p": round(v, 4)} for k, v in pj.items()],
              "resultados": [{"inicio": g["inicio"], "times": g["times"], "j": g["j"]} for g in estado.get("jogos", {}).values()]}
     try:

@@ -138,9 +138,12 @@ function acharJogador(inicio,jogador){const t0=ts(inicio),n=nrm(jogador);if(!t0)
   for(const g of D.resultados||[]){const tg=ts(g.inicio);if(tg&&Math.abs(tg-t0)<4*3600&&g.j[n])return g.j[n];}return null;}
 function liquidar(a,js){if(!js.jogou)return['anulada',null];const v=(STAT_ESPN[a.stat]||['points']).reduce((s,c)=>s+(js[c]||0),0);
   if(v===+a.linha)return['devolvida',v];return[(a.lado==='Mais de'?v>a.linha:v<a.linha)?'ganhou':'perdeu',v];}
-function atualizarApostas(){let mud=false;const refs={};for(const r of D.refs||[])refs[r.j+'|'+r.s+'|'+(+r.l)]=r.p;
+function atualizarApostas(){let mud=false;const refs={},cas={};for(const r of D.refs||[])refs[r.j+'|'+r.s+'|'+(+r.l)]=r.p;
+  for(const o of D.atuais||[])cas[o.j+'|'+o.s+'|'+(+o.l)+'|'+o.d+'|'+o.c]=o.o;
   for(const a of apostas){if(a.res!=='pendente')continue;const t0=ts(a.inicio);
-    if(t0&&t0>agora()){const p=refs[nrm(a.jogador)+'|'+a.stat+'|'+(+a.linha)];if(p){const j=Math.round(1000/(a.lado==='Mais de'?p:1-p))/1000;if(a.fech!==j){a.fech=j;mud=true;}}}
+    if(t0&&t0>agora()){const p=refs[nrm(a.jogador)+'|'+a.stat+'|'+(+a.linha)];if(p){const j=Math.round(1000/(a.lado==='Mais de'?p:1-p))/1000;if(a.fech!==j){a.fech=j;mud=true;}}
+      // odd atual na mesma casa (até o jogo começar; depois fica a última, a de fechamento)
+      const o=cas[nrm(a.jogador)+'|'+a.stat+'|'+(+a.linha)+'|'+(a.lado==='Mais de'?'o':'u')+'|'+a.casa];if(o&&a.atual!==o){a.atual=o;a.atual_t=Date.now();mud=true;}}
     else if(t0&&agora()-t0>2.5*3600&&!a.manual){const js=acharJogador(a.inicio,a.jogador);if(js){const[r,v]=liquidar(a,js);a.res=r;a.valor=v;a.auto=true;mud=true;}}}
   if(mud)salvarAp();}
 
@@ -263,6 +266,14 @@ const clvAp=a=>a.fech>1?a.odd/a.fech-1:null;
 const ESPN_B='https://site.api.espn.com/apis/site/v2/sports/basketball/nba/';
 let VIVO={};
 const apel=t=>nrm(String(t||'').split(' ').pop());
+// a odd que você pegou x a odd de agora: se caiu, o mercado veio para o nosso lado (o método acertou)
+function movHtml(a){if(!(a.atual>1)&&!(a.fech>1))return'';
+  const fechou=ts(a.inicio)&&ts(a.inicio)<agora(),q=a.atual>1?a.odd/a.atual-1:null,c=a.fech>1?a.odd/a.fech-1:null;
+  const caiu=q!=null?q>0.005:c!=null&&c>0,subiu=q!=null?q<-0.005:c!=null&&c<0;
+  const msg=caiu?`<b class="pos">📉 a odd caiu: você pegou preço melhor que o mercado</b>`:subiu?`<b class="neg">📈 a odd subiu: o mercado foi contra</b>`:'<span class="mut">odd parada</span>';
+  return `<div style="font-size:12.5px;margin-top:4px">Pegou <b class="mono">${od(a.odd)}</b>`
+    +(a.atual>1?` · ${fechou?'fechou':'agora'} na ${esc(a.casa)} <b class="mono">${od(a.atual)}</b>`:'')
+    +(a.fech>1?` · justa ${fechou?'no fechamento':'agora'} <b class="mono">${od(a.fech)}</b>`:'')+` · ${msg}</div>`;}
 function vivoHtml(a){return a.res==='pendente'?`<div id="vv-${a.id}" style="font-size:12.5px;margin-top:4px">${vivoTxt(a)}</div>`:'';}
 function vivoTxt(a){const v=VIVO[a.id];if(!v)return'';
   if(v.st==='pre')return `<span class="mut">⏳ jogo começa ${esc(v.det)}</span>`;
@@ -303,7 +314,7 @@ function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',f
    <div style="display:flex;gap:10px"><button class="btn" id="csv" type="button">⬇ CSV</button><button class="btn pri" id="nova" type="button">+ Nova aposta</button></div></div>
   <div class="tabs" id="tabsCad">${['todas','pendentes','fechadas'].map(k=>`<button data-k="${k}" class="${filtroCad===k?'on':''}" type="button">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
   <div class="box">${l.length?`<table><tr><th>Data</th><th>Aposta</th><th>Casa</th><th class="n">Odd</th><th class="n">Stake</th><th class="n">CLV</th><th>Resultado</th><th class="n">Lucro</th><th></th></tr>
-   ${l.map(a=>{const c=clvAp(a);return `<tr data-id="${a.id}"><td class="mut">${dia((a.criado||0)/1000)}</td><td><b>${esc(a.jogador)}</b> · ${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}<div class="mut" style="font-size:12px">${esc(a.jogo||'')}${a.valor!=null?' · fez '+a.valor:''}</div>${vivoHtml(a)}</td>
+   ${l.map(a=>{const c=clvAp(a);return `<tr data-id="${a.id}"><td class="mut">${dia((a.criado||0)/1000)}</td><td><b>${esc(a.jogador)}</b> · ${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}<div class="mut" style="font-size:12px">${esc(a.jogo||'')}${a.valor!=null?' · fez '+a.valor:''}</div>${movHtml(a)}${vivoHtml(a)}</td>
      <td>${esc(a.casa)}</td><td class="n">${od(a.odd)}</td><td class="n">${brl(a.stake)}</td><td class="n ${c==null?'mut':c>=0?'pos':'neg'}">${c==null?'—':pc(c)}</td>
      <td><select class="rs" aria-label="Resultado">${['pendente','ganhou','perdeu','anulada','devolvida'].map(v=>`<option${a.res===v?' selected':''}>${v}</option>`).join('')}</select>${a.auto?' <span class="mut" style="font-size:11px">auto</span>':''}</td>
      <td class="n ${lucroAp(a)>=0?'pos':'neg'}">${a.res==='pendente'?'—':brl(lucroAp(a))}</td><td><button class="btn sm del" type="button" title="Apagar">✕</button></td></tr>`;}).join('')}</table>`:'<div class="mut">Nada por aqui.</div>'}</div>
