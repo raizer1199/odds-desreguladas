@@ -321,7 +321,6 @@ function pgHoje(){
    <div><div class="kl">Semana</div><div class="kv ${soma(sem)>=0?'pos':'neg'}">${brl(soma(sem))}</div><div class="ks">últimos 7 dias</div></div>
    <div><div class="kl">Banca</div><div class="kv">${brl(b)}</div><div class="ks">começou com ${brl(bancaIni())} · unidade ${brl(b/100)}</div></div>
    <div><div class="kl">Em jogo</div><div class="kv">${pend.length}</div><div class="ks">${brl(pend.reduce((s,a)=>s+(+a.stake||0),0))} esperando resultado</div></div></div>
-  ${minhasAoVivo()}
   <h2>Odds desreguladas <small>${conf.length} confirmada(s)${jaTem?` · ${jaTem} já na caderneta`:''}${escond?` · ${escond} escondida(s) pelos <a href="#gestao">filtros</a>`:''}</small></h2>
   ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>Nenhuma odd confirmada agora</b>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.${obs.length?` Há ${obs.length} em observação abaixo (sinal ainda fraco).`:''}</div>`}
   ${obs.length?`<details class="fold"><summary>Em observação (${obs.length})<small>sinal ainda fraco · não vão para o Telegram</small></summary><div class="box" style="overflow-x:auto"><table><tr><th>Jogador</th><th>Aposta</th><th>Casa</th><th class="n">Ref.</th><th class="n">Casa</th><th class="n">Dif.</th><th>Motivo</th></tr>
@@ -329,7 +328,7 @@ function pgHoje(){
   `;
   conf.forEach(x=>vistos.add(chave(x)));lsS('od_vistos',[...vistos].slice(-500));primeira=false;
   return html;}
-function ligarHoje(){if(!ligarHoje.feito){ligarHoje.feito=1;acompanhar();}document.querySelectorAll('.sig .reg').forEach(b=>b.onclick=()=>{const x=D.oportunidades.find(o=>chave(o)===b.closest('.sig').dataset.k);if(x)modalAposta(x);});}
+function ligarHoje(){document.querySelectorAll('.sig .reg').forEach(b=>b.onclick=()=>{const x=D.oportunidades.find(o=>chave(o)===b.closest('.sig').dataset.k);if(x)modalAposta(x);});}
 
 // ------------------------------------------------------------------ modal de aposta
 function modalAposta(x){x=x||{};const st=x.p?stakeDe(x):'';
@@ -410,7 +409,7 @@ async function acompanhar(){
     const js=jogadorBox(box[e.id],a.jogador);
     VIVO[a.id]={st,det,ev:e.id,jogou:js?js.jogou:false,v:js&&js.jogou?(STAT_ESPN[a.stat]||['points']).reduce((s,k)=>s+(js[k]||0),0):null};}
   for(const a of pend){const el=document.getElementById('vv-'+a.id);if(el)el.innerHTML=vivoTxt(a);}}
-setInterval(()=>{if(pagina==='caderneta'||pagina==='hoje')acompanhar();},30000);
+setInterval(()=>{if(pagina==='caderneta')acompanhar();},30000);
 // na tela Hoje: as suas apostas em andamento (começam em até 1h ou já estão rolando), com o ao vivo
 function minhasAoVivo(){const l=apostas.filter(a=>a.res==='pendente'&&ts(a.inicio)&&ts(a.inicio)-agora()<3600&&agora()-ts(a.inicio)<6*3600);
   if(!l.length)return'';
