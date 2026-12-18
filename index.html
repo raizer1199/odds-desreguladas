@@ -147,7 +147,24 @@ nav.side{background:rgba(8,11,20,.75);backdrop-filter:blur(14px);border-right:1p
 .apc.vivo{border-left-color:var(--bad);box-shadow:0 0 26px -10px rgba(255,93,115,.6)}
 input,select{background:rgba(6,8,15,.7);border-radius:10px}input:focus,select:focus{outline:2px solid rgba(139,108,255,.4);border-color:var(--ac)}
 .kl,.sig-n .l,.nums .l,.chip .l{letter-spacing:.1em}
-.mbrand{display:none}@media (max-width:900px){.logo{display:none!important}.mbrand{display:flex;align-items:center;gap:8px;padding:14px 14px 0;font:700 19px "Space Grotesk";letter-spacing:.02em}.mbrand b{background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}.mbrand small{margin-left:auto;font:600 10px Inter;letter-spacing:.16em;color:var(--mut)}main{padding-top:8px}nav.side{background:rgba(8,11,20,.85)}.nav a.on{background:none;color:#fff}.nav a.on svg{color:var(--ac);filter:drop-shadow(0 0 6px rgba(139,108,255,.8))}h1{font-size:34px}.kv{font-size:22px}}</style>
+.mbrand{display:none}@media (max-width:900px){.logo{display:none!important}.mbrand{display:flex;align-items:center;gap:8px;padding:14px 14px 0;font:700 19px "Space Grotesk";letter-spacing:.02em}.mbrand b{background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}.mbrand small{margin-left:auto;font:600 10px Inter;letter-spacing:.16em;color:var(--mut)}main{padding-top:8px}nav.side{background:rgba(8,11,20,.85)}.nav a.on{background:none;color:#fff}.nav a.on svg{color:var(--ac);filter:drop-shadow(0 0 6px rgba(139,108,255,.8))}h1{font-size:34px}.kv{font-size:22px}}/* ajuste: números menores e caderneta compacta */
+.kv{font-size:22px!important;margin:4px 0 1px}.kpis>div{padding:12px 16px}.chip b{font-size:16px!important}.chip{padding:6px 11px}
+.nums .o{font-size:18px!important}
+.diah{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:16px 2px 6px}
+.apc{padding:0!important;margin-bottom:6px!important}
+.apc.ganhou{background:linear-gradient(90deg,rgba(46,229,157,.10),rgba(46,229,157,.03))!important;border-color:rgba(46,229,157,.25)!important;border-left-color:var(--ok)!important}
+.apc.perdeu{background:linear-gradient(90deg,rgba(255,93,115,.13),rgba(255,93,115,.04))!important;border-color:rgba(255,93,115,.28)!important;border-left-color:var(--bad)!important}
+.apc.perdeu .apc-t b{color:#ffb3bd}
+.apc-l{display:flex;gap:10px;align-items:center;padding:10px 14px;cursor:pointer;user-select:none}
+.apc-l:focus-visible{outline:2px solid var(--ac);outline-offset:-2px;border-radius:12px}
+.fezl{margin-top:8px;font-size:13.5px}.fezl.ganhou b{color:var(--ok)}.fezl.perdeu b{color:var(--bad)}
+.seta{color:var(--ac);width:12px;flex:none}
+.apc-t{flex:1;min-width:0;font-size:13.5px;line-height:1.35}.apc-t .gm{font-size:12px}
+.fez{font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:20px;background:rgba(255,255,255,.07)}
+.apc-r{text-align:right;flex:none;font-size:12.5px}.apc-r .mono{margin-top:3px;font-weight:600}
+.apc-b{display:none;padding:0 14px 12px 36px;border-top:1px solid rgba(255,255,255,.05)}.apc.aberta .apc-b{display:block}
+@media (max-width:900px){.kv{font-size:19px!important}.chip b{font-size:15px!important}.apc-b{padding-left:14px}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -417,6 +434,7 @@ function minhasAoVivo(){const l=apostas.filter(a=>a.res==='pendente'&&ts(a.inici
   return `<h2>Suas apostas agora <small>${l.length} em andamento</small></h2>`+l.map(a=>`<div class="apc${VIVO[a.id]&&VIVO[a.id].st==='in'?' vivo':''}">
     <div class="apc-h"><div><div class="pl">${esc(a.jogador)}</div><div style="font-weight:600">${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}</div><div class="gm">${esc(a.jogo||'')}</div></div></div>
     ${numsAp(a)}${vivoHtml(a)}</div>`).join('');}
+const ABERTAS=new Set(),FECHADAS=new Set();
 function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',fechadas:a=>a.res!=='pendente'}[filtroCad];
   const l=apostas.filter(f).sort((a,b)=>(b.criado||0)-(a.criado||0)),fe=apostas.filter(a=>a.res!=='pendente');
   const g=fe.filter(a=>a.res==='ganhou').length,r=fe.filter(a=>a.res==='perdeu').length,an=fe.filter(a=>/anulada|devolvida/.test(a.res)).length;
@@ -430,19 +448,27 @@ function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',f
    <div class="chip"><span class="l">Em jogo</span><b>${pend.length}</b></div>
    <div class="chip"><span class="l">Odd caiu</span><b>${clvs.length?clvPos+'/'+clvs.length:'—'}</b></div></div>
   <div class="tabs" id="tabsCad">${['todas','pendentes','fechadas'].map(k=>`<button data-k="${k}" class="${filtroCad===k?'on':''}" type="button">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
-  ${l.length?l.map(a=>{const c=clvAp(a),lu=lucroAp(a),aoVivo=VIVO[a.id]&&VIVO[a.id].st==='in';
-   return `<div class="apc ${a.res}${aoVivo&&a.res==='pendente'?' vivo':''}" data-id="${a.id}">
-    <div class="apc-h"><div><div class="pl">${esc(a.jogador)}</div><div style="font-weight:600">${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}</div>
-      <div class="gm">${esc(a.jogo||'')} · ${dia((a.criado||0)/1000)}${a.valor!=null?' · fez <b>'+a.valor+'</b>':''}</div></div>
-      <div style="text-align:right"><span class="res ${a.res}">${a.res}</span>${a.res!=='pendente'?`<div class="mono ${lu>=0?'pos':'neg'}" style="margin-top:6px;font-weight:600">${lu>=0?'+':''}${brl(lu)}</div>`:''}</div></div>
+  <div style="display:flex;justify-content:flex-end;margin:-4px 0 8px"><button class="btn sm" id="expTodas" type="button">${ABERTAS.size?'Recolher todas':'Expandir todas'}</button></div>
+  ${l.length?Object.entries(l.reduce((g,a)=>{(g[dia((a.criado||0)/1000)]=g[dia((a.criado||0)/1000)]||[]).push(a);return g;},{})).map(([d,xs])=>{const ld=xs.reduce((s,a)=>s+lucroAp(a),0),fd=xs.filter(a=>a.res!=='pendente').length;
+   return `<div class="diah"><span>${d}</span><span class="mut">${xs.length} aposta${xs.length>1?'s':''}${fd?` · <b class="${ld>=0?'pos':'neg'}">${ld>=0?'+':''}${brl(ld)}</b>`:''}</span></div>`+xs.map(a=>{const c=clvAp(a),lu=lucroAp(a),aoVivo=VIVO[a.id]&&VIVO[a.id].st==='in',ab=ABERTAS.has(a.id)||(aoVivo&&a.res==='pendente'&&!FECHADAS.has(a.id));
+   return `<div class="apc ${a.res}${aoVivo&&a.res==='pendente'?' vivo':''}${ab?' aberta':''}" data-id="${a.id}">
+    <div class="apc-l" role="button" tabindex="0" aria-expanded="${ab}"><span class="seta">${ab?'▾':'▸'}</span>
+     <div class="apc-t"><b>${esc(a.jogador)}</b> <span>${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}</span>${a.valor!=null?` <span class="fez">fez ${a.valor}</span>`:''}<div class="gm">${esc(a.casa)} @${od(a.odd)} · ${brl(a.stake)}${aoVivo&&a.res==='pendente'?' · <b class="neg">● ao vivo</b>':''}</div></div>
+     <div class="apc-r"><span class="res ${a.res}">${a.res}</span><div class="mono ${a.res==='pendente'?'mut':lu>=0?'pos':'neg'}">${a.res==='pendente'?'retorno '+brl(a.stake*a.odd):/anulada|devolvida/.test(a.res)?'devolvido':(lu>=0?'+':'')+brl(lu)}</div></div></div>
+    <div class="apc-b">${a.jogo?`<div class="gm" style="margin-top:8px">${esc(a.jogo)}${a.inicio&&ts(a.inicio)?' · '+hora(a.inicio):''}</div>`:''}
+    ${a.valor!=null?`<div class="fezl ${a.res}">Fez <b>${a.valor} ${esc((STAT_NOME[a.stat]||[a.stat,a.stat])[a.valor===1?0:1])}</b> · linha ${esc(a.lado.toLowerCase())} ${ln(a.linha)} → <b>${a.res}</b></div>`:''}
     ${numsAp(a)}
     ${c!=null?`<div class="apc-n"><span>CLV <b class="${c>=0?'pos':'neg'}">${pc(c)}</b></span></div>`:''}
     ${movHtml(a)}${vivoHtml(a)}
-    <details class="det"><summary>Editar</summary><div class="edit"><select class="rs" aria-label="Resultado">${['pendente','ganhou','perdeu','anulada','devolvida'].map(v=>`<option${a.res===v?' selected':''}>${v}</option>`).join('')}</select>${a.auto?'<span class="mut" style="font-size:11px">resultado automático</span>':''}<button class="btn sm del" type="button">Apagar</button></div></details></div>`;}).join(''):'<div class="empty"><b>Nada por aqui</b>Toque em "Fiz a aposta" no Telegram ou em "+ Nova".</div>'}
+    <div class="edit"><select class="rs" aria-label="Resultado">${['pendente','ganhou','perdeu','anulada','devolvida'].map(v=>`<option${a.res===v?' selected':''}>${v}</option>`).join('')}</select>${a.auto?'<span class="mut" style="font-size:11px">resultado automático</span>':''}<button class="btn sm del" type="button">Apagar</button></div></div></div>`;}).join('');}).join(''):'<div class="empty"><b>Nada por aqui</b>Toque em "Fiz a aposta" no Telegram ou em "+ Nova".</div>'}
   <p class="mut" style="font-size:12px">CLV: a sua odd comparada com a odd justa no fechamento (Pinnacle + FanDuel). Positivo = você pegou preço melhor que o mercado final.</p>`;}
 function ligarCaderneta(){$('nova').onclick=()=>modalAposta();if(!ligarCaderneta.feito){ligarCaderneta.feito=1;acompanhar();}
   $('tabsCad').querySelectorAll('button').forEach(b=>b.onclick=()=>{filtroCad=b.dataset.k;render();});
-  document.querySelectorAll('.apc[data-id]').forEach(tr=>{const a=apostas.find(x=>x.id===tr.dataset.id);
+  $('expTodas').onclick=()=>{if(ABERTAS.size)ABERTAS.clear();else apostas.forEach(a=>ABERTAS.add(a.id));render();};
+  document.querySelectorAll('.apc[data-id]').forEach(tr=>{const a=apostas.find(x=>x.id===tr.dataset.id),hd=tr.querySelector('.apc-l');
+    const tog=()=>{const ab=tr.classList.toggle('aberta');hd.setAttribute('aria-expanded',ab);hd.querySelector('.seta').textContent=ab?'▾':'▸';
+      if(ab){ABERTAS.add(a.id);FECHADAS.delete(a.id);}else{ABERTAS.delete(a.id);FECHADAS.add(a.id);}};
+    hd.onclick=tog;hd.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();}};
     tr.querySelector('.rs').onchange=e=>{a.res=e.target.value;a.manual=true;a.auto=false;salvarAp();render();};
     tr.querySelector('.del').onclick=()=>{if(confirm('Apagar esta aposta da caderneta?')){if(a.tg)lsS('od_apagadas',[...lsG('od_apagadas',[]),a.id].slice(-500));apostas=apostas.filter(x=>x!==a);salvarAp();render();}};});
   $('csv').onclick=()=>{const cab=['data','jogador','mercado','lado','linha','casa','odd','stake','resultado','lucro','clv'];
