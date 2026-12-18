@@ -547,7 +547,7 @@ function render(auto){pagina=(location.hash||'#hoje').slice(1);if(!PAG[pagina])p
   if(auto&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#main')&&/INPUT|SELECT/.test(document.activeElement.tagName))return;// não atrapalha quem está digitando
   const[p,l]=PAG[pagina];$('main').innerHTML=p();if(l)l();
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===pagina));
-  const n=(D.oportunidades||[]).filter(x=>x.f>=(D.forca_min||3)).length;document.title=(n?`(${n}) `:'')+'Odds Desreguladas';}
+  const n=(D.oportunidades||[]).filter(x=>x.f>=(D.forca_min||3)).length;document.title=(n?`(${n}) `:'')+'SharpEdge';}
 window.addEventListener('hashchange',render);
 carregar();setInterval(carregar,60000);
 }
