@@ -572,8 +572,17 @@ STAKE_CTX = {"estado": None, "refs": [], "nota": ""}  # o ciclo preenche (estado
 
 
 def _op_get(caminho, chave, **params):
-    params["apiKey"] = chave
-    return http_json(ODDSPAPI + caminho + "?" + urllib.parse.urlencode(params), timeout=40)
+    params["apiKey"] = chave.strip()
+    try:
+        return http_json(ODDSPAPI + caminho + "?" + urllib.parse.urlencode(params), timeout=40)
+    except urllib.error.HTTPError as ex:  # mostra o motivo que o fornecedor deu (ex.: INVALID_API_KEY), sem a chave
+        try:
+            corpo = json.loads(ex.read().decode("utf-8", "ignore"))
+            err = corpo.get("error", corpo) if isinstance(corpo, dict) else {}
+            motivo = err.get("code") or err.get("message") or str(corpo)[:80]
+        except Exception:  # noqa: BLE001
+            motivo = ""
+        raise RuntimeError(f"/{caminho} HTTP {ex.code} {motivo}".strip()) from None
 
 
 def _nome_jogador(n):
@@ -673,7 +682,7 @@ def oddspapi_stake(cfg_casa, est, chave):
 def stakejp(cfg_casa):
     est = STAKE_CTX["estado"] if STAKE_CTX["estado"] is not None else {}
     out, notas = [], []
-    chave = os.environ.get("ODDSPAPI_KEY") or cfg_casa.get("oddspapi_key")
+    chave = (os.environ.get("ODDSPAPI_KEY") or cfg_casa.get("oddspapi_key") or "").strip()
     if cfg_casa.get("fornecedor") == "oddspapi" and chave:
         try:
             out += oddspapi_stake(cfg_casa, est, chave)
