@@ -202,12 +202,19 @@ def analisa(lado_over, linha, odd, refs, mov_ext=None):
             "estim": estim, "mov": mov, "suspeito": ev > 0.20}
 
 
+# Gestão de banca (config.json -> "gestao"; o site usa a mesma, publicada em dados.json).
+# Padrão "agressiva com controle": 1/2 Kelly, até 3% por aposta (1,5 unidade de 2%), 5% por jogador,
+# 8% por jogo e 25% por dia. Força média vale 3/4 e força baixa 1/2 da stake.
+GESTAO = {"kelly": 0.5, "max_aposta": 0.03, "max_jogador": 0.05, "max_jogo": 0.08, "max_dia": 0.25, "unidade": 0.02}
+
+
 def stake(a, odd, banca, usado_jogo, usado_dia, usado_jogador=0, maximo=None):
-    """1/4 de Kelly, teto 1% por aposta, 8% por dia, 3% por jogo e 1,5% por jogador (props do mesmo
-    jogador andam juntas). Valor redondo (múltiplo de 5 a partir de R$ 20) para parecer apostador comum."""
-    teto = 0.01 if odd <= 2.5 else (0.0075 if odd <= 4 else 0.005)  # odd alta oscila mais: teto menor
-    k = min(max(0.0, (a["p"] * odd - 1) / (odd - 1)) * 0.25 * a["mult"], teto * a["mult"])
-    lim = min(0.08 * banca - usado_dia, 0.03 * banca - usado_jogo, 0.015 * banca - usado_jogador)
+    """Kelly fracionado com tetos por aposta, jogador (props do mesmo jogador andam juntas), jogo e dia.
+    Valor redondo (múltiplo de 5 a partir de R$ 20) para parecer apostador comum."""
+    g = GESTAO
+    teto = g["max_aposta"] * (1 if odd <= 2.5 else (0.75 if odd <= 4 else 0.5))  # odd alta oscila mais: teto menor
+    k = min(max(0.0, (a["p"] * odd - 1) / (odd - 1)) * g["kelly"] * a["mult"], teto * a["mult"])
+    lim = min(g["max_dia"] * banca - usado_dia, g["max_jogo"] * banca - usado_jogo, g["max_jogador"] * banca - usado_jogador)
     if maximo:
         lim = min(lim, float(maximo))
     if lim < 1 or k <= 0:
@@ -1049,9 +1056,9 @@ def mensagem(x, pos, st, banca):
         linhas.append("Também em: " + ", ".join(f"{esc(o['casa'])} {br(o['odd'])}" for o in x["outras"]))
     if x["suspeito"]:
         linhas.append("❗ Diferença muito alta: confira se o jogador vai jogar")
-    un = banca / 100
+    un = banca * GESTAO["unidade"]
     linhas += ["", f"💰 <b>Stake: R$ {br(st)} = {br(st / un, 1)} unidade(s)</b>",
-               f"1 unidade = R$ {br(un)} (1% da banca de R$ {br(banca)})"]
+               f"1 unidade = R$ {br(un)} ({GESTAO['unidade'] * 100:g}% da banca de R$ {br(banca)})"]
     if x.get("link", "").startswith("https://"):
         linhas.append(f'👉 <a href="{esc(x["link"])}">Abrir o jogo na {esc(x["casa"])}</a>')
         if x.get("onde"):
@@ -1380,7 +1387,7 @@ def ciclo(cfg, estado):
     dados = {"atualizado": time.time(), "status": status, "oportunidades": achados, "cruzadas": cruz,
              "cobertura": cobertura(todos),
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
-             "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "forca_min": int(cfg.get("alerta_forca_min", 3)),
+             "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "gestao": GESTAO, "forca_min": int(cfg.get("alerta_forca_min", 3)),
              "lab": estado.get("lab", []), "apostas_tg": estado.get("apostas_tg", []),
              # odd atual de cada casa em cada linha: o site compara com a odd que você pegou
              "atuais": [{"j": norm(t["jogador"]), "s": t["stat"], "l": t["linha"], "d": "o" if t["lado"] == "Mais de" else "u",
@@ -1737,6 +1744,7 @@ def main():
     cfg = carregar(CFG_PATH, None)
     if not cfg:
         sys.exit("Crie o config.json (copie o config.exemplo.json).")
+    GESTAO.update({k: float(v) for k, v in (cfg.get("gestao") or {}).items() if k in GESTAO})
     if "--diagnostico" in sys.argv:
         return diagnostico(cfg)
     # no GitHub Actions o token vem do segredo TELEGRAM_TOKEN (nunca fica no repositório)

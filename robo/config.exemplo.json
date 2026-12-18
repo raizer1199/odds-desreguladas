@@ -1,19 +1,17 @@
 {
   "telegram_token": "COLE_AQUI_O_TOKEN_DO_BOTFATHER",
   "telegram_chat_id": null,
-  "banca": 200,
+  "banca": 100,
   "intervalo_seg": 120,
   "max_alertas_por_ciclo": 5,
   "filtro_alertas": {
-    "ev_min_pct": 10,
-    "horas_min": 1,
-    "horas_max": 6,
+    "ev_min_pct": 0,
+    "horas_min": 0,
+    "horas_max": 12,
     "odd_max": 0,
     "casas_fora": [],
-    "lados": [
-      "Menos de"
-    ],
-    "exigir_movimento": true
+    "lados": [],
+    "exigir_movimento": false
   },
   "casas": {
     "betrebels": {
@@ -74,5 +72,13 @@
   },
   "odd_min": 1.25,
   "odd_max": 1000,
-  "alerta_forca_min": 2
+  "alerta_forca_min": 2,
+  "gestao": {
+    "kelly": 0.5,
+    "max_aposta": 0.03,
+    "max_jogador": 0.05,
+    "max_jogo": 0.08,
+    "max_dia": 0.25,
+    "unidade": 0.02
+  }
 }
