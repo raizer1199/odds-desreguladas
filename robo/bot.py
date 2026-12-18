@@ -1,4 +1,4 @@
-"""Odds Desreguladas - bot de alertas no Telegram.
+"""SharpEdge - bot de alertas no Telegram.
 
 Compara as odds de props da NBA nas casas (betrebels, br365, 99play, 1win)
 com a odd justa da Pinnacle e avisa no Telegram quando acha valor.
@@ -795,7 +795,7 @@ def esc(s):
 def mensagem(x, pos, st, banca):
     """Alerta curto: odd justa da referência x odd da casa, a diferença e onde apostar."""
     fontes = " + ".join("FanDuel" if f == "fanduel" else "Pinnacle" for f in x.get("fontes", ["pinnacle"]))
-    linhas = ["🔥 <b>ODD DESREGULADA</b>",
+    linhas = ["◆ <b>SHARPEDGE</b> · 🔥 <b>ODD DESREGULADA</b>",
               f"<b>{esc(x['jogador'])}</b> · {x['lado']} {br(x['linha'], 1)} {x['stat']}",
               f"{esc(x['jogo'])} · {hora(x['inicio'])}",
               "",
@@ -985,7 +985,7 @@ def checar_lesoes(cfg, estado, refs, agora, pode_enviar):
         estado["noticia_ate"] = agora + 60 * float(cfg.get("minutos_modo_rapido", 20))
         log(f"LESÃO: {v['nome']} ({v['time']}) agora Out · {jg[0]}")
         if pode_enviar and cfg.get("alertar_lesoes", True):
-            enviar(cfg, f"🚑 <b>NOTÍCIA: {esc(v['nome'])} FORA</b>\n{esc(v['time'])} · {esc(jg[0])} · {hora(jg[1])}\n"
+            enviar(cfg, f"◆ <b>SHARPEDGE</b> · 🚑 <b>NOTÍCIA: {esc(v['nome'])} FORA</b>\n{esc(v['time'])} · {esc(jg[0])} · {hora(jg[1])}\n"
                         f"Antes: {esc(n['antes'])}\n{esc(v['coment'])[:200]}\n\n"
                         "As props dos colegas devem mudar. O robô está olhando a cada 30 s nos próximos 20 min.")
     estado["noticias"] = noticias
@@ -1290,7 +1290,7 @@ def relatorio_alertas(cfg, estado, agora, pode_enviar):
             continue
         feitos[dia] = agora
         lst.sort(key=lambda p: p[1].get("t", 0))
-        linhas, lucro, apostado, cont = [f"📊 <b>RELATÓRIO DOS ALERTAS · {dia}</b>", ""], 0.0, 0.0, {}
+        linhas, lucro, apostado, cont = [f"◆ <b>SHARPEDGE</b> · 📊 <b>RELATÓRIO DOS ALERTAS · {dia}</b>", ""], 0.0, 0.0, {}
         for aid, a in lst:
             r, st = a["res"], float(a.get("stake", 0))
             l_ = st * (a["odd"] - 1) if r == "ganhou" else -st if r == "perdeu" else 0.0
@@ -1422,7 +1422,7 @@ def painel(status, achados, todos, banca, pode_enviar):
     st = "".join(f'<div class="card"><div class=k>{esc(k)}</div><div class="v {"neg" if "falhou" in v else ""}">{esc(v)}</div></div>'
                  for k, v in status.items())
     html = f"""<!DOCTYPE html><html lang=pt-BR><head><meta charset=utf-8><meta http-equiv=refresh content=60>
-<title>Odds Desreguladas · painel</title><style>
+<title>SharpEdge · painel</title><style>
 body{{font-family:system-ui,Segoe UI,sans-serif;background:#0f1419;color:#e6e6e6;margin:0;padding:24px;max-width:1200px;margin:auto}}
 h1{{font-size:22px;margin:0 0 4px}} h2{{font-size:16px;margin:28px 0 8px;color:#9fb3c8}} .sub{{color:#8a96a3;font-size:12px}}
 .cards{{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}} .card{{background:#17202a;border:1px solid #263241;border-radius:8px;padding:10px 14px;min-width:120px}}
@@ -1432,7 +1432,7 @@ tr.op{{background:#13261b}} .pos{{color:#4ade80}} .neg{{color:#f87171}} .tag{{pa
 .f3{{background:#14532d}} .f2{{background:#713f12}} .f1{{background:#7f1d1d}} a{{color:#60a5fa}} .vazio{{color:#8a96a3;padding:12px 0}}
 .aviso{{background:#3b2f0b;border:1px solid #6b5412;padding:10px 14px;border-radius:8px;margin-top:14px}}
 </style></head><body>
-<h1>Odds Desreguladas · NBA</h1><div class=sub>Última checagem: {agora} (a página se atualiza sozinha a cada 60 s)</div>
+<h1>SharpEdge · NBA</h1><div class=sub>Última checagem: {agora} (a página se atualiza sozinha a cada 60 s)</div>
 {'' if pode_enviar else '<div class=aviso>Sem token do Telegram no config.json: as oportunidades aparecem aqui, mas não são enviadas.</div>'}
 <div class=cards>{st}</div>
 <h2>Oportunidades (EV acima do mínimo) · {len(achados)}</h2>
