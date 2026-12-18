@@ -262,14 +262,18 @@ def pinnacle():
 # ---------------------------------------------------------------- FanDuel (2ª referência afiada em props da NBA)
 FD = "https://sbapi.nj.sportsbook.fanduel.com/api/"
 FD_AK = "FhMFpcPWXMeyZxOx"
-STAT_FD = [("pts + reb + ast", "Pts+Reb+Ast"), ("points + rebounds + assists", "Pts+Reb+Ast"), ("made threes", "Cestas de 3"),
+STAT_FD = [("pts + reb + ast", "Pts+Reb+Ast"), ("points + rebounds + assists", "Pts+Reb+Ast"),
+           ("pts + reb", "Pts+Reb"), ("pts + ast", "Pts+Ast"), ("reb + ast", "Reb+Ast"), ("made threes", "Cestas de 3"),
            ("three pointers", "Cestas de 3"), ("threes", "Cestas de 3"), ("rebounds", "Rebotes"), ("assists", "Assistências"),
            ("points", "Pontos")]
 
 
 def _fd_stat(nome):
     n = nome.lower()
-    if any(x in n for x in ("alt ", "1st", "quarter", "half", "+ ", "milestone")) and "pts + reb + ast" not in n:
+    if re.search(r"\d\+", n):
+        return None  # "25+ Pts + Ast", "6+ Assists": mercado de marco (sim/não), não é Mais/Menos
+    combo = any(c in n for c in ("pts + reb", "pts + ast", "reb + ast"))
+    if any(x in n for x in ("alt ", "1st", "quarter", "half", "+ ", "milestone")) and not combo:
         return None
     for k, v in STAT_FD:
         if n.endswith(k) or f"- {k}" in n or f" {k}" == n[-len(k) - 1:]:
@@ -409,6 +413,9 @@ STAT_ALT = {
     "3ptconseguidosmaisdemenosdeincluindoprorrogacao": "Cestas de 3",
     "pontosrebotesassistenciasmaisdemenosdeincluindoprorrogacao": "Pts+Reb+Ast",
     "ptsrebastmaisdemenosdeincluindoprorrogacao": "Pts+Reb+Ast",
+    "ptsrebmaisdemenosdeincluindoprorrogacao": "Pts+Reb",
+    "ptsastmaisdemenosdeincluindoprorrogacao": "Pts+Ast",
+    "rebastmaisdemenosdeincluindoprorrogacao": "Reb+Ast",
 }
 
 
@@ -418,7 +425,8 @@ STAT_ALT = {
 # Props: grupos "Apostas especiais em jogador. <stat>", opções "<Jogador> Acima De 22.5".
 WIN_API = "api-gateway.top-parser.com"
 STAT_1WIN = {"pontos": "Pontos", "rebotes": "Rebotes", "assistencias": "Assistências",
-             "lancamentosde3pontosconcretizados": "Cestas de 3", "pontosassistenciaserebotes": "Pts+Reb+Ast"}
+             "lancamentosde3pontosconcretizados": "Cestas de 3", "pontosassistenciaserebotes": "Pts+Reb+Ast",
+             "pontoserebotes": "Pts+Reb", "pontoseassistencias": "Pts+Ast"}
 
 
 class WebSocket:
