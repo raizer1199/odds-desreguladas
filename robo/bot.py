@@ -1238,7 +1238,7 @@ def checar_lesoes(cfg, estado, refs, agora, pode_enviar):
         noticias.append(n)
         estado["noticia_ate"] = agora + 60 * float(cfg.get("minutos_modo_rapido", 20))
         log(f"LESÃO: {v['nome']} ({v['time']}) agora Out · {jg[0]}")
-        if pode_enviar and cfg.get("alertar_lesoes", True):
+        if pode_enviar and cfg.get("alertar_lesoes", False):  # padrão: lesão sozinha não vai pro Telegram, só dentro do alerta de odd
             enviar(cfg, f"◆ <b>SHARPEDGE</b> · 🚑 <b>NOTÍCIA: {esc(v['nome'])} FORA</b>\n{esc(v['time'])} · {esc(jg[0])} · {hora(jg[1])}\n"
                         f"Antes: {esc(n['antes'])}\n{esc(v['coment'])[:200]}\n\n"
                         "As props dos colegas devem mudar. O robô está olhando a cada 30 s nos próximos 20 min.")

@@ -85,5 +85,6 @@
   },
   "lados": [
     "Menos de"
-  ]
+  ],
+  "alertar_lesoes": false
 }
