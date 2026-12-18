@@ -64,7 +64,48 @@ input,select{background:#0c1424;border:1px solid var(--ln);border-radius:8px;pad
 .ev p,.ev li{color:#cdd6e6;max-width:780px}.ev h3{font:22px "Bebas Neue";letter-spacing:.5px;margin:26px 0 6px;color:var(--ac)}
 .ex{background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:12px 16px;margin:10px 0;max-width:780px}
 .warnbar{background:#2a2112;border:1px solid #6b4f17;color:#ffcf7a;border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:13px}
-@media (max-width:900px){.app{flex-direction:column}nav.side{width:auto;height:auto;position:static;flex-direction:row;align-items:center;overflow-x:auto;padding:10px}.logo{margin:0 12px 0 4px;font-size:24px}.nav{display:flex}.nav a{margin:0 2px;white-space:nowrap}.side .rod{display:none}main{padding:18px}.sig{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.bars .row{grid-template-columns:100px 1fr 110px}h1{font-size:42px}}
+/* cartão de oportunidade (v2) */
+.sig{display:block;padding:16px 18px}
+.sig-h{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.evb{flex:none;text-align:center;background:#123d2e;color:#5fe0ae;border-radius:10px;padding:6px 10px;font:26px/1 "Bebas Neue"}.evb small{display:block;font:600 10px Inter;letter-spacing:.8px;opacity:.8}
+.bet{font-size:17px;font-weight:600;margin:8px 0 12px}
+.sig-n{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px 12px}
+.sig-n .l{display:block;font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--mut)}
+.sig-n .o{font:28px/1.1 "Bebas Neue"}.sig-n .o.big{color:var(--ok)}
+.sig-a{display:flex;gap:8px;margin-top:12px}.sig-a .btn{flex:1;padding:10px 12px}
+.hint{font-size:12.5px;color:var(--mut);margin-top:8px}
+.det{margin-top:10px;border-top:1px solid var(--ln);padding-top:2px}.det summary{font-size:12.5px;padding:6px 0;list-style:none}.det summary::-webkit-details-marker{display:none}
+.det summary:before{content:"▸ ";color:var(--ac)}.det[open] summary:before{content:"▾ "}
+.det .onde{border:0;padding:4px 0 0}
+.fold{border:1px solid var(--ln);border-radius:12px;background:var(--pn);padding:4px 18px;margin-top:22px}.fold>summary{font:20px/2.2 "Bebas Neue";letter-spacing:.5px;color:var(--tx);list-style:none;margin:0}
+.fold>summary::-webkit-details-marker{display:none}.fold>summary small{font:12.5px Inter;color:var(--mut);margin-left:8px}.fold>summary:before{content:"▸ ";color:var(--ac)}.fold[open]>summary:before{content:"▾ "}
+.fold .box{border:0;padding:0 0 12px;background:none}
+/* caderneta em cartões */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.chip{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:8px 12px;min-width:92px}
+.chip .l{display:block;font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--mut)}.chip b{font:22px/1.1 "Bebas Neue";letter-spacing:.3px}
+.apc{border:1px solid var(--ln);border-left:4px solid #3a4a66;border-radius:12px;background:var(--pn);padding:14px 16px;margin-bottom:10px}
+.apc.ganhou{border-left-color:var(--ok)}.apc.perdeu{border-left-color:var(--bad)}.apc.anulada,.apc.devolvida{border-left-color:var(--warn)}.apc.vivo{border-left-color:#ff5a52}
+.apc-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.apc-h .pl{font-weight:700;font-size:15.5px}
+.apc-n{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 2px;font-size:13px;color:var(--mut)}.apc-n b{color:var(--tx);font-family:"JetBrains Mono",monospace;font-weight:600}
+.apc .ln2{font-size:12.5px;margin-top:6px}
+.edit{display:flex;gap:8px;align-items:center;margin-top:6px}
+@media (max-width:900px){
+  .app{flex-direction:column}
+  nav.side{position:fixed;bottom:0;left:0;right:0;top:auto;width:auto;height:auto;z-index:5;flex-direction:row;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--ln);background:#0d1626f2;backdrop-filter:blur(8px)}
+  .logo,.side .rod{display:none}
+  .nav{display:flex;width:100%;justify-content:space-around}
+  .nav a{flex-direction:column;gap:2px;font-size:10px;padding:6px 4px;margin:0;border-left:0;border-top:2px solid transparent;border-radius:8px;flex:1;min-width:0;text-align:center}
+  .nav a.on{border-left:0;border-top-color:var(--ac);background:none}
+  .nav svg{width:20px;height:20px}
+  main{padding:16px 14px 90px}
+  h1{font-size:40px}h2{font-size:21px;margin-top:24px}
+  .sub{font-size:12.5px}
+  .kpis{grid-template-columns:1fr 1fr}.kpis>div{padding:12px 14px;border-right:0;border-bottom:1px solid var(--ln)}.kpis>div:nth-child(odd){border-right:1px solid var(--ln)}
+  .kpis>div:nth-last-child(-n+2){border-bottom:0}.kv{font-size:26px}.ks{font-size:11px}
+  .sig-n .o{font-size:24px}.evb{font-size:22px}
+  .grid2{grid-template-columns:1fr}.bars .row{grid-template-columns:100px 1fr 110px}
+  .chip{min-width:0;flex:1 1 40%}
+}
 </style>
 </head>
 <body>
@@ -202,14 +243,19 @@ function cardSinal(x){const st=stakeDe(x),min=x.justa*(1+(x.ev_min||0.04)),k=cha
   if(x.suspeito)tags.push('<span class="tag hot">❗ diferença muito alta: confira se o jogador vai jogar</span>');
   if(x.outras&&x.outras.length)tags.push(`<span class="tag">também em ${x.outras.map(o=>esc(o.casa)+' '+od(o.odd)).join(', ')}</span>`);
   const fz=(x.fontes||['pinnacle']).map(f=>f==='fanduel'?'FanDuel':'Pinnacle').join(' + ');
+  const hot=tags.filter(t=>t.includes('tag hot')),resto=tags.filter(t=>!t.includes('tag hot'));
+  const falta=h!=null&&h>0?` · começa em ${h<1?Math.round(h*60)+' min':h.toFixed(1).replace('.',',')+' h'}`:'';
   return `<div class="sig${nova?' nova':''}" data-k="${esc(k)}">
-   <div><div class="pl">${esc(x.jogador)}</div><div class="mk">${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</div><div class="gm">${esc(x.jogo)} · ${hora(x.inicio)}</div><div class="tags">${tags.join('')}</div></div>
-   <div class="cmp"><div><div class="l">Referência</div><div class="o">${od(x.justa)}</div><div class="gm">${fz}</div></div><div class="mut" style="font-size:20px">→</div><div><div class="l">${esc(x.casa)}</div><div class="o big">${od(x.odd)}</div></div></div>
-   <div><div class="l kl">Diferença</div><div class="dif">${pc(x.ev)}</div><div class="min">✅ Aposte se a odd estiver em <b>${od(min)} ou mais</b></div></div>
-   <div class="acts"><div class="stk">${st?brl(st):'<span class="mut" style="font-size:13px">sem stake (limite do dia/jogo ou valor mínimo)</span>'}</div>
-     ${/^https:\/\//.test(x.link||'')?`<a class="btn pri" href="${esc(x.link)}" target="_blank" rel="noopener">Abrir na ${esc(x.casa)}</a>`:''}
-     <button class="btn reg" type="button">Registrar aposta</button></div>
-   ${x.onde?`<div class="onde"><b>Onde clicar:</b> ${esc(x.onde)} @${od(x.odd)}</div>`:''}</div>`;}
+   <div class="sig-h"><div><div class="pl">${esc(x.jogador)}</div><div class="gm">${esc(x.jogo)} · ${hora(x.inicio)}${falta}</div></div>
+     <div class="evb">${pc(x.ev)}<small>EV</small></div></div>
+   <div class="bet">${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</div>
+   <div class="sig-n"><div><span class="l">${esc(x.casa)}</span><b class="o big">${od(x.odd)}</b></div>
+     <div><span class="l">Justa</span><b class="o">${od(x.justa)}</b><span class="gm">${fz}</span></div>
+     <div><span class="l">Apostar</span>${st?`<b class="o">${brl(st)}</b><span class="gm">${(st/(bancaAtual()/100)).toFixed(2).replace('.',',')} un.</span>`:'<span class="gm">limite do dia/jogo</span>'}</div></div>
+   ${hot.length?`<div class="tags">${hot.join('')}</div>`:''}
+   <div class="sig-a">${/^https:\/\//.test(x.link||'')?`<a class="btn pri" href="${esc(x.link)}" target="_blank" rel="noopener">Abrir na ${esc(x.casa)}</a>`:''}<button class="btn reg" type="button">Registrar</button></div>
+   <div class="hint">✅ Vale apostar com odd de <b>${od(min)} ou mais</b></div>
+   ${x.onde||resto.length?`<details class="det"><summary>Onde clicar e detalhes</summary>${x.onde?`<div class="onde">${esc(x.onde)} @${od(x.odd)}</div>`:''}${resto.length?`<div class="tags">${resto.join('')}</div>`:''}</details>`:''}</div>`;}
 const chave=x=>`${x.casa}|${nrm(x.jogador)}|${x.stat}|${x.lado}|${x.linha}`;
 const FLT_PAD={ev:0,hmin:0,hmax:12,omax:0,casas:{}};
 function filtro(){return {...FLT_PAD,...lsG('od_filtro',{})};}
@@ -221,15 +267,15 @@ function pgHoje(){
   const hj=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()),sem=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()-6*86400),pend=apostas.filter(a=>a.res==='pendente');
   const soma=l=>l.reduce((s,a)=>s+lucroAp(a),0),b=bancaAtual();
   let novas=0;conf.forEach(x=>{if(!primeira&&!vistos.has(chave(x)))novas++;});if(novas&&lsG('od_som',true))bip();
-  const html=`<div class="top"><div><h1>Hoje</h1><div class="sub">Só aparecem aqui as odds que passaram por toda a peneira (as mesmas que vão para o Telegram). A tela se atualiza sozinha.</div></div>${statusRobo()}</div>
+  const html=`<div class="top"><div><h1>Hoje</h1><div class="sub">Odds desreguladas agora. Atualiza sozinho.</div></div>${statusRobo()}</div>
   <div class="kpis"><div><div class="kl">Lucro hoje</div><div class="kv ${soma(hj)>=0?'pos':'neg'}">${brl(soma(hj))}</div><div class="ks">${hj.length} aposta(s) hoje</div></div>
    <div><div class="kl">Semana</div><div class="kv ${soma(sem)>=0?'pos':'neg'}">${brl(soma(sem))}</div><div class="ks">últimos 7 dias</div></div>
    <div><div class="kl">Banca</div><div class="kv">${brl(b)}</div><div class="ks">começou com ${brl(bancaIni())} · unidade ${brl(b/100)}</div></div>
    <div><div class="kl">Em jogo</div><div class="kv">${pend.length}</div><div class="ks">${brl(pend.reduce((s,a)=>s+(+a.stake||0),0))} esperando resultado</div></div></div>
   <h2>Odds desreguladas <small>${conf.length} confirmada(s)${escond?` · ${escond} escondida(s) pelos <a href="#gestao">filtros</a>`:''}</small></h2>
   ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>Nenhuma odd confirmada agora</b>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.${obs.length?` Há ${obs.length} em observação abaixo (sinal ainda fraco).`:''}</div>`}
-  ${obs.length?`<h2>Em observação <small>têm valor, mas o sinal ainda não é forte · não vão para o Telegram</small></h2><div class="box"><table><tr><th>Jogador</th><th>Aposta</th><th>Casa</th><th class="n">Ref.</th><th class="n">Casa</th><th class="n">Dif.</th><th>Motivo</th></tr>
-   ${obs.map(x=>`<tr><td><b>${esc(x.jogador)}</b><div class="mut" style="font-size:12px">${esc(x.jogo)} · ${hora(x.inicio)}</div></td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${esc(x.casa)}</td><td class="n">${od(x.justa)}</td><td class="n">${od(x.odd)}</td><td class="n pos">${pc(x.ev)}</td><td class="mut" style="font-size:12px">${esc(FORCA[x.f])}${(x.avisos||[]).filter(a=>/contra|discordam|cedo|estimad/.test(a)).map(a=>' · '+esc(a.split(':')[0])).join('')}</td></tr>`).join('')}</table></div>`:''}
+  ${obs.length?`<details class="fold"><summary>Em observação (${obs.length})<small>sinal ainda fraco · não vão para o Telegram</small></summary><div class="box" style="overflow-x:auto"><table><tr><th>Jogador</th><th>Aposta</th><th>Casa</th><th class="n">Ref.</th><th class="n">Casa</th><th class="n">Dif.</th><th>Motivo</th></tr>
+   ${obs.map(x=>`<tr><td><b>${esc(x.jogador)}</b><div class="mut" style="font-size:12px">${esc(x.jogo)} · ${hora(x.inicio)}</div></td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${esc(x.casa)}</td><td class="n">${od(x.justa)}</td><td class="n">${od(x.odd)}</td><td class="n pos">${pc(x.ev)}</td><td class="mut" style="font-size:12px">${esc(FORCA[x.f])}${(x.avisos||[]).filter(a=>/contra|discordam|cedo|estimad/.test(a)).map(a=>' · '+esc(a.split(':')[0])).join('')}</td></tr>`).join('')}</table></div></details>`:''}
   `;
   conf.forEach(x=>vistos.add(chave(x)));lsS('od_vistos',[...vistos].slice(-500));primeira=false;
   return html;}
@@ -310,18 +356,27 @@ function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',f
   const l=apostas.filter(f).sort((a,b)=>(b.criado||0)-(a.criado||0)),fe=apostas.filter(a=>a.res!=='pendente');
   const g=fe.filter(a=>a.res==='ganhou').length,r=fe.filter(a=>a.res==='perdeu').length,an=fe.filter(a=>/anulada|devolvida/.test(a.res)).length;
   const luc=fe.reduce((s,a)=>s+lucroAp(a),0),ap=fe.filter(a=>/ganhou|perdeu/.test(a.res)).reduce((s,a)=>s+a.stake,0);
-  return `<div class="top"><div><h1>Caderneta</h1><div class="sub">${apostas.length} apostas · ${g} green · ${r} red · ${an} anuladas · lucro <b class="mono ${luc>=0?'pos':'neg'}">${brl(luc)}</b> · ROI ${ap?pc(luc/ap):'—'}</div></div>
-   <div style="display:flex;gap:10px"><button class="btn" id="csv" type="button">⬇ CSV</button><button class="btn pri" id="nova" type="button">+ Nova aposta</button></div></div>
+  const pend=apostas.filter(a=>a.res==='pendente'),clvs=apostas.map(clvAp).filter(c=>c!=null),clvPos=clvs.filter(c=>c>0).length;
+  return `<div class="top"><div><h1>Caderneta</h1><div class="sub">Suas apostas. Resultado e acompanhamento ao vivo entram sozinhos.</div></div>
+   <div style="display:flex;gap:8px"><button class="btn" id="csv" type="button">⬇ CSV</button><button class="btn pri" id="nova" type="button">+ Nova</button></div></div>
+  <div class="chips"><div class="chip"><span class="l">Lucro</span><b class="${luc>=0?'pos':'neg'}">${brl(luc)}</b></div>
+   <div class="chip"><span class="l">ROI</span><b class="${luc>=0?'pos':'neg'}">${ap?pc(luc/ap):'—'}</b></div>
+   <div class="chip"><span class="l">Green · Red</span><b><span class="pos">${g}</span> · <span class="neg">${r}</span></b></div>
+   <div class="chip"><span class="l">Em jogo</span><b>${pend.length}</b></div>
+   <div class="chip"><span class="l">Odd caiu depois</span><b>${clvs.length?clvPos+'/'+clvs.length:'—'}</b></div></div>
   <div class="tabs" id="tabsCad">${['todas','pendentes','fechadas'].map(k=>`<button data-k="${k}" class="${filtroCad===k?'on':''}" type="button">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
-  <div class="box">${l.length?`<table><tr><th>Data</th><th>Aposta</th><th>Casa</th><th class="n">Odd</th><th class="n">Stake</th><th class="n">CLV</th><th>Resultado</th><th class="n">Lucro</th><th></th></tr>
-   ${l.map(a=>{const c=clvAp(a);return `<tr data-id="${a.id}"><td class="mut">${dia((a.criado||0)/1000)}</td><td><b>${esc(a.jogador)}</b> · ${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}<div class="mut" style="font-size:12px">${esc(a.jogo||'')}${a.valor!=null?' · fez '+a.valor:''}</div>${movHtml(a)}${vivoHtml(a)}</td>
-     <td>${esc(a.casa)}</td><td class="n">${od(a.odd)}</td><td class="n">${brl(a.stake)}</td><td class="n ${c==null?'mut':c>=0?'pos':'neg'}">${c==null?'—':pc(c)}</td>
-     <td><select class="rs" aria-label="Resultado">${['pendente','ganhou','perdeu','anulada','devolvida'].map(v=>`<option${a.res===v?' selected':''}>${v}</option>`).join('')}</select>${a.auto?' <span class="mut" style="font-size:11px">auto</span>':''}</td>
-     <td class="n ${lucroAp(a)>=0?'pos':'neg'}">${a.res==='pendente'?'—':brl(lucroAp(a))}</td><td><button class="btn sm del" type="button" title="Apagar">✕</button></td></tr>`;}).join('')}</table>`:'<div class="mut">Nada por aqui.</div>'}</div>
-  <p class="mut" style="font-size:12px">O resultado entra sozinho pelo box score da ESPN, cerca de 3h depois do início do jogo. Jogador que não entrou em quadra vira anulada. O CLV compara a sua odd com a odd justa no fechamento (Pinnacle + FanDuel): positivo = você pegou preço melhor que o mercado final.</p>`;}
+  ${l.length?l.map(a=>{const c=clvAp(a),lu=lucroAp(a),aoVivo=VIVO[a.id]&&VIVO[a.id].st==='in';
+   return `<div class="apc ${a.res}${aoVivo&&a.res==='pendente'?' vivo':''}" data-id="${a.id}">
+    <div class="apc-h"><div><div class="pl">${esc(a.jogador)}</div><div style="font-weight:600">${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}</div>
+      <div class="gm">${esc(a.jogo||'')} · ${dia((a.criado||0)/1000)}${a.valor!=null?' · fez <b>'+a.valor+'</b>':''}</div></div>
+      <div style="text-align:right"><span class="res ${a.res}">${a.res}</span>${a.res!=='pendente'?`<div class="mono ${lu>=0?'pos':'neg'}" style="margin-top:6px;font-weight:600">${lu>=0?'+':''}${brl(lu)}</div>`:''}</div></div>
+    <div class="apc-n"><span>${esc(a.casa)}</span><span>odd <b>${od(a.odd)}</b></span><span>aposta <b>${brl(a.stake)}</b></span>${c!=null?`<span>CLV <b class="${c>=0?'pos':'neg'}">${pc(c)}</b></span>`:''}</div>
+    ${movHtml(a)}${vivoHtml(a)}
+    <details class="det"><summary>Editar</summary><div class="edit"><select class="rs" aria-label="Resultado">${['pendente','ganhou','perdeu','anulada','devolvida'].map(v=>`<option${a.res===v?' selected':''}>${v}</option>`).join('')}</select>${a.auto?'<span class="mut" style="font-size:11px">resultado automático</span>':''}<button class="btn sm del" type="button">Apagar</button></div></details></div>`;}).join(''):'<div class="empty"><b>Nada por aqui</b>Toque em "Fiz a aposta" no Telegram ou em "+ Nova".</div>'}
+  <p class="mut" style="font-size:12px">CLV: a sua odd comparada com a odd justa no fechamento (Pinnacle + FanDuel). Positivo = você pegou preço melhor que o mercado final.</p>`;}
 function ligarCaderneta(){$('nova').onclick=()=>modalAposta();if(!ligarCaderneta.feito){ligarCaderneta.feito=1;acompanhar();}
   $('tabsCad').querySelectorAll('button').forEach(b=>b.onclick=()=>{filtroCad=b.dataset.k;render();});
-  document.querySelectorAll('tr[data-id]').forEach(tr=>{const a=apostas.find(x=>x.id===tr.dataset.id);
+  document.querySelectorAll('.apc[data-id]').forEach(tr=>{const a=apostas.find(x=>x.id===tr.dataset.id);
     tr.querySelector('.rs').onchange=e=>{a.res=e.target.value;a.manual=true;a.auto=false;salvarAp();render();};
     tr.querySelector('.del').onclick=()=>{if(confirm('Apagar esta aposta da caderneta?')){if(a.tg)lsS('od_apagadas',[...lsG('od_apagadas',[]),a.id].slice(-500));apostas=apostas.filter(x=>x!==a);salvarAp();render();}};});
   $('csv').onclick=()=>{const cab=['data','jogador','mercado','lado','linha','casa','odd','stake','resultado','lucro','clv'];
