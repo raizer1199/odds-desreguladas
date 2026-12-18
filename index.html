@@ -276,11 +276,19 @@ function grafico(pts){// pts: [{y,e}] real e esperado acumulados
    <path d="${path('y')}" fill="none" stroke="#f5a524" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`;}
 
 // ------------------------------------------------------------------ página: Hoje
+// aposta já na caderneta (mesmo jogador, estatística e lado, ainda em aberto ou do mesmo jogo)
+// só volta a aparecer se agora estiver claramente melhor: odd 5%+ maior, ou linha melhor com odd igual ou maior
+function jaPeguei(x){const n=nrm(x.jogador),l=apostas.filter(a=>nrm(a.jogador)===n&&a.stat===x.stat&&a.lado===x.lado&&(a.res==='pendente'||Math.abs((ts(a.inicio)||0)-(ts(x.inicio)||0))<6*3600));
+  if(!l.length)return null;const a=l.sort((p,q)=>(q.criado||0)-(p.criado||0))[0],under=x.lado==='Menos de';
+  const linhaMelhor=under?+x.linha>+a.linha:+x.linha<+a.linha,mesmaLinha=+x.linha===+a.linha;
+  const melhor=(mesmaLinha&&x.odd>=a.odd*1.05)||(linhaMelhor&&x.odd>=a.odd);
+  return {odd:a.odd,linha:a.linha,casa:a.casa,melhor};}
 function cardSinal(x){const st=stakeDe(x),min=x.justa*(1+(x.ev_min||0.04)),k=chave(x),nova=!primeira&&!vistos.has(k);
   const tags=[];if(x.parada)tags.push(`<span class="tag hot">🔥 casa parada há ${x.parada.min} min · referência caiu ${(x.parada.queda*100).toFixed(0)}%</span>`);
   if(x.desde)tags.push(`<span class="tag">aberta há ${Math.max(1,Math.round((agora()-x.desde)/60))} min</span>`);
   const h=ts(x.inicio)?(ts(x.inicio)-agora())/3600:null;if(h!=null&&h>0&&h<=2)tags.push('<span class="tag hot">últimas 2h: melhor janela</span>');
   if(x.noticia)tags.push(`<span class="tag hot">📰 ${esc(x.noticia.jogador)} fora (há ${x.noticia.min} min)</span>`);
+  if(x.ja)tags.push(`<span class="tag hot">🔁 você já pegou ${esc(x.ja.casa)} ${ln(x.ja.linha)} @${od(x.ja.odd)} · agora está melhor, vale reforçar</span>`);
   if(x.suspeito)tags.push('<span class="tag hot">❗ diferença muito alta: confira se o jogador vai jogar</span>');
   if(x.outras&&x.outras.length)tags.push(`<span class="tag">também em ${x.outras.map(o=>esc(o.casa)+' '+od(o.odd)).join(', ')}</span>`);
   const fz=(x.fontes||['pinnacle']).map(f=>f==='fanduel'?'FanDuel':'Pinnacle').join(' + ');
@@ -304,7 +312,7 @@ function passaFiltro(x){const f=filtro(),h=ts(x.inicio)?(ts(x.inicio)-agora())/3
   if(f.casas[x.casa]===false)return false;if((x.ev||0)*100<f.ev)return false;
   if(h!=null&&(h<f.hmin||h>f.hmax))return false;if(f.omax>0&&x.odd>f.omax)return false;return true;}
 function pgHoje(){
-  const fmin=D.forca_min||3,ok0=D.oportunidades.filter(x=>conta(x.casa).st!=='blk'),ok=ok0.filter(passaFiltro),escond=ok0.length-ok.length,conf=ok.filter(x=>x.f>=fmin),obs=ok.filter(x=>x.f<fmin);
+  const fmin=D.forca_min||3,ok0=D.oportunidades.filter(x=>conta(x.casa).st!=='blk'),ok=ok0.filter(passaFiltro),escond=ok0.length-ok.length,conf0=ok.filter(x=>x.f>=fmin).map(x=>({...x,ja:jaPeguei(x)})),conf=conf0.filter(x=>!x.ja||x.ja.melhor),jaTem=conf0.length-conf.length,obs=ok.filter(x=>x.f<fmin&&!jaPeguei(x));
   const hj=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()),sem=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()-6*86400),pend=apostas.filter(a=>a.res==='pendente');
   const soma=l=>l.reduce((s,a)=>s+lucroAp(a),0),b=bancaAtual();
   let novas=0;conf.forEach(x=>{if(!primeira&&!vistos.has(chave(x)))novas++;});if(novas&&lsG('od_som',true))bip();
@@ -314,7 +322,7 @@ function pgHoje(){
    <div><div class="kl">Banca</div><div class="kv">${brl(b)}</div><div class="ks">começou com ${brl(bancaIni())} · unidade ${brl(b/100)}</div></div>
    <div><div class="kl">Em jogo</div><div class="kv">${pend.length}</div><div class="ks">${brl(pend.reduce((s,a)=>s+(+a.stake||0),0))} esperando resultado</div></div></div>
   ${minhasAoVivo()}
-  <h2>Odds desreguladas <small>${conf.length} confirmada(s)${escond?` · ${escond} escondida(s) pelos <a href="#gestao">filtros</a>`:''}</small></h2>
+  <h2>Odds desreguladas <small>${conf.length} confirmada(s)${jaTem?` · ${jaTem} já na caderneta`:''}${escond?` · ${escond} escondida(s) pelos <a href="#gestao">filtros</a>`:''}</small></h2>
   ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>Nenhuma odd confirmada agora</b>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.${obs.length?` Há ${obs.length} em observação abaixo (sinal ainda fraco).`:''}</div>`}
   ${obs.length?`<details class="fold"><summary>Em observação (${obs.length})<small>sinal ainda fraco · não vão para o Telegram</small></summary><div class="box" style="overflow-x:auto"><table><tr><th>Jogador</th><th>Aposta</th><th>Casa</th><th class="n">Ref.</th><th class="n">Casa</th><th class="n">Dif.</th><th>Motivo</th></tr>
    ${obs.map(x=>`<tr><td><b>${esc(x.jogador)}</b><div class="mut" style="font-size:12px">${esc(x.jogo)} · ${hora(x.inicio)}</div></td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${esc(x.casa)}</td><td class="n">${od(x.justa)}</td><td class="n">${od(x.odd)}</td><td class="n pos">${pc(x.ev)}</td><td class="mut" style="font-size:12px">${esc(FORCA[x.f])}${(x.avisos||[]).filter(a=>/contra|discordam|cedo|estimad/.test(a)).map(a=>' · '+esc(a.split(':')[0])).join('')}</td></tr>`).join('')}</table></div></details>`:''}
