@@ -76,12 +76,12 @@
   "odd_max": 1000,
   "alerta_forca_min": 2,
   "gestao": {
-    "kelly": 0.5,
-    "max_aposta": 0.03,
-    "max_jogador": 0.05,
-    "max_jogo": 0.08,
-    "max_dia": 0.25,
-    "unidade": 0.02
+    "kelly": 1.0,
+    "max_aposta": 0.045,
+    "max_jogador": 0.09,
+    "max_jogo": 0.135,
+    "max_dia": 0.36,
+    "unidade": 0.045
   },
   "lados": [
     "Menos de"
