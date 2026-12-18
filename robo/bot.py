@@ -625,6 +625,25 @@ def oddspapi_stake(cfg_casa, est, chave):
     """Consulta o fornecedor no máximo a cada `intervalo_fornecedor_min` e guarda a última leitura no estado."""
     op = est.setdefault("oddspapi", {})
     agora = time.time()
+    slug = cfg_casa.get("slug_fornecedor", "stake")
+    if not op.get("conta") or agora - op.get("conta_t", 0) > 86400:  # /account não gasta consulta
+        conta = _op_get("account", chave)
+        bk = (conta.get("bookmakers") or {}).get(slug) or {}
+        op["conta"] = {"limite": conta.get("request_limit") or conta.get("requestLimit"), "usadas": conta.get("requests_used") or conta.get("requestsUsed"),
+                       "stake": bool(bk) or slug in (conta.get("bookmakers") or []), "props": bk.get("has_player_props"),
+                       "basquete": 11 in (conta.get("sport_ids") or [11])}
+        op["conta_t"] = agora
+        log("oddspapi: plano", op["conta"])
+    c = op["conta"]
+    if c.get("props") is False:
+        raise RuntimeError("o plano não inclui props de jogador da Stake (precisa do opcional 'player props')")
+    if not c.get("basquete"):
+        raise RuntimeError("o plano não inclui basquete")
+    # frequência: usa ~90% do limite mensal do plano (grátis 250 -> ~3h; plano maior -> mais rápido)
+    intervalo = float(cfg_casa.get("intervalo_fornecedor_min") or 0)
+    if not intervalo:
+        limite = float(c.get("limite") or 250)
+        intervalo = max(2.0, 30 * 24 * 60 / (0.9 * limite))
     if not op.get("catalogo") or agora - op.get("catalogo_t", 0) > 7 * 86400:
         cat = {}
         for m in _op_get("markets", chave, language="en"):
@@ -638,15 +657,16 @@ def oddspapi_stake(cfg_casa, est, chave):
         if not nba:
             raise RuntimeError("NBA não encontrada em /tournaments")
         op["nba_id"] = nba[0]["tournamentId"]
-    if agora - op.get("odds_t", 0) >= 60 * float(cfg_casa.get("intervalo_fornecedor_min", 200)):
+    if agora - op.get("odds_t", 0) >= 60 * intervalo:
         op["odds_t"] = agora
-        resp = _op_get("odds-by-tournaments", chave, bookmaker=cfg_casa.get("slug_fornecedor", "stake"),
-                       tournamentIds=op["nba_id"], oddsFormat="decimal")
-        op["ofertas"] = oddspapi_parse(resp, op["catalogo"], cfg_casa.get("slug_fornecedor", "stake"))
+        resp = _op_get("odds-by-tournaments", chave, bookmaker=slug, tournamentIds=op["nba_id"], oddsFormat="decimal")
+        op["ofertas"] = oddspapi_parse(resp, op["catalogo"], slug)
+        op["jogos_lidos"] = len(resp) if isinstance(resp, list) else 1
         op["lido_t"] = agora
         log(f"oddspapi: {len(op['ofertas'])} props da Stake lidas")
     idade = (agora - op.get("lido_t", agora)) / 60
-    STAKE_CTX["nota"] = f"fornecedor lido há {idade:.0f} min"
+    STAKE_CTX["nota"] = (f"OddsPapi: {len(op.get('ofertas', []))} props em {op.get('jogos_lidos', 0)} jogos, lido há {idade:.0f} min,"
+                         f" próxima em {max(0, intervalo - (agora - op['odds_t']) / 60):.0f} min")
     return [{**o, "origem": f"{o['origem']}, lida há {idade:.0f} min"} for o in op.get("ofertas", [])]
 
 
@@ -1663,6 +1683,20 @@ tr.op{{background:#13261b}} .pos{{color:#4ade80}} .neg{{color:#f87171}} .tag{{pa
         f.write(html)
 
 
+def testar_fornecedor(cfg):
+    """python bot.py --testar-fornecedor  (com ODDSPAPI_KEY definido): mostra o plano e o que vem da Stake."""
+    chave = os.environ.get("ODDSPAPI_KEY")
+    if not chave:
+        sys.exit("Defina ODDSPAPI_KEY antes (a chave do OddsPapi).")
+    est = {}
+    of = oddspapi_stake({**cfg["casas"]["stake.jp"], "intervalo_fornecedor_min": 0.001}, est, chave)
+    op = est["oddspapi"]
+    print("plano:", op["conta"], "| NBA tournamentId:", op["nba_id"], "| mercados de props no catálogo:", len(op["catalogo"]))
+    print(f"Stake: {len(of)} props de jogador em {op.get('jogos_lidos')} jogos")
+    for o in of[:15]:
+        print(" ", o["jogador"], o["stat"], o["lado"], o["linha"], o["odd"], o.get("odd_em"))
+
+
 def teste(cfg):
     x = {"jogador": "Draymond Green (EXEMPLO)", "stat": "Assistências", "lado": "Menos de", "linha": 5.5, "odd": 1.95,
          "casa": "betrebels", "jogo": "Indiana Pacers x Golden State Warriors", "inicio": "2026-12-17T00:10:00Z",
@@ -1702,6 +1736,9 @@ def main():
     if os.environ.get("TELEGRAM_CHAT_ID"):
         cfg["telegram_chat_id"] = os.environ["TELEGRAM_CHAT_ID"].strip()
     sem_token = not cfg.get("telegram_token") or "COLE" in cfg["telegram_token"]
+    if "--testar-fornecedor" in sys.argv:
+        testar_fornecedor(cfg)
+        return
     if "--teste" in sys.argv:
         if sem_token:
             sys.exit("Coloque o token do seu bot do Telegram no config.json.")

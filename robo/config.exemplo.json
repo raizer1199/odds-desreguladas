@@ -64,7 +64,7 @@
       "link": "https://stake.jp/pt/sports/basketball/usa/nba",
       "fornecedor": "oddspapi",
       "slug_fornecedor": "stake",
-      "intervalo_fornecedor_min": 200,
+      "intervalo_fornecedor_min": 0,
       "manual_validade_min": 30,
       "obs": "Sem leitura do site (bloqueio anti-robô). Fontes: OddsPapi (liga com o segredo ODDSPAPI_KEY) e cotação manual pelo Telegram (/stake)."
     }
