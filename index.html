@@ -71,7 +71,7 @@ input,select{background:#0c1424;border:1px solid var(--ln);border-radius:8px;pad
 .bet{font-size:17px;font-weight:600;margin:8px 0 12px}
 .sig-n{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px 12px}
 .sig-n .l{display:block;font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--mut)}
-.sig-n .o{font:28px/1.1 "Bebas Neue"}.sig-n .o.big{color:var(--ok)}
+.sig-n .o{font:28px/1.1 "Bebas Neue";display:block}.sig-n .o.big{color:var(--ok)}.sig-n .gm{display:block;font-size:11px;color:var(--mut)}
 .sig-a{display:flex;gap:8px;margin-top:12px}.sig-a .btn{flex:1;padding:10px 12px}
 .hint{font-size:12.5px;color:var(--mut);margin-top:8px}
 .det{margin-top:10px;border-top:1px solid var(--ln);padding-top:2px}.det summary{font-size:12.5px;padding:6px 0;list-style:none}.det summary::-webkit-details-marker{display:none}
@@ -94,7 +94,7 @@ input,select{background:#0c1424;border:1px solid var(--ln);border-radius:8px;pad
   nav.side{position:fixed;bottom:0;left:0;right:0;top:auto;width:auto;height:auto;z-index:5;flex-direction:row;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--ln);background:#0d1626f2;backdrop-filter:blur(8px)}
   .logo,.side .rod{display:none}
   .nav{display:flex;width:100%;justify-content:space-around}
-  .nav a{flex-direction:column;gap:2px;font-size:10px;padding:6px 4px;margin:0;border-left:0;border-top:2px solid transparent;border-radius:8px;flex:1;min-width:0;text-align:center}
+  .nav a{flex-direction:column;gap:2px;font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 2px;margin:0;border-left:0;border-top:2px solid transparent;border-radius:8px;flex:1;min-width:0;text-align:center}
   .nav a.on{border-left:0;border-top-color:var(--ac);background:none}
   .nav svg{width:20px;height:20px}
   main{padding:16px 14px 90px}
@@ -104,7 +104,7 @@ input,select{background:#0c1424;border:1px solid var(--ln);border-radius:8px;pad
   .kpis>div:nth-last-child(-n+2){border-bottom:0}.kv{font-size:26px}.ks{font-size:11px}
   .sig-n .o{font-size:24px}.evb{font-size:22px}
   .grid2{grid-template-columns:1fr}.bars .row{grid-template-columns:100px 1fr 110px}
-  .chip{min-width:0;flex:1 1 40%}
+  .chips{gap:6px}.chip{min-width:0;flex:1 1 28%;padding:6px 10px}.chip b{font-size:19px}.chip .l{font-size:9.5px}
 }
 </style>
 </head>
@@ -316,7 +316,7 @@ const apel=t=>nrm(String(t||'').split(' ').pop());
 function movHtml(a){if(!(a.atual>1)&&!(a.fech>1))return'';
   const fechou=ts(a.inicio)&&ts(a.inicio)<agora(),q=a.atual>1?a.odd/a.atual-1:null,c=a.fech>1?a.odd/a.fech-1:null;
   const caiu=q!=null?q>0.005:c!=null&&c>0,subiu=q!=null?q<-0.005:c!=null&&c<0;
-  const msg=caiu?`<b class="pos">📉 a odd caiu: você pegou preço melhor que o mercado</b>`:subiu?`<b class="neg">📈 a odd subiu: o mercado foi contra</b>`:'<span class="mut">odd parada</span>';
+  const msg=caiu?`<b class="pos">📉 caiu: você pegou preço melhor</b>`:subiu?`<b class="neg">📈 subiu: mercado contra</b>`:'<span class="mut">odd parada</span>';
   return `<div style="font-size:12.5px;margin-top:4px">Pegou <b class="mono">${od(a.odd)}</b>`
     +(a.atual>1?` · ${fechou?'fechou':'agora'} na ${esc(a.casa)} <b class="mono">${od(a.atual)}</b>`:'')
     +(a.fech>1?` · justa ${fechou?'no fechamento':'agora'} <b class="mono">${od(a.fech)}</b>`:'')+` · ${msg}</div>`;}
@@ -363,7 +363,7 @@ function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',f
    <div class="chip"><span class="l">ROI</span><b class="${luc>=0?'pos':'neg'}">${ap?pc(luc/ap):'—'}</b></div>
    <div class="chip"><span class="l">Green · Red</span><b><span class="pos">${g}</span> · <span class="neg">${r}</span></b></div>
    <div class="chip"><span class="l">Em jogo</span><b>${pend.length}</b></div>
-   <div class="chip"><span class="l">Odd caiu depois</span><b>${clvs.length?clvPos+'/'+clvs.length:'—'}</b></div></div>
+   <div class="chip"><span class="l">Odd caiu</span><b>${clvs.length?clvPos+'/'+clvs.length:'—'}</b></div></div>
   <div class="tabs" id="tabsCad">${['todas','pendentes','fechadas'].map(k=>`<button data-k="${k}" class="${filtroCad===k?'on':''}" type="button">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
   ${l.length?l.map(a=>{const c=clvAp(a),lu=lucroAp(a),aoVivo=VIVO[a.id]&&VIVO[a.id].st==='in';
    return `<div class="apc ${a.res}${aoVivo&&a.res==='pendente'?' vivo':''}" data-id="${a.id}">
