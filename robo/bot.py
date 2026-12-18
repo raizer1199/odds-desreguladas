@@ -1288,6 +1288,10 @@ def ciclo(cfg, estado):
     agora = time.time()
     registrar_refs(estado, pin + fd, agora)
     achados = comparar(pin + fd, ofertas, estado["abertura"], todos, cfg, estado.setdefault("casa_hist", {}), agora, estado)
+    # lados com que trabalhamos (config "lados"; hoje só "Menos de" = under): o resto não vira oportunidade
+    lados = cfg.get("lados") or []
+    if lados:
+        achados = [x for x in achados if x["lado"] in lados]
     hs = [horas_ate(p["inicio"]) for p in pin + fd]
     hs = [h for h in hs if h is not None and h > 0]
     estado["prox_jogo_h"] = min(hs) if hs else None
@@ -1387,7 +1391,7 @@ def ciclo(cfg, estado):
     dados = {"atualizado": time.time(), "status": status, "oportunidades": achados, "cruzadas": cruz,
              "cobertura": cobertura(todos),
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
-             "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "gestao": GESTAO, "forca_min": int(cfg.get("alerta_forca_min", 3)),
+             "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "gestao": GESTAO, "lados": cfg.get("lados") or [], "forca_min": int(cfg.get("alerta_forca_min", 3)),
              "lab": estado.get("lab", []), "apostas_tg": estado.get("apostas_tg", []),
              # odd atual de cada casa em cada linha: o site compara com a odd que você pegou
              "atuais": [{"j": norm(t["jogador"]), "s": t["stat"], "l": t["linha"], "d": "o" if t["lado"] == "Mais de" else "u",

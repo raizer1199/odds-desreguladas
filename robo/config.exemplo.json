@@ -10,7 +10,9 @@
     "horas_max": 12,
     "odd_max": 0,
     "casas_fora": [],
-    "lados": [],
+    "lados": [
+      "Menos de"
+    ],
     "exigir_movimento": false
   },
   "casas": {
@@ -80,5 +82,8 @@
     "max_jogo": 0.08,
     "max_dia": 0.25,
     "unidade": 0.02
-  }
+  },
+  "lados": [
+    "Menos de"
+  ]
 }

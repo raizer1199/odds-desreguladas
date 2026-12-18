@@ -287,6 +287,7 @@ async function carregar(fresco){
   try{const novo=await baixarDados(fresco===true||nCarga++%3===0||location.hash==='#caderneta'&&nCarga%2===0);
     if(D.atualizado&&novo.atualizado<D.atualizado)return;  // não volta para uma cópia mais velha
     D=novo;
+    {const L=(D.lados&&D.lados.length)?D.lados:['Menos de'];D.oportunidades=(D.oportunidades||[]).filter(x=>L.includes(x.lado));}  // por enquanto só under
     D.lab=D.lab||[];D.resultados=D.resultados||[];D.refs=D.refs||[];juntarTelegram();atualizarApostas();}catch(e){console.warn('dados',e);}
   render(true);
 }
