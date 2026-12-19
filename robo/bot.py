@@ -1177,6 +1177,13 @@ def processar_telegram(cfg, estado, espera=0):
     salvar(ESTADO_PATH, estado)
 
 
+def apostado_hoje(estado):
+    """Soma do que VOCÊ registrou hoje no Telegram (botão de aposta). Alerta enviado não é aposta feita."""
+    hoje = datetime.now(BRT).date()
+    return sum(float(a.get("stake") or 0) for a in estado.get("apostas_tg", [])
+               if datetime.fromtimestamp(a.get("criado", 0) / 1000, BRT).date() == hoje)
+
+
 def esperar(cfg, estado, segundos, pode_enviar):
     """Espera até a próxima checagem; com Telegram ligado, registra os toques na hora."""
     fim = time.time() + segundos
@@ -1329,6 +1336,10 @@ def ciclo(cfg, estado):
     salvar(os.path.join(AQUI, "oportunidades.json"), achados)
     banca = float(cfg["banca"])
     novos = 0
+    # O limite do dia conta só apostas registradas. Os limites por jogo e por jogador continuam
+    # contando os alertas enviados (props do mesmo jogo andam juntas, e evita excesso de mensagens).
+    estado["usado_dia"] = apostado_hoje(estado)
+    max_dia = GESTAO["max_dia"] * banca
     for pos, x in enumerate(achados, 1):
         chave = f"{x['casa']}|{norm(x['jogador'])}|{x['stat']}|{x['lado']}|{x['linha']}"
         ant = estado["alertados"].get(chave)
@@ -1347,6 +1358,12 @@ def ciclo(cfg, estado):
             continue  # fora do filtro escolhido: aparece no site, mas não vai para o Telegram
         if novos >= int(cfg.get("max_alertas_por_ciclo", 5)):
             break  # as próximas ficam para o ciclo seguinte (sem spam)
+        if max_dia - estado["usado_dia"] < 1:
+            if pode_enviar and estado.get("aviso_limite") != estado.get("dia"):  # nunca ficar mudo sem explicar
+                enviar(cfg, f"⛔ <b>Limite do dia atingido</b>\nVocê registrou R$ {br(estado['usado_dia'])} de R$ {br(max_dia)}. "
+                            "Novos alertas só amanhã. As oportunidades continuam no site.")
+                estado["aviso_limite"] = estado.get("dia")
+            break
         jog = norm(x["jogador"])
         st = stake(x, x["odd"], banca, estado["usado_jogo"].get(x["jogo"], 0), estado["usado_dia"],
                    estado.setdefault("usado_jogador", {}).get(jog, 0), cfg["casas"].get(x["casa"], {}).get("stake_max"))
@@ -1362,10 +1379,10 @@ def ciclo(cfg, estado):
             "t": time.time(), "jogador": x["jogador"], "stat": x["stat"], "lado": x["lado"], "linha": x["linha"],
             "casa": x["casa"], "odd": x["odd"], "stake": st, "inicio": x["inicio"], "jogo": x["jogo"], "link": x.get("link", ""),
             "ev": x["ev"], "justa": x["justa"], "forca": x["f"], "h": round(horas_ate(x["inicio"]) or 0, 1)}
-        enviar(cfg, mensagem(x, pos, st, banca), botoes_alerta(x, aid, st))
+        enviar(cfg, mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} registrados de R$ {br(max_dia)}",
+               botoes_alerta(x, aid, st))
         estado["alertados"][chave] = x["odd"]
         if st and not ant:
-            estado["usado_dia"] += st
             estado["usado_jogo"][x["jogo"]] = estado["usado_jogo"].get(x["jogo"], 0) + st
             estado["usado_jogador"][jog] = estado["usado_jogador"].get(jog, 0) + st
         novos += 1
