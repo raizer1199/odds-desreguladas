@@ -1269,10 +1269,35 @@ def marcar_noticias(achados, estado, agora):
                 break
 
 
+def motivo_fora(x, cfg):
+    """Seleção das melhores (pedido do usuário em 18/12/2026). "" = vai para o Telegram; senão, o motivo.
+    Critérios tirados do laboratório (366 unders, 17-18/12), medindo o EV contra a odd justa do fechamento:
+    força alta +2,8% x força média +0,5%; força alta sem "casa parada" +3,9% x com casa parada +1,1%."""
+    fa = cfg.get("filtro_alertas") or {}
+    h = horas_ate(x["inicio"])
+    if fa.get("lados") and x["lado"] not in fa["lados"]:
+        return "lado fora do método"
+    if x["f"] < int(cfg.get("alerta_forca_min", 3)):
+        return "sinal sem confirmação forte"
+    if x["ev"] * 100 < float(fa.get("ev_min_pct", 0)):
+        return f"vantagem abaixo de {float(fa['ev_min_pct']):g}%"
+    if fa.get("sem_parada") and x.get("parada") and not x.get("noticia"):  # com lesão, a casa atrasada interessa
+        return "só atraso da casa"
+    if h is not None and not float(fa.get("horas_min", 0)) <= h <= float(fa.get("horas_max", 12)):
+        return "fora do horário"
+    if float(fa.get("odd_max", 0)) > 0 and x["odd"] > float(fa["odd_max"]):
+        return "odd alta demais"
+    if x["casa"] in fa.get("casas_fora", []):
+        return "casa fora do filtro"
+    if fa.get("exigir_movimento") and not (x.get("mov", 0) > 0 or x.get("parada")):
+        return "referência não se moveu"
+    return ""
+
+
 def ciclo(cfg, estado):
     hoje = datetime.now(BRT).strftime("%Y-%m-%d")
     if estado.get("dia") != hoje:
-        estado.update({"dia": hoje, "usado_dia": 0, "usado_jogo": {}, "usado_jogador": {}, "alertados": {}, "abertura": {}, "visto": {}, "casa_hist": {}})
+        estado.update({"dia": hoje, "usado_dia": 0, "usado_jogo": {}, "usado_jogador": {}, "alertados": {}, "alertado_jog": {}, "abertura": {}, "visto": {}, "casa_hist": {}})
     status = {}
     try:
         pin = pinnacle()
@@ -1333,6 +1358,13 @@ def ciclo(cfg, estado):
     except Exception as ex:  # noqa: BLE001
         log("relatório: erro", str(ex)[:150])
     marcar_noticias(achados, estado, agora)
+    for x in achados:
+        x["fora"] = motivo_fora(x, cfg)
+        x["top"] = not x["fora"]
+    tops = {f'{x["casa"]}|{norm(x["jogador"])}|{x["stat"]}|{x["lado"]}|{x["linha"]}|{str(x["inicio"])[:10]}' for x in achados if x["top"]}
+    for l in estado.get("lab", []):  # marca no laboratório as que entraram na seleção, para medir se ela acerta
+        if l["k"] in tops:
+            l["top"] = True
     salvar(os.path.join(AQUI, "oportunidades.json"), achados)
     banca = float(cfg["banca"])
     novos = 0
@@ -1344,17 +1376,12 @@ def ciclo(cfg, estado):
         ant = estado["alertados"].get(chave)
         if ant and x["odd"] < ant + 0.03:
             continue  # já avisado e a odd não melhorou
-        if x["f"] < int(cfg.get("alerta_forca_min", 3)):
-            continue  # no Telegram só vão os sinais confirmados (força alta)
-        fa = cfg.get("filtro_alertas") or {}  # mesmos filtros do site (Gestão → Filtros das linhas)
-        h = horas_ate(x["inicio"])
-        if (x["ev"] * 100 < float(fa.get("ev_min_pct", 0))
-                or (h is not None and not float(fa.get("horas_min", 0)) <= h <= float(fa.get("horas_max", 12)))
-                or (float(fa.get("odd_max", 0)) > 0 and x["odd"] > float(fa["odd_max"]))
-                or x["casa"] in fa.get("casas_fora", [])
-                or (fa.get("lados") and x["lado"] not in fa["lados"])  # ex.: só "Menos de" (under)
-                or (fa.get("exigir_movimento") and not (x.get("mov", 0) > 0 or x.get("parada")))):  # a referência tem que ter caído
-            continue  # fora do filtro escolhido: aparece no site, mas não vai para o Telegram
+        if not x["top"]:
+            continue  # não está entre as melhores: aparece no site, em observação
+        kj = f"{norm(x['jogador'])}|{x['inicio'][:10]}"
+        ja = estado.setdefault("alertado_jog", {}).get(kj)
+        if (cfg.get("filtro_alertas") or {}).get("uma_por_jogador") and ja is not None and x["ev"] < ja + 0.03:
+            continue  # já foi a melhor aposta desse jogador; outra só se for bem melhor (+3 pontos de vantagem)
         if novos >= int(cfg.get("max_alertas_por_ciclo", 5)):
             break  # as próximas ficam para o ciclo seguinte (sem spam)
         st = stake(x, x["odd"], banca, 0, 0, 0, cfg["casas"].get(x["casa"], {}).get("stake_max")) or 1
@@ -1371,6 +1398,7 @@ def ciclo(cfg, estado):
         enviar(cfg, mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} em apostas registradas",
                botoes_alerta(x, aid, st))
         estado["alertados"][chave] = x["odd"]
+        estado["alertado_jog"][kj] = max(x["ev"], ja or 0)
         novos += 1
     salvar(ESTADO_PATH, estado)
     try:
