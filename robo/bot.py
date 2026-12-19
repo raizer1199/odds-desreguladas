@@ -1336,10 +1336,9 @@ def ciclo(cfg, estado):
     salvar(os.path.join(AQUI, "oportunidades.json"), achados)
     banca = float(cfg["banca"])
     novos = 0
-    # O limite do dia conta só apostas registradas. Os limites por jogo e por jogador continuam
-    # contando os alertas enviados (props do mesmo jogo andam juntas, e evita excesso de mensagens).
+    # Pedido do usuário: alerta NUNCA é bloqueado por limite de banca (dia, jogo ou jogador).
+    # A gestão só define o valor sugerido; o total registrado no dia vai no alerta como informação.
     estado["usado_dia"] = apostado_hoje(estado)
-    max_dia = GESTAO["max_dia"] * banca
     for pos, x in enumerate(achados, 1):
         chave = f"{x['casa']}|{norm(x['jogador'])}|{x['stat']}|{x['lado']}|{x['linha']}"
         ant = estado["alertados"].get(chave)
@@ -1358,17 +1357,7 @@ def ciclo(cfg, estado):
             continue  # fora do filtro escolhido: aparece no site, mas não vai para o Telegram
         if novos >= int(cfg.get("max_alertas_por_ciclo", 5)):
             break  # as próximas ficam para o ciclo seguinte (sem spam)
-        if max_dia - estado["usado_dia"] < 1:
-            if pode_enviar and estado.get("aviso_limite") != estado.get("dia"):  # nunca ficar mudo sem explicar
-                enviar(cfg, f"⛔ <b>Limite do dia atingido</b>\nVocê registrou R$ {br(estado['usado_dia'])} de R$ {br(max_dia)}. "
-                            "Novos alertas só amanhã. As oportunidades continuam no site.")
-                estado["aviso_limite"] = estado.get("dia")
-            break
-        jog = norm(x["jogador"])
-        st = stake(x, x["odd"], banca, estado["usado_jogo"].get(x["jogo"], 0), estado["usado_dia"],
-                   estado.setdefault("usado_jogador", {}).get(jog, 0), cfg["casas"].get(x["casa"], {}).get("stake_max"))
-        if not st:
-            continue  # limite do dia ou do jogo atingido: não avisa
+        st = stake(x, x["odd"], banca, 0, 0, 0, cfg["casas"].get(x["casa"], {}).get("stake_max")) or 1
         x["stake"] = st
         if not pode_enviar:
             # sem token: só mostra no painel, sem gastar a banca do dia nem marcar como avisado
@@ -1379,12 +1368,9 @@ def ciclo(cfg, estado):
             "t": time.time(), "jogador": x["jogador"], "stat": x["stat"], "lado": x["lado"], "linha": x["linha"],
             "casa": x["casa"], "odd": x["odd"], "stake": st, "inicio": x["inicio"], "jogo": x["jogo"], "link": x.get("link", ""),
             "ev": x["ev"], "justa": x["justa"], "forca": x["f"], "h": round(horas_ate(x["inicio"]) or 0, 1)}
-        enviar(cfg, mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} registrados de R$ {br(max_dia)}",
+        enviar(cfg, mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} em apostas registradas",
                botoes_alerta(x, aid, st))
         estado["alertados"][chave] = x["odd"]
-        if st and not ant:
-            estado["usado_jogo"][x["jogo"]] = estado["usado_jogo"].get(x["jogo"], 0) + st
-            estado["usado_jogador"][jog] = estado["usado_jogador"].get(jog, 0) + st
         novos += 1
     salvar(ESTADO_PATH, estado)
     try:

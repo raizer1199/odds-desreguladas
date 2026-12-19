@@ -243,13 +243,12 @@ const G=()=>({kelly:.5,max_aposta:.015,max_jogador:.03,max_jogo:.045,max_dia:.12
 const unid=b=>(b??bancaIni())*G().unidade;
 const pctG=v=>String(+(v*100).toFixed(2)).replace('.',',')+'%';
 function stakeDe(x){
-  const b=bancaIni(),hj=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()),g=G();  // mesma base do robô/Telegram
-  const usado=f=>hj.filter(f).reduce((s,a)=>s+(+a.stake||0),0);
+  const b=bancaIni(),g=G();  // mesma base do robô/Telegram
   const teto=g.max_aposta*(x.odd<=2.5?1:x.odd<=4?.75:.5);
   const k=Math.min(Math.max(0,(x.p*x.odd-1)/(x.odd-1))*g.kelly*(x.mult||1),teto*(x.mult||1));
-  let s=Math.min(k*b,g.max_dia*b-usado(()=>true),g.max_jogo*b-usado(a=>a.jogo===x.jogo),g.max_jogador*b-usado(a=>nrm(a.jogador)===nrm(x.jogador)));
+  let s=k*b;  // sem limite por dia, jogo ou jogador: a gestão só define o valor sugerido
   const c=conta(x.casa);if(c.st==='lim'&&c.max)s=Math.min(s,c.max);
-  if(s<Math.max(1,b/400))return 0;
+  if(!(k>0))return 0;s=Math.max(1,s);
   return s>=20?5*Math.floor(s/5):s>=5?Math.floor(s):Math.floor(s*2)/2;
 }
 
@@ -340,7 +339,7 @@ function cardSinal(x){const st=stakeDe(x),min=x.justa*(1+(x.ev_min||0.04)),k=cha
    <div class="bet">${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</div>
    <div class="sig-n"><div><span class="l">${esc(x.casa)}</span><b class="o big">${od(x.odd)}</b></div>
      <div><span class="l">Justa</span><b class="o">${od(x.justa)}</b><span class="gm">${fz}</span></div>
-     <div><span class="l">Apostar</span>${st?`<b class="o">${brl(st)}</b><span class="gm">${(st/unid()).toFixed(2).replace('.',',')} un. · retorno <b class="pos">${brl(st*x.odd)}</b></span>`:'<span class="gm">limite do dia/jogo</span>'}</div></div>
+     <div><span class="l">Apostar</span>${st?`<b class="o">${brl(st)}</b><span class="gm">${(st/unid()).toFixed(2).replace('.',',')} un. · retorno <b class="pos">${brl(st*x.odd)}</b></span>`:'<span class="gm">sem valor</span>'}</div></div>
    ${hot.length?`<div class="tags">${hot.join('')}</div>`:''}
    <div class="sig-a">${/^https:\/\//.test(x.link||'')?`<a class="btn pri" href="${esc(x.link)}" target="_blank" rel="noopener">Abrir na ${esc(x.casa)}</a>`:''}<button class="btn reg" type="button">Registrar</button></div>
    <div class="hint">✅ Vale apostar com odd de <b>${od(min)} ou mais</b></div>
@@ -586,7 +585,7 @@ function pgGestao(){const casas=[...new Set([...Object.keys(D.status||{}).filter
   <div class="box"><div class="kl">Banca</div><div class="form" style="margin-top:10px"><label>Banca inicial (R$)<input id="gBanca" disabled inputmode="decimal" value="${String(b).replace('.',',')}"></label>
    <label>Banca atual<input disabled value="${brl(bancaAtual())}"></label><label>Unidade (${pctG(G().unidade)})<input disabled value="${brl(unid())}"></label></div>
    <p class="mut" style="font-size:12.5px">A banca vem do robô e é a mesma usada no Telegram, em qualquer navegador. Para mudar, peça ao Claude.</p>
-   <div class="ex" style="font-size:13px"><b>Regras de stake (iguais às do robô · gestão equilibrada · banca somando as casas)</b><br>${(()=>{const g=G(),b=bancaIni();return `${g.kelly>=1?'Kelly cheio':g.kelly===.5?'½ Kelly':g.kelly===.25?'¼ Kelly':String(g.kelly).replace('.',',')+' Kelly'} · até ${pctG(g.max_aposta)} por aposta (${brl(g.max_aposta*b)} = ${String(+(g.max_aposta/g.unidade).toFixed(2)).replace('.',',')} unidade) · ${pctG(g.max_jogador)} por jogador (${brl(g.max_jogador*b)}) · ${pctG(g.max_jogo)} por jogo (${brl(g.max_jogo*b)}) · ${pctG(g.max_dia)} por dia (${brl(g.max_dia*b)})`;})()}. Força média vale ¾ e força baixa ½ da stake. Odd acima de 2,50 tem teto menor. Valores redondos para parecer apostador comum.</div></div>
+   <div class="ex" style="font-size:13px"><b>Regras de stake (iguais às do robô · gestão equilibrada · banca somando as casas)</b><br>${(()=>{const g=G(),b=bancaIni();return `${g.kelly>=1?'Kelly cheio':g.kelly===.5?'½ Kelly':g.kelly===.25?'¼ Kelly':String(g.kelly).replace('.',',')+' Kelly'} · até ${pctG(g.max_aposta)} por aposta (${brl(g.max_aposta*b)} = ${String(+(g.max_aposta/g.unidade).toFixed(2)).replace('.',',')} unidade) · sem limite por dia, jogo ou jogador`;})()}. Força média vale ¾ e força baixa ½ da stake. Odd acima de 2,50 tem teto menor. Valores redondos para parecer apostador comum.</div></div>
   ${(()=>{const f=filtro();return `<div class="box" style="margin-top:16px"><div class="kl">Filtros das linhas</div><p class="mut" style="font-size:12.5px;margin:6px 0 0">O que aparece no seu Hoje. Não muda os alertas do Telegram.</p>
    <div class="form" style="margin-top:10px"><label>EV mínimo (%)<input id="fEv" inputmode="decimal" value="${f.ev}"></label><label>Mín. horas antes<input id="fHmin" inputmode="decimal" value="${f.hmin}"></label><label>Máx. horas antes<input id="fHmax" inputmode="decimal" value="${f.hmax}"></label><label>Odd máxima (0 = sem limite)<input id="fOmax" inputmode="decimal" value="${String(f.omax).replace('.',',')}"></label></div>
    <div class="kl" style="margin-top:12px">Casas</div><div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:6px">${casas.map(c=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="fc" data-c="${esc(c)}" ${f.casas[c]===false?'':'checked'}> ${esc(c)}</label>`).join('')}</div>
@@ -619,7 +618,7 @@ function pgEV(){return `<div class="top"><div><h1>O que é EV</h1><div class="su
  <h3>"Aposte se a odd estiver em X ou mais"</h3><p>Quando você abre a casa, a odd pode ter caído. Esse número é o mínimo em que a aposta ainda vale. Abaixo dele, a vantagem sumiu: não aposte.</p>
  <h3>Força do sinal</h3><ul><li><b>Alta</b> (vai pro Telegram): Pinnacle e FanDuel concordam, ou a referência já se mexeu a nosso favor e a casa não acompanhou.</li><li><b>Média/baixa</b> (só no site): linha estimada, referências discordando ou o mercado indo contra. Exigem EV maior.</li><li>🔥 <b>Casa parada</b>: a referência caiu 3%+ e a casa nem mexeu. É o melhor sinal do método.</li></ul>
  <h3>CLV: a prova de que funciona</h3><p>CLV compara a odd que você pegou com a odd justa no <b>fechamento</b> (quando o jogo começa, o momento em que o mercado está mais certo). Se você bate o fechamento com frequência, você tem vantagem real, mesmo que o resultado de curto prazo seja ruim. Nos estudos, quem tinha CLV positivo nas primeiras 50 apostas quase sempre terminou no lucro.</p>
- <h3>Por que o lucro vem do volume</h3><p>Uma aposta de +8% EV com odd 1,90 ainda perde quase metade das vezes. Sequências de 5–8 reds acontecem. Por isso a stake tem teto (até ${pctG(G().max_aposta)} da banca por aposta e ${pctG(G().max_dia)} por dia): para aguentar a variância até o volume trabalhar a seu favor. <b>Odd menor não é melhor</b>: acerta mais, mas paga menos. O que importa é o EV.</p>
+ <h3>Por que o lucro vem do volume</h3><p>Uma aposta de +8% EV com odd 1,90 ainda perde quase metade das vezes. Sequências de 5–8 reds acontecem. Por isso a stake tem teto (até ${pctG(G().max_aposta)} da banca por aposta): para aguentar a variância até o volume trabalhar a seu favor. <b>Odd menor não é melhor</b>: acerta mais, mas paga menos. O que importa é o EV.</p>
  <h3>Dicas práticas</h3><ul><li>A melhor janela são as <b>2 horas antes do jogo</b> (escalações saem e as casas lentas demoram).</li><li>Confira se a odd ainda está igual ou acima do mínimo antes de apostar.</li><li>Diferença acima de 20% costuma ser notícia: confira se o jogador vai jogar.</li><li>Varie mercados e casas e use valores redondos: ajuda a não ser limitado.</li><li>Julgue o método pelo CLV e pelas 50+ primeiras apostas, não pelo dia.</li></ul>
 </div>`;}
 
