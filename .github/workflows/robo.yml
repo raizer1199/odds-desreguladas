@@ -13,7 +13,7 @@ permissions:
   contents: write
   actions: write
 concurrency:
-  group: robo
+  group: ${{ inputs.teste && 'teste' || 'robo' }}  # o teste não interrompe o robô
   cancel-in-progress: false
 jobs:
   robo:
@@ -25,7 +25,12 @@ jobs:
         with: {python-version: "3.12"}
       - name: Recuperar o estado da última execução
         run: |
-          git fetch -q --depth 1 origin dados && git show origin/dados:estado.json > robo/estado.json || echo "sem estado anterior"
+          # sem o estado, o robô perderia o histórico do estudo: insiste, e só segue se tiver recuperado
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth 1 origin dados && git show FETCH_HEAD:estado.json > robo/estado.json && python -c "import json;json.load(open('robo/estado.json',encoding='utf-8'))" && ok=1 && break
+            sleep 10
+          done
+          [ "$ok" = 1 ] || { echo "não consegui recuperar o estado"; exit 1; }
           cp robo/config.exemplo.json robo/config.json
       - name: Robô
         working-directory: robo
@@ -35,9 +40,9 @@ jobs:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
-        run: python bot.py ${{ inputs.teste && '--teste --uma-vez' || '' }} --minutos ${{ inputs.minutos || '330' }}
+        run: python bot.py ${{ inputs.teste && '--teste' || '' }} --minutos ${{ inputs.minutos || '330' }}
       - name: Disparar a próxima execução (mantém o robô ligado sem parar)
         if: ${{ always() && !inputs.teste && (inputs.minutos == '' || inputs.minutos == null || inputs.minutos == '330') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run robo.yml -R ${{ github.repository }}
+        run: for i in 1 2 3 4 5; do gh workflow run robo.yml -R ${{ github.repository }} && break; sleep 15; done

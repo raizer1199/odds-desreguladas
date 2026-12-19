@@ -1114,6 +1114,20 @@ def enviar(cfg, texto, botoes=None):
 # ---------------------------------------------------------------- botão "Fiz a aposta"
 # O alerta leva um botão. Ao tocar, a aposta (odd e stake indicadas) vai para a caderneta:
 # fica em estado["apostas_tg"], que é publicada junto com os dados e o site junta na caderneta.
+def enviar_alerta(cfg, texto, botoes):
+    """Envia o alerta; se o Telegram recusar, tenta de novo e por fim manda sem formatação. Nunca derruba a rodada."""
+    simples = re.sub(r"<[^>]+>", "", texto).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    for n, manda in enumerate((lambda: enviar(cfg, texto, botoes), lambda: enviar(cfg, texto, botoes),
+                               lambda: tg(cfg, "sendMessage", {"chat_id": chat_id(cfg), "text": simples}))):
+        try:
+            manda()
+            return True
+        except Exception as ex:  # noqa: BLE001
+            log(f"telegram: alerta recusado (tentativa {n + 1})", str(ex)[:100])
+            time.sleep(2)
+    return False
+
+
 def botoes_alerta(x, aid, st, registrada=False):
     linhas = []
     if x.get("link", "").startswith("https://"):
@@ -1438,8 +1452,10 @@ def ciclo(cfg, estado):
             "t": time.time(), "jogador": x["jogador"], "stat": x["stat"], "lado": x["lado"], "linha": x["linha"],
             "casa": x["casa"], "odd": x["odd"], "stake": st, "inicio": x["inicio"], "jogo": x["jogo"], "link": x.get("link", ""),
             "ev": x["ev"], "justa": x["justa"], "forca": x["f"], "h": round(horas_ate(x["inicio"]) or 0, 1)}
-        enviar(cfg, mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} em apostas registradas",
-               botoes_alerta(x, aid, st))
+        if not enviar_alerta(cfg, mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} em apostas registradas",
+                             botoes_alerta(x, aid, st)):
+            del estado["alertas_info"][aid]  # não chegou: tenta de novo na próxima rodada, sem parar os outros nem o site
+            continue
         estado["alertados"][chave] = x["odd"]
         estado["alertado_jog"][kj] = max(x["ev"], ja or 0)
         novos += 1
@@ -1984,13 +2000,9 @@ def testar_fornecedor(cfg):
 
 
 def teste(cfg):
-    x = {"jogador": "Draymond Green (EXEMPLO)", "stat": "Assistências", "lado": "Menos de", "linha": 5.5, "odd": 1.95,
-         "casa": "betrebels", "jogo": "Indiana Pacers x Golden State Warriors", "inicio": "2026-12-17T00:10:00Z",
-         "ref_linha": 5.5, "ref_a": 1.559, "ref_a0": 1.62, "link": "https://www.betrebels.bet.br"}
-    x.update(analisa(False, 5.5, 1.95, [{"nome": "pinnacle", "linha": 5.5, "a": 1.559, "b": 2.33, "a0": 1.62}]))
-    banca = float(cfg["banca"])
-    enviar(cfg, "✅ Bot conectado. Alerta de exemplo abaixo:\n\n" + mensagem(x, 1, stake(x, 1.95, banca, 0, 0), banca))
-    log("alerta de teste enviado")
+    onde = "pela nuvem (GitHub), sem usar o seu computador" if os.environ.get("GITHUB_ACTIONS") else "por este computador"
+    enviar(cfg, f"◆ <b>SHARPEDGE</b> · ✅ <b>TESTE DE CONEXÃO</b>\nEsta mensagem foi enviada {onde}.\nOs alertas de odds chegam nesta mesma conversa.")
+    log("mensagem de teste aceita pelo Telegram")
 
 
 def diagnostico(cfg):
