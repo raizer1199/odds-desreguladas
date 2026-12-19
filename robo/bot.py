@@ -1125,6 +1125,26 @@ def botoes_alerta(x, aid, st, registrada=False):
     return linhas
 
 
+def ler_filtros(cod):
+    """Código que o site monta no botão "salvar em todos os aparelhos": f_<ev>_<hmin>_<hmax>_<odd máx>_<casas escondidas>,
+    números x100 e casas só com letras/números, separadas por hífen."""
+    m = re.fullmatch(r"f_(\d{1,5})_(\d{1,5})_(\d{1,5})_(\d{1,6})_([a-z0-9-]*)", cod.strip())
+    if not m:
+        return None
+    ev, hmin, hmax, omax = (int(x) / 100 for x in m.groups()[:4])
+    return {"ev": ev, "hmin": hmin, "hmax": hmax, "omax": omax, "casas": [c for c in m.group(5).split("-") if c]}
+
+
+def nome_do_bot(cfg, estado):
+    """@ do robô no Telegram, para o site montar o link que salva os filtros."""
+    if not estado.get("bot_nome") and cfg.get("telegram_token") and "COLE" not in cfg["telegram_token"]:
+        try:
+            estado["bot_nome"] = tg(cfg, "getMe", {})["result"]["username"]
+        except Exception as ex:  # noqa: BLE001
+            log("telegram: erro no getMe", str(ex)[:60])
+    return estado.get("bot_nome", "")
+
+
 def processar_telegram(cfg, estado, espera=0):
     """Lê os toques nos botões (espera até `espera` s por eles) e registra as apostas."""
     try:
@@ -1146,6 +1166,19 @@ def processar_telegram(cfg, estado, espera=0):
                     log("stake.jp: cotação manual recebida:", msg_txt["text"][:80])
                 except Exception as ex:  # noqa: BLE001
                     log("stake.jp: erro no comando", str(ex)[:100])
+            continue
+        if not q and re.match(r"^/start\s+f_", str(msg_txt.get("text", ""))):
+            if str(msg_txt.get("chat", {}).get("id")) == str(cfg.get("telegram_chat_id")):  # só o seu chat
+                p = ler_filtros(msg_txt["text"].split(None, 1)[1])
+                if p:
+                    estado["prefs"] = {**p, "t": time.time()}
+                    log("filtros do site salvos pelo Telegram")
+                try:
+                    enviar(cfg, (f"✅ <b>Filtros do site salvos</b>\nEV mínimo: {p['ev']:g}% · de {p['hmin']:g}h a {p['hmax']:g}h antes · odd máxima: "
+                                 f"{br(p['omax']) if p['omax'] else 'sem limite'}\nEm até 3 minutos vale no celular e no computador.") if p else
+                           "Não entendi os filtros. Salve de novo pela página Gestão do site.")
+                except Exception as ex:  # noqa: BLE001
+                    log("filtros: erro respondendo", str(ex)[:80])
             continue
         if not q:
             continue
@@ -1362,9 +1395,12 @@ def ciclo(cfg, estado):
         x["fora"] = motivo_fora(x, cfg)
         x["top"] = not x["fora"]
     tops = {f'{x["casa"]}|{norm(x["jogador"])}|{x["stat"]}|{x["lado"]}|{x["linha"]}|{str(x["inicio"])[:10]}' for x in achados if x["top"]}
-    for l in estado.get("lab", []):  # marca no laboratório as que entraram na seleção, para medir se ela acerta
+    envs = {f'{a["casa"]}|{norm(a["jogador"])}|{a["stat"]}|{a["lado"]}|{a["linha"]}|{str(a["inicio"])[:10]}' for a in estado.get("alertas_info", {}).values()}
+    for l in estado.get("lab", []):  # marca no laboratório as selecionadas e as enviadas, para medir se a seleção acerta
         if l["k"] in tops:
             l["top"] = True
+        if l["k"] in envs:
+            l["env"] = True
     salvar(os.path.join(AQUI, "oportunidades.json"), achados)
     banca = float(cfg["banca"])
     novos = 0
@@ -1431,6 +1467,7 @@ def ciclo(cfg, estado):
              "cobertura": cobertura(todos),
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
              "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "gestao": GESTAO, "lados": cfg.get("lados") or [], "forca_min": int(cfg.get("alerta_forca_min", 3)),
+             "bot": nome_do_bot(cfg, estado), "prefs": estado.get("prefs"),
              "lab": estado.get("lab", []), "apostas_tg": estado.get("apostas_tg", []),
              # odd atual de cada casa em cada linha: o site compara com a odd que você pegou
              "atuais": [{"j": norm(t["jogador"]), "s": t["stat"], "l": t["linha"], "d": "o" if t["lado"] == "Mais de" else "u",
@@ -1554,6 +1591,27 @@ def achar_jogador(jogos, inicio, jogador):
     return None
 
 
+def fora_da_lista(jogos, inicio, jogador, jogo):
+    """True se o jogo já acabou e o jogador nem aparece na súmula (não foi relacionado: a casa anula a aposta).
+    Se houver alguém de nome parecido na súmula, devolve False: pode ser só grafia diferente."""
+    t0, n = ts(inicio), norm(jogador)
+    times = {apelido(x) for x in str(jogo or "").split(" x ")}
+    for g in jogos.values():
+        tg_ = ts(g["inicio"])
+        if t0 and tg_ and abs(tg_ - t0) < 4 * 3600 and times & {apelido(x) for x in g["times"]} and g["j"]:
+            return n not in g["j"] and not any(k[-5:] == n[-5:] and k[:1] == n[:1] for k in g["j"])
+    return False
+
+
+def resultado_de(estado, a):
+    """(resultado, valor) de uma aposta, ou None se ainda não dá para saber."""
+    jogos = estado.get("jogos", {})
+    js = achar_jogador(jogos, a["inicio"], a["jogador"])
+    if js:
+        return liquidar(a, js)
+    return ("anulada", None) if fora_da_lista(jogos, a["inicio"], a["jogador"], a.get("jogo")) else None
+
+
 def liquidar(aposta, js):
     """Devolve (resultado, valor) de uma aposta Mais/Menos com o box score do jogador."""
     if not js["jogou"]:
@@ -1563,6 +1621,39 @@ def liquidar(aposta, js):
         return "devolvida", v
     ganhou = v > aposta["linha"] if aposta["lado"] == "Mais de" else v < aposta["linha"]
     return ("ganhou" if ganhou else "perdeu"), v
+
+
+def noite(t0):
+    return datetime.fromtimestamp(t0 - 6 * 3600, BRT).strftime("%d/%m")  # a noite da NBA (jogos até a madrugada)
+
+
+def na_selecao(l):
+    """A linha passa no critério atual de "melhores"? (vale também para as linhas antigas do laboratório)"""
+    return bool(l.get("top")) or (l["lado"] == "Menos de" and l["f"] == 3 and l["ev"] >= 0.05 and not l.get("parada"))
+
+
+def unicas(linhas, por_jogador=False):
+    """Mesma aposta em várias casas conta uma vez (a de maior vantagem); por_jogador: só a melhor de cada jogador na noite."""
+    v = {}
+    for l in sorted(linhas, key=lambda l: -l["ev"]):
+        v.setdefault((noite(ts(l["inicio"]) or 0), norm(l["jogador"])) + (() if por_jogador else (l["stat"], l["linha"], l["lado"])), l)
+    return list(v.values())
+
+
+def resumo_noite(lab):
+    """Linhas do relatório: como foi TUDO o que o robô detectou na noite, e não só o que foi enviado."""
+    un_ = [l for l in lab if l["lado"] == "Menos de"]
+    out = ["<b>📈 Tudo que o robô detectou (1 unidade em cada)</b>"]
+    for nome, g in (("Seleção das melhores", unicas([l for l in un_ if na_selecao(l)], True)), ("Todas as detectadas", unicas(un_))):
+        f = [l for l in g if l.get("res") in ("ganhou", "perdeu")]
+        if not f:
+            out.append(f"{nome}: nenhuma fechada")
+            continue
+        w = sum(l["res"] == "ganhou" for l in f)
+        luc = sum(l["odd"] - 1 if l["res"] == "ganhou" else -1 for l in f)
+        out.append(f"{nome}: <b>{w} de {len(f)} bateram ({100 * w / len(f):.0f}%)</b> · precisava de {100 * sum(1 / l['odd'] for l in f) / len(f):.0f}%"
+                   f" · {'+' if luc >= 0 else '−'}{br(abs(luc), 1)}u")
+    return out
 
 
 def relatorio_alertas(cfg, estado, agora, pode_enviar):
@@ -1575,28 +1666,36 @@ def relatorio_alertas(cfg, estado, agora, pode_enviar):
         if not t0:
             continue
         if a.get("res", "pendente") == "pendente" and agora - t0 > 2.5 * 3600:
-            js = achar_jogador(estado.get("jogos", {}), a["inicio"], a["jogador"])
-            if js:
-                a["res"], a["valor"] = liquidar(a, js)
+            r = resultado_de(estado, a)
+            if r:
+                a["res"], a["valor"] = r
             elif agora - t0 > 30 * 3600:
                 a["res"] = "sem dados"
-        dia = datetime.fromtimestamp(t0 - 6 * 3600, BRT).strftime("%d/%m")  # a noite da NBA (jogos até a madrugada)
+        dia = noite(t0)
         por_dia.setdefault(dia, []).append((aid, a))
-    un = float(cfg.get("banca", 100)) / 100
+    for l in estado.get("lab", []):  # noite sem nenhum alerta também tem relatório
+        if l["lado"] == "Menos de" and ts(l["inicio"]):
+            por_dia.setdefault(noite(ts(l["inicio"])), [])
+    un = float(cfg.get("banca", 100)) * GESTAO["unidade"]
     for dia, lst in sorted(por_dia.items()):
-        if dia in feitos or any(a.get("res", "pendente") == "pendente" for _, a in lst):
+        da_noite = [x for x in estado.get("lab", []) if noite(ts(x["inicio"]) or 0) == dia]
+        todos_ = da_noite + [a for _, a in lst]
+        ult = max(ts(x["inicio"]) for x in todos_)
+        if dia in feitos or agora - ult > 40 * 3600:
             continue
-        feitos[dia] = agora
+        falta = any(x.get("res", "pendente") == "pendente" for x in todos_)
+        if agora - ult < 2 * 3600 or (falta and agora - ult < 5 * 3600):
+            continue  # espera os jogos acabarem, mas um jogador sem dados não segura o relatório
         lst.sort(key=lambda p: p[1].get("t", 0))
         linhas, lucro, apostado, cont = [f"◆ <b>SHARPEDGE</b> · 📊 <b>RELATÓRIO DOS ALERTAS · {dia}</b>", ""], 0.0, 0.0, {}
         for aid, a in lst:
-            r, st = a["res"], float(a.get("stake", 0))
+            r, st = a.get("res", "pendente"), float(a.get("stake", 0))
             l_ = st * (a["odd"] - 1) if r == "ganhou" else -st if r == "perdeu" else 0.0
             if r in ("ganhou", "perdeu"):
                 lucro, apostado = lucro + l_, apostado + st
             cont[r] = cont.get(r, 0) + 1
             ic = {"ganhou": "✅", "perdeu": "❌"}.get(r, "➖")
-            fez = f"fez {a['valor']}" if a.get("valor") is not None else {"anulada": "não jogou", "sem dados": "sem resultado"}.get(r, r)
+            fez = f"fez {a['valor']}" if a.get("valor") is not None else {"anulada": "não jogou", "sem dados": "sem resultado", "pendente": "sem resultado ainda"}.get(r, r)
             linhas.append(f"{ic} <b>{esc(a['jogador'])}</b> {a['lado']} {br(a['linha'], 1)} {a['stat']} @{br(a['odd'])} {esc(a['casa'])}"
                           f" · {fez} · {'+' if l_ > 0 else ''}{br(l_ / un, 2)}u{' 📝' if 'tg' + aid in regs else ''}")
         roi = lucro / apostado if apostado else 0
@@ -1604,10 +1703,17 @@ def relatorio_alertas(cfg, estado, agora, pode_enviar):
                        + (f" · {len(lst) - cont.get('ganhou', 0) - cont.get('perdeu', 0)} ➖" if len(lst) > cont.get('ganhou', 0) + cont.get('perdeu', 0) else ""),
                    f"Apostando o indicado: <b>{'+' if lucro >= 0 else '−'}R$ {br(abs(lucro))} ({'+' if lucro >= 0 else '−'}{br(abs(lucro) / un, 2)}u)</b> · ROI {pct(roi)}",
                    "📝 = você registrou pelo botão. ➖ = anulada (jogador não jogou) ou devolvida.",
-                   "Um dia sozinho não diz nada: o que vale é o acumulado de muitas apostas."]
+                   ""] + resumo_noite(da_noite) + ["", "Detalhe de cada linha: aba Análise do site. Um dia sozinho não prova nada: vale o acumulado."]
         log(f"relatório {dia}: {len(lst)} alertas, lucro {lucro:.2f}")
         if pode_enviar:
-            enviar(cfg, "\n".join(linhas[:60]))
+            corpo = linhas
+            while len("\n".join(corpo)) > 3900 and len(lst) > 0:  # o Telegram aceita até 4096 letras: corta apostas, nunca o resumo
+                i = next((k for k in range(len(corpo) - 1, 1, -1) if corpo[k][:1] in "✅❌➖" and "</b> M" in corpo[k]), None)
+                if i is None:
+                    break
+                corpo = corpo[:i] + corpo[i + 1:]
+            enviar(cfg, "\n".join(corpo))  # se o Telegram falhar, tenta de novo na próxima rodada
+        feitos[dia] = agora
     for d in sorted(feitos)[:-15]:
         del feitos[d]
 
@@ -1617,12 +1723,12 @@ def lab_liquidar(estado, agora):
         t0 = ts(l["inicio"])
         if l["res"] != "pendente" or not t0 or agora - t0 < 2.5 * 3600:
             continue
-        js = achar_jogador(estado.get("jogos", {}), l["inicio"], l["jogador"])
-        if js is None:
+        r = resultado_de(estado, l)
+        if r is None:
             if agora - t0 > 36 * 3600:
                 l["res"] = "sem dados"  # nome diferente na ESPN ou jogo adiado
             continue
-        l["res"], l["valor"] = liquidar(l, js)
+        l["res"], l["valor"] = r
         l["lucro"] = round(l["odd"] - 1, 3) if l["res"] == "ganhou" else -1 if l["res"] == "perdeu" else 0
 
 
