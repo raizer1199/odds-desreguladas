@@ -227,7 +227,7 @@ const FORCA={3:'força alta',2:'força média',1:'força baixa'};
 // ------------------------------------------------------------------ estado
 const ESTATICO=window.ODDS||null;
 let D={oportunidades:[],lab:[],resultados:[],refs:[],status:{},cruzadas:[],perto:[]};
-let vistos=new Set(lsG('od_vistos',[])),primeira=true,pagina='hoje',filtroCad='todas',grupoDes='casa';
+let vistos=new Set(lsG('od_vistos',[])),primeira=true,pagina='hoje',filtroCad='',grupoDes='casa';
 let contas=lsG('od_contas',{});const conta=c=>contas[c]||{st:'ok',max:0};
 // apostas antigas usavam green/red/void
 let apostas=lsG('od_apostas',[]).map(a=>({...a,res:{green:'ganhou',red:'perdeu',void:'anulada'}[a.res]||a.res||'pendente'}));
@@ -493,11 +493,14 @@ function minhasAoVivo(){const l=apostas.filter(a=>a.res==='pendente'&&ts(a.inici
     <div class="apc-h"><div><div class="pl">${esc(a.jogador)}</div><div style="font-weight:600">${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}</div><div class="gm">${esc(a.jogo||'')}</div></div></div>
     ${numsAp(a)}${vivoHtml(a)}</div>`).join('');}
 const ABERTAS=new Set(),FECHADAS=new Set();
-function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',fechadas:a=>a.res!=='pendente'}[filtroCad];
-  const l=apostas.filter(f).sort((a,b)=>(b.criado||0)-(a.criado||0)),fe=apostas.filter(a=>a.res!=='pendente');
+// Aberta = ainda esperando o jogo. Jogo que acabou há horas vai para Fechadas, mesmo se o resultado ainda não entrou.
+const emAberto=a=>a.res==='pendente'&&!(ts(a.inicio)&&agora()-ts(a.inicio)>6*3600);
+const noiteAp=a=>ts(a.inicio)?noiteTs(a):(a.criado||0)/1000;
+function pgCaderneta(){const nAb=apostas.filter(emAberto).length,aba=filtroCad||(nAb||!apostas.length?'abertas':'fechadas'),ab_=aba==='abertas';
+  const l=apostas.filter(a=>emAberto(a)===ab_).sort((a,b)=>ab_?(ts(a.inicio)||0)-(ts(b.inicio)||0):noiteAp(b)-noiteAp(a)||(b.criado||0)-(a.criado||0)),fe=apostas.filter(a=>a.res!=='pendente');
   const g=fe.filter(a=>a.res==='ganhou').length,r=fe.filter(a=>a.res==='perdeu').length,an=fe.filter(a=>/anulada|devolvida/.test(a.res)).length;
   const luc=fe.reduce((s,a)=>s+lucroAp(a),0),ap=fe.filter(a=>/ganhou|perdeu/.test(a.res)).reduce((s,a)=>s+a.stake,0);
-  const pend=apostas.filter(a=>a.res==='pendente'),clvs=apostas.map(clvAp).filter(c=>c!=null),clvPos=clvs.filter(c=>c>0).length;
+  const pend=apostas.filter(emAberto),clvs=apostas.map(clvAp).filter(c=>c!=null),clvPos=clvs.filter(c=>c>0).length;
   return `<div class="top"><div><h1>Caderneta</h1><div class="sub">Suas apostas. Resultado e acompanhamento ao vivo entram sozinhos.</div></div>
    <div style="display:flex;gap:8px"><button class="btn" id="csv" type="button">⬇ CSV</button><button class="btn pri" id="nova" type="button">+ Nova</button></div></div>
   <div class="chips"><div class="chip"><span class="l">Lucro</span><b class="${luc>=0?'pos':'neg'}">${brl(luc)}</b></div>
@@ -505,20 +508,20 @@ function pgCaderneta(){const f={todas:()=>true,pendentes:a=>a.res==='pendente',f
    <div class="chip"><span class="l">Green · Red</span><b><span class="pos">${g}</span> · <span class="neg">${r}</span></b></div>
    <div class="chip"><span class="l">Em jogo</span><b>${pend.length}</b></div>
    <div class="chip"><span class="l">Odd caiu</span><b>${clvs.length?clvPos+'/'+clvs.length:'—'}</b></div></div>
-  <div class="tabs" id="tabsCad">${['todas','pendentes','fechadas'].map(k=>`<button data-k="${k}" class="${filtroCad===k?'on':''}" type="button">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
-  <div style="display:flex;justify-content:flex-end;margin:-4px 0 8px"><button class="btn sm" id="expTodas" type="button">${ABERTAS.size?'Recolher todas':'Expandir todas'}</button></div>
-  ${l.length?Object.entries(l.reduce((g,a)=>{(g[dia((a.criado||0)/1000)]=g[dia((a.criado||0)/1000)]||[]).push(a);return g;},{})).map(([d,xs])=>{const ld=xs.reduce((s,a)=>s+lucroAp(a),0),fd=xs.filter(a=>a.res!=='pendente').length;
-   return `<div class="diah"><span>${d}</span><span class="mut">${xs.length} aposta${xs.length>1?'s':''}${fd?` · <b class="${ld>=0?'pos':'neg'}">${ld>=0?'+':''}${brl(ld)}</b>`:''}</span></div>`+xs.map(a=>{const c=clvAp(a),lu=lucroAp(a),aoVivo=VIVO[a.id]&&VIVO[a.id].st==='in',ab=ABERTAS.has(a.id);
+  <div class="tabs" id="tabsCad">${[['abertas','Abertas',nAb],['fechadas','Fechadas',apostas.length-nAb]].map(([k,n,q])=>`<button data-k="${k}" class="${aba===k?'on':''}" type="button">${n} (${q})</button>`).join('')}</div>
+  <div style="display:${l.length?'flex':'none'};justify-content:flex-end;margin:-4px 0 8px"><button class="btn sm" id="expTodas" type="button">${ABERTAS.size?'Recolher todas':'Expandir todas'}</button></div>
+  ${l.length?Object.entries(l.reduce((g,a)=>{(g[dia(noiteAp(a))]=g[dia(noiteAp(a))]||[]).push(a);return g;},{})).map(([d,xs])=>{const ld=xs.reduce((s,a)=>s+lucroAp(a),0),fd=xs.filter(a=>a.res!=='pendente').length,gr=xs.filter(a=>a.res==='ganhou').length,rd=xs.filter(a=>a.res==='perdeu').length;
+   return `<div class="diah"><span>${d}</span><span class="mut">${xs.length} aposta${xs.length>1?'s':''}${fd?` · ${gr} green · ${rd} red`:''}${fd?` · <b class="${ld>=0?'pos':'neg'}">${ld>=0?'+':''}${brl(ld)}</b>`:''}</span></div>`+xs.map(a=>{const c=clvAp(a),lu=lucroAp(a),aoVivo=VIVO[a.id]&&VIVO[a.id].st==='in',ab=ABERTAS.has(a.id);
    return `<div class="apc ${a.res}${aoVivo&&a.res==='pendente'?' vivo':''}${ab?' aberta':''}" data-id="${a.id}">
     <div class="apc-l" role="button" tabindex="0" aria-expanded="${ab}"><span class="seta">${ab?'▾':'▸'}</span>
      <div class="apc-t"><b>${esc(a.jogador)}</b> <span>${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}</span>${a.valor!=null?` <span class="fez">fez ${a.valor}</span>`:''}<div class="gm">${esc(a.casa)} @${od(a.odd)} · ${brl(a.stake)} <span id="vm-${a.id}" class="vmini">${vivoMini(a)}</span></div></div>
-     <div class="apc-r"><span class="res ${a.res}">${a.res}</span><div class="mono ${a.res==='pendente'?'mut':lu>=0?'pos':'neg'}">${a.res==='pendente'?'retorno '+brl(a.stake*a.odd):/anulada|devolvida/.test(a.res)?'devolvido':(lu>=0?'+':'')+brl(lu)}</div></div></div>
+     <div class="apc-r"><span class="res ${a.res}">${a.res==='pendente'&&!ab_?'sem resultado':a.res}</span><div class="mono ${a.res==='pendente'?'mut':lu>=0?'pos':'neg'}">${a.res==='pendente'?'retorno '+brl(a.stake*a.odd):/anulada|devolvida/.test(a.res)?'devolvido':(lu>=0?'+':'')+brl(lu)}</div></div></div>
     <div class="apc-b">${a.jogo?`<div class="gm" style="margin-top:8px">${esc(a.jogo)}${a.inicio&&ts(a.inicio)?' · '+hora(a.inicio):''}</div>`:''}
     ${a.valor!=null?`<div class="fezl ${a.res}">Fez <b>${a.valor} ${esc((STAT_NOME[a.stat]||[a.stat,a.stat])[a.valor===1?0:1])}</b> · linha ${esc(a.lado.toLowerCase())} ${ln(a.linha)} → <b>${a.res}</b></div>`:''}
     ${numsAp(a)}
     ${c!=null?`<div class="apc-n"><span>CLV <b class="${c>=0?'pos':'neg'}">${pc(c)}</b></span></div>`:''}
     ${movHtml(a)}${vivoHtml(a)}
-    <div class="edit"><select class="rs" aria-label="Resultado">${['pendente','ganhou','perdeu','anulada','devolvida'].map(v=>`<option${a.res===v?' selected':''}>${v}</option>`).join('')}</select>${a.auto?'<span class="mut" style="font-size:11px">resultado automático</span>':''}<button class="btn sm del" type="button">Apagar</button></div></div></div>`;}).join('');}).join(''):'<div class="empty"><b>Nada por aqui</b>Toque em "Fiz a aposta" no Telegram ou em "+ Nova".</div>'}
+    <div class="edit"><select class="rs" aria-label="Resultado">${['pendente','ganhou','perdeu','anulada','devolvida'].map(v=>`<option${a.res===v?' selected':''}>${v}</option>`).join('')}</select>${a.auto?'<span class="mut" style="font-size:11px">resultado automático</span>':''}<button class="btn sm del" type="button">Apagar</button></div></div></div>`;}).join('');}).join(''):(ab_?`<div class="empty"><b>Nenhuma aposta aberta</b>Toque em "Fiz a aposta" no Telegram ou em "+ Nova".${apostas.length?' As dos dias anteriores estão em Fechadas.':''}</div>`:'<div class="empty"><b>Nenhuma aposta fechada ainda</b>Elas vêm para cá quando o jogo termina.</div>')}
   <p class="mut" style="font-size:12px">CLV: a sua odd comparada com a odd justa no fechamento (Pinnacle + FanDuel). Positivo = você pegou preço melhor que o mercado final.</p>`;}
 function ligarCaderneta(){$('nova').onclick=()=>modalAposta();if(!ligarCaderneta.feito){ligarCaderneta.feito=1;acompanhar();}
   $('tabsCad').querySelectorAll('button').forEach(b=>b.onclick=()=>{filtroCad=b.dataset.k;render();});
