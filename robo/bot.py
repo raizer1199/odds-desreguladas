@@ -1302,7 +1302,7 @@ def marcar_noticias(achados, estado, agora):
                 break
 
 
-def motivo_fora(x, cfg):
+def motivo_fora(x, cfg, cortes=None):
     """Seleção das melhores (pedido do usuário em 18/12/2026). "" = vai para o Telegram; senão, o motivo.
     Critérios tirados do laboratório (366 unders, 17-18/12), medindo o EV contra a odd justa do fechamento:
     força alta +2,8% x força média +0,5%; força alta sem "casa parada" +3,9% x com casa parada +1,1%."""
@@ -1324,6 +1324,9 @@ def motivo_fora(x, cfg):
         return "casa fora do filtro"
     if fa.get("exigir_movimento") and not (x.get("mov", 0) > 0 or x.get("parada")):
         return "referência não se moveu"
+    for k in grupos_do_estudo(x):
+        if k in (cortes or {}):
+            return f"cortado pelo estudo ({k})"
     return ""
 
 
@@ -1392,11 +1395,14 @@ def ciclo(cfg, estado):
         log("relatório: erro", str(ex)[:150])
     marcar_noticias(achados, estado, agora)
     for x in achados:
-        x["fora"] = motivo_fora(x, cfg)
+        x["fora"] = motivo_fora(x, cfg, estado.get("cortes"))
         x["top"] = not x["fora"]
     tops = {f'{x["casa"]}|{norm(x["jogador"])}|{x["stat"]}|{x["lado"]}|{x["linha"]}|{str(x["inicio"])[:10]}' for x in achados if x["top"]}
     envs = {f'{a["casa"]}|{norm(a["jogador"])}|{a["stat"]}|{a["lado"]}|{a["linha"]}|{str(a["inicio"])[:10]}' for a in estado.get("alertas_info", {}).values()}
+    cortadas = {f'{x["casa"]}|{norm(x["jogador"])}|{x["stat"]}|{x["lado"]}|{x["linha"]}|{str(x["inicio"])[:10]}' for x in achados if x["fora"].startswith("cortado")}
     for l in estado.get("lab", []):  # marca no laboratório as selecionadas e as enviadas, para medir se a seleção acerta
+        if l["k"] in cortadas:
+            l["cort"] = True
         if l["k"] in tops:
             l["top"] = True
         if l["k"] in envs:
@@ -1463,7 +1469,12 @@ def ciclo(cfg, estado):
                         "Lucro garantido se as duas entrarem. Aposte primeiro na casa que muda mais rápido.")
             estado["alertados"][ch] = 1
         salvar(ESTADO_PATH, estado)
-    dados = {"atualizado": time.time(), "status": status, "oportunidades": achados, "cruzadas": cruz,
+    try:
+        est_ = estudo(estado.get("lab", []), agora, estado.get("cortes"))
+    except Exception as ex:  # noqa: BLE001
+        est_ = None
+        log("estudo: erro", str(ex)[:150])
+    dados = {"atualizado": time.time(), "estudo": est_, "status": status, "oportunidades": achados, "cruzadas": cruz,
              "cobertura": cobertura(todos),
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
              "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "gestao": GESTAO, "lados": cfg.get("lados") or [], "forca_min": int(cfg.get("alerta_forca_min", 3)),
@@ -1506,6 +1517,17 @@ def justas_atuais(refs):
     return {k: sum(v) / len(v) for k, v in acc.items()}
 
 
+def fechamento(linhas, linha):
+    """(chance do 'Mais de', estimada?) na linha da casa. Se a referência mudou de linha, converte a mais próxima:
+    antes o fechamento se perdia justo quando o mercado mais se mexia, e o estudo ficava torto."""
+    perto = [(abs(li - linha), li, p) for li, p in linhas or [] if abs(li - linha) <= 3]
+    if not perto:
+        return None, False
+    d, li, p = min(perto)
+    p = p if d == 0 else shift(p, li, linha)
+    return (p, d > 0) if 0.01 < p < 0.99 else (None, False)
+
+
 def lab_registrar(estado, achados, refs, agora):
     lab = estado.setdefault("lab", [])
     idx = {l["k"]: l for l in lab}
@@ -1524,12 +1546,16 @@ def lab_registrar(estado, achados, refs, agora):
         lab.append(l)
         idx[k] = l
     pj = justas_atuais(refs)
+    por_jog = {}
+    for (j, s, li), p in pj.items():
+        por_jog.setdefault((j, s), []).append((li, p))
     for l in lab:  # odd justa no fechamento (CLV): o último valor antes do jogo começar
         t0 = ts(l["inicio"])
         if l["res"] == "pendente" and t0 and t0 > agora:
-            p = pj.get((norm(l["jogador"]), l["stat"], float(l["linha"])))
+            p, est = fechamento(por_jog.get((norm(l["jogador"]), l["stat"])), float(l["linha"]))
             if p:
                 l["justa_fech"] = round(1 / (p if l["lado"] == "Mais de" else 1 - p), 3)
+                l["fech_t"], l["fech_est"] = int(agora), est
     estado["lab"] = [l for l in lab if (ts(l["inicio"]) or agora) > agora - 45 * 86400]
     return pj
 
@@ -1629,7 +1655,7 @@ def noite(t0):
 
 def na_selecao(l):
     """A linha passa no critério atual de "melhores"? (vale também para as linhas antigas do laboratório)"""
-    return bool(l.get("top")) or (l["lado"] == "Menos de" and l["f"] == 3 and l["ev"] >= 0.05 and not l.get("parada"))
+    return bool(l.get("top")) or (not l.get("cort") and l["lado"] == "Menos de" and l["f"] == 3 and l["ev"] >= 0.05 and not l.get("parada"))
 
 
 def unicas(linhas, por_jogador=False):
@@ -1654,6 +1680,98 @@ def resumo_noite(lab):
         out.append(f"{nome}: <b>{w} de {len(f)} bateram ({100 * w / len(f):.0f}%)</b> · precisava de {100 * sum(1 / l['odd'] for l in f) / len(f):.0f}%"
                    f" · {'+' if luc >= 0 else '−'}{br(abs(luc), 1)}u")
     return out
+
+
+# ---------------------------------------------------------------- estudo do método (roda depois de cada noite)
+# Pedido do usuário em 19/12/2026: aprender com as análises e tirar o que dá errado, sem confundir azar com erro.
+# Quem decide é a odd de FECHAMENTO, não o placar: green/red de poucas apostas é quase só sorte, e o fechamento mostra
+# com muito menos apostas se a odd pega era boa. Apostas do mesmo jogo andam juntas, então a incerteza é medida por jogo.
+EST_N, EST_NOITES, EST_Z = 50, 5, 2.6  # mínimo para dar veredito; 2.6 = 99% (são vários grupos olhados toda noite)
+
+
+def grupos_do_estudo(l):
+    o = l["odd"]
+    return ["Mercado: " + l["stat"], "Casa: " + l["casa"],
+            "Odd: " + ("abaixo de 1,80" if o < 1.8 else "de 1,80 a 1,99" if o < 2 else "2,00 ou mais")]
+
+
+def medir(ls):
+    """Vantagem contra o fechamento (clv), com margem de erro por jogo, e quanto do placar foi sorte."""
+    por_jogo, sorte, lucro, esperado, var, w = {}, 0.0, 0.0, 0.0, 0.0, 0
+    for l in ls:
+        p = 1 / l["justa_fech"]
+        por_jogo.setdefault((noite(ts(l["inicio"])), l["jogo"]), []).append(l["odd"] * p - 1)
+        if l["res"] in ("ganhou", "perdeu"):
+            g = l["res"] == "ganhou"
+            w += g
+            lucro += l["odd"] - 1 if g else -1
+            esperado += l["odd"] * p - 1
+            var += l["odd"] ** 2 * p * (1 - p)
+    n = len(ls)
+    if not n:
+        return {"n": 0, "noites": 0, "jogos": 0, "clv": None, "erro": None, "w": 0, "fechadas": 0, "lucro": 0, "esperado": 0, "dp": 0, "veredito": "juntando"}
+    m = sum(map(sum, por_jogo.values())) / n
+    k = len(por_jogo)
+    ep = math.sqrt(k / (k - 1) * sum(sum(x - m for x in v) ** 2 for v in por_jogo.values())) / n if k > 1 else None
+    noites = len({d for d, _ in por_jogo})
+    ver = "juntando"
+    if n >= EST_N and noites >= EST_NOITES and ep is not None:
+        ver = "funciona" if m - EST_Z * ep > 0 else "nao" if m + EST_Z * ep < 0 else "incerto"
+    return {"n": n, "noites": noites, "jogos": k, "clv": round(m, 4), "erro": None if ep is None else round(EST_Z * ep, 4), "w": w,
+            "fechadas": sum(l["res"] in ("ganhou", "perdeu") for l in ls), "lucro": round(lucro, 2), "esperado": round(esperado, 2),
+            "dp": round(math.sqrt(var), 2), "veredito": ver}
+
+
+def base_estudo(lab, agora):
+    """Só fechamento de verdade (medido na última hora antes do jogo), só under, jogo já começado."""
+    return [l for l in lab if l["lado"] == "Menos de" and l.get("justa_fech") and l["res"] != "anulada"
+            and (ts(l["inicio"]) or agora) < agora and (ts(l["inicio"]) - l.get("fech_t", 0)) < 3600]
+
+
+def estudo(lab, agora, cortes=None):
+    b = base_estudo(lab, agora)
+    forte = unicas([l for l in b if l["f"] == 3])
+    geral = {"Seleção das melhores": medir(unicas([l for l in b if na_selecao(l)], True)), "Sinal forte": medir(forte),
+             "Sinal médio e fraco": medir(unicas([l for l in b if l["f"] < 3])), "Todas detectadas": medir(unicas(b))}
+    gr = {}
+    for l in forte:  # o corte é dentro do sinal forte, que é de onde saem os alertas
+        for k in grupos_do_estudo(l):
+            gr.setdefault(k, []).append(l)
+    return {"geral": geral, "grupos": {k: medir(v) for k, v in sorted(gr.items())}, "cortes": cortes or {},
+            "minimo": {"n": EST_N, "noites": EST_NOITES}}
+
+
+def revisar_cortes(est, cortes, dia):
+    """(cortes novos, avisos). No máximo um corte por noite, e o grupo volta sozinho quando deixa de dar prejuízo."""
+    novo, avisos = dict(cortes), []
+    for k in list(novo):
+        g = est["grupos"].get(k)
+        if g and g["clv"] is not None and g["clv"] > 0:
+            del novo[k]
+            avisos.append(f"🔄 Voltou aos alertas: <b>{esc(k)}</b> (a vantagem ficou positiva de novo).")
+    ruins = sorted((g["clv"], k) for k, g in est["grupos"].items() if g["veredito"] == "nao" and k not in novo)
+    if ruins:
+        c, k = ruins[0]
+        novo[k] = {"desde": dia, "clv": c, "n": est["grupos"][k]["n"]}
+        avisos.append(f"✂️ Saiu dos alertas: <b>{esc(k)}</b>. Em {est['grupos'][k]['n']} apostas a odd foi {br(-c * 100, 1)}% pior que a justa, e já não dá para culpar o azar.")
+    return novo, avisos
+
+
+def texto_estudo(lab, est, avisos):
+    """Trecho do relatório: a noite foi sorte ou método, e o que mudou."""
+    out = ["<b>🔬 Estudo do método</b>"]
+    if lab["fechadas"]:
+        dif = lab["lucro"] - lab["esperado"]
+        s = lambda v: f"{'+' if v >= 0 else '−'}{br(abs(v), 1)}u"
+        nome = "dentro do normal" if abs(dif) <= lab["dp"] else "sorte" if dif > 0 else "azar"
+        out.append(f"Sinal forte na noite: {s(lab['lucro'])}, e pelas odds de fechamento o esperado era {s(lab['esperado'])}. Diferença de {s(dif)}: {nome}.")
+    g = est["geral"]["Sinal forte"]
+    if g["veredito"] == "juntando":
+        out.append(f"Acumulado: {g['n']} de {EST_N} apostas e {g['noites']} de {EST_NOITES} noites para o primeiro veredito.")
+    else:
+        out.append(f"Acumulado ({g['n']} apostas): odd {pct(g['clv'])} contra a justa do fechamento. " +
+                   {"funciona": "O método tem vantagem.", "nao": "⚠️ O método NÃO está tendo vantagem: hora de rever tudo.", "incerto": "Ainda não dá para separar de sorte."}[g["veredito"]])
+    return out + (avisos or ["Nenhuma mudança nos alertas hoje."])
 
 
 def relatorio_alertas(cfg, estado, agora, pode_enviar):
@@ -1699,11 +1817,18 @@ def relatorio_alertas(cfg, estado, agora, pode_enviar):
             linhas.append(f"{ic} <b>{esc(a['jogador'])}</b> {a['lado']} {br(a['linha'], 1)} {a['stat']} @{br(a['odd'])} {esc(a['casa'])}"
                           f" · {fez} · {'+' if l_ > 0 else ''}{br(l_ / un, 2)}u{' 📝' if 'tg' + aid in regs else ''}")
         roi = lucro / apostado if apostado else 0
+        est_, cortes, txt_est = None, estado.get("cortes", {}), []
+        try:
+            est_ = estudo(estado.get("lab", []), agora)
+            cortes, av = revisar_cortes(est_, cortes, dia)
+            txt_est = texto_estudo(medir(unicas([l for l in base_estudo(da_noite, agora) if l["f"] == 3])), est_, av) + [""]
+        except Exception as ex:  # noqa: BLE001 - o estudo nunca pode segurar o relatório
+            log("estudo: erro", str(ex)[:150])
         linhas += ["", f"<b>{len(lst)} alerta(s)</b>: {cont.get('ganhou', 0)} ✅ · {cont.get('perdeu', 0)} ❌"
                        + (f" · {len(lst) - cont.get('ganhou', 0) - cont.get('perdeu', 0)} ➖" if len(lst) > cont.get('ganhou', 0) + cont.get('perdeu', 0) else ""),
                    f"Apostando o indicado: <b>{'+' if lucro >= 0 else '−'}R$ {br(abs(lucro))} ({'+' if lucro >= 0 else '−'}{br(abs(lucro) / un, 2)}u)</b> · ROI {pct(roi)}",
                    "📝 = você registrou pelo botão. ➖ = anulada (jogador não jogou) ou devolvida.",
-                   ""] + resumo_noite(da_noite) + ["", "Detalhe de cada linha: aba Análise do site. Um dia sozinho não prova nada: vale o acumulado."]
+                   ""] + resumo_noite(da_noite) + [""] + txt_est + ["Detalhe de cada linha: aba Análise do site. Um dia sozinho não prova nada: vale o acumulado."]
         log(f"relatório {dia}: {len(lst)} alertas, lucro {lucro:.2f}")
         if pode_enviar:
             corpo = linhas
@@ -1714,6 +1839,7 @@ def relatorio_alertas(cfg, estado, agora, pode_enviar):
                 corpo = corpo[:i] + corpo[i + 1:]
             enviar(cfg, "\n".join(corpo))  # se o Telegram falhar, tenta de novo na próxima rodada
         feitos[dia] = agora
+        estado["cortes"] = cortes
     for d in sorted(feitos)[:-15]:
         del feitos[d]
 
