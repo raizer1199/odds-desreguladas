@@ -5,7 +5,7 @@
   "intervalo_seg": 120,
   "max_alertas_por_ciclo": 5,
   "filtro_alertas": {
-    "ev_min_pct": 5,
+    "ev_min_pct": 10,
     "horas_min": 0,
     "horas_max": 12,
     "odd_max": 0,
