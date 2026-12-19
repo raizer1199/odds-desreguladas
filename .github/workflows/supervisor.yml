@@ -1,0 +1,30 @@
+name: supervisor
+# O robô chama este supervisor 3h e 1h antes do primeiro jogo. O agendamento é a reserva para o caso de o robô parar
+# (o GitHub não garante o horário exato dos agendamentos).
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      momento: {description: "3h, 1h ou vazio", default: ""}
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: supervisor-${{ inputs.momento || 'reserva' }}
+jobs:
+  supervisor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir
+        working-directory: robo
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MOMENTO: ${{ inputs.momento }}
+          PYTHONUNBUFFERED: "1"
+        run: python3 supervisor.py

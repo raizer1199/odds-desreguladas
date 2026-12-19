@@ -1344,6 +1344,46 @@ def motivo_fora(x, cfg, cortes=None):
     return ""
 
 
+def primeiro_jogo(estado, agora):
+    """Horário do primeiro jogo da noite, pela agenda da ESPN (não depende das odds). Guarda por 30 min."""
+    s, dia = estado.setdefault("superv", {}), noite(agora)
+    if s.get("dia") != dia:
+        s.clear()
+        s.update(dia=dia, feitos=[], lido=0, t0=None)
+    if agora - s["lido"] > 1800:
+        s["lido"] = agora
+        d = datetime.fromtimestamp(agora - 6 * 3600, BRT).strftime("%Y%m%d")
+        ini = [ts(e["date"]) for e in http_json(ESPN + "scoreboard?dates=" + d).get("events", [])]
+        s["t0"] = min([i for i in ini if i], default=None)
+    return s["t0"]
+
+
+def momento_supervisor(estado, agora):
+    """"3h" ou "1h" quando for a hora de chamar o supervisor (uma vez cada por noite)."""
+    t0 = primeiro_jogo(estado, agora)
+    h = (t0 - agora) / 3600 if t0 else None
+    if h is None:
+        return None
+    for nome, ate, desde in (("3h", 3.0, 1.5), ("1h", 1.0, 0.1)):
+        if desde < h <= ate and nome not in estado["superv"]["feitos"]:
+            return nome
+    return None
+
+
+def chamar_supervisor(estado, agora):
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return
+    m = momento_supervisor(estado, agora)
+    if not m:
+        return
+    req = urllib.request.Request(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/supervisor.yml/dispatches",
+                                 data=json.dumps({"ref": "main", "inputs": {"momento": m}}).encode(), method="POST",
+                                 headers={"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"], "Accept": "application/vnd.github+json", "User-Agent": "odds-bot"})
+    urllib.request.urlopen(req, timeout=20).close()
+    estado["superv"]["feitos"].append(m)
+    log("supervisor chamado:", m)
+
+
 def ciclo(cfg, estado):
     hoje = datetime.now(BRT).strftime("%Y-%m-%d")
     if estado.get("dia") != hoje:
@@ -1427,6 +1467,10 @@ def ciclo(cfg, estado):
     # Pedido do usuário: alerta NUNCA é bloqueado por limite de banca (dia, jogo ou jogador).
     # A gestão só define o valor sugerido; o total registrado no dia vai no alerta como informação.
     estado["usado_dia"] = apostado_hoje(estado)
+    try:
+        chamar_supervisor(estado, agora)
+    except Exception as ex:  # noqa: BLE001
+        log("supervisor: erro ao chamar", str(ex)[:100])
     for pos, x in enumerate(achados, 1):
         chave = f"{x['casa']}|{norm(x['jogador'])}|{x['stat']}|{x['lado']}|{x['linha']}"
         ant = estado["alertados"].get(chave)
