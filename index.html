@@ -357,19 +357,17 @@ function passaFiltro(x){const f=filtro(),h=ts(x.inicio)?(ts(x.inicio)-agora())/3
   if(f.casas[x.casa]===false)return false;if((x.ev||0)*100<f.ev)return false;
   if(h!=null&&(h<f.hmin||h>f.hmax))return false;if(f.omax>0&&x.odd>f.omax)return false;return true;}
 function pgHoje(){
-  const fmin=D.forca_min||3,ok0=D.oportunidades.filter(x=>conta(x.casa).st!=='blk'),ok=ok0.filter(passaFiltro),escond=ok0.length-ok.length,eTop=x=>x.top??(x.f>=fmin),conf0=ok.filter(eTop).map(x=>({...x,ja:jaPeguei(x)})),conf=conf0.filter(x=>!x.ja||x.ja.melhor),jaTem=conf0.length-conf.length,obs=ok.filter(x=>!eTop(x)&&!jaPeguei(x));
+  const fmin=D.forca_min||3,eTop=x=>x.top??(x.f>=fmin),ok0=D.oportunidades.filter(x=>eTop(x)&&conta(x.casa).st!=='blk'),ok=ok0.filter(passaFiltro),escond=ok0.length-ok.length,conf0=ok.map(x=>({...x,ja:jaPeguei(x)})),conf=conf0.filter(x=>!x.ja||x.ja.melhor),jaTem=conf0.length-conf.length;
   const hj=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()),sem=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()-6*86400),pend=apostas.filter(a=>a.res==='pendente');
   const soma=l=>l.reduce((s,a)=>s+lucroAp(a),0),b=bancaAtual();
   let novas=0;conf.forEach(x=>{if(!primeira&&!vistos.has(chave(x)))novas++;});if(novas&&lsG('od_som',true))bip();
-  const html=`<div class="top"><div><h1>Hoje</h1><div class="sub">Odds desreguladas agora. Atualiza sozinho.</div></div>${statusRobo()}</div>
+  const html=`<div class="top"><div><h1>Hoje</h1><div class="sub">As mesmas odds que vão para o seu Telegram. Atualiza sozinho.</div></div>${statusRobo()}</div>
   <div class="kpis"><div><div class="kl">Lucro hoje</div><div class="kv ${soma(hj)>=0?'pos':'neg'}">${brl(soma(hj))}</div><div class="ks">${hj.length} aposta(s) hoje</div></div>
    <div><div class="kl">Semana</div><div class="kv ${soma(sem)>=0?'pos':'neg'}">${brl(soma(sem))}</div><div class="ks">últimos 7 dias</div></div>
    <div><div class="kl">Banca</div><div class="kv">${brl(b)}</div><div class="ks">começou com ${brl(bancaIni())} · unidade ${brl(unid(b))}</div></div>
    <div><div class="kl">Em jogo</div><div class="kv">${pend.length}</div><div class="ks">${brl(pend.reduce((s,a)=>s+(+a.stake||0),0))} esperando resultado</div></div></div>
-  <h2>Odds desreguladas <small>${conf.length} selecionada(s)${jaTem?` · ${jaTem} já na caderneta`:''}${escond?` · ${escond} escondida(s) pelos <a href="#gestao">filtros</a>`:''}</small></h2>
-  ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>${!D.atualizado?'Carregando as odds…':ok0.length?'Nenhuma odd selecionada agora':'Nenhuma odd aberta agora'}</b>${D.atualizado&&!ok0.length?'Os jogos da última rodada já começaram ou as casas ainda não abriram os próximos. ':''}<a href="#linhas">Ver como foram as últimas detectadas</a><br>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.${obs.length?` Há ${obs.length} em observação abaixo, que não passaram na seleção.`:''}</div>`}
-  ${obs.length?`<details class="fold"><summary>Em observação (${obs.length})<small>não passaram na seleção das melhores · não vão para o Telegram</small></summary><div class="box" style="overflow-x:auto"><table><tr><th>Jogador</th><th>Aposta</th><th>Casa</th><th class="n">Ref.</th><th class="n">Casa</th><th class="n">Dif.</th><th>Motivo</th></tr>
-   ${obs.map(x=>`<tr><td><b>${esc(x.jogador)}</b><div class="mut" style="font-size:12px">${esc(x.jogo)} · ${hora(x.inicio)}</div></td><td>${esc(x.lado)} ${ln(x.linha)} ${esc(x.stat)}</td><td>${esc(x.casa)}</td><td class="n">${od(x.justa)}</td><td class="n">${od(x.odd)}</td><td class="n pos">${pc(x.ev)}</td><td class="mut" style="font-size:12px">${esc(x.fora||FORCA[x.f])}${(x.avisos||[]).filter(a=>/contra|discordam|cedo|estimad/.test(a)).map(a=>' · '+esc(a.split(':')[0])).join('')}</td></tr>`).join('')}</table></div></details>`:''}
+  <h2>Odds desreguladas <small>${conf.length} agora${jaTem?` · ${jaTem} já na caderneta`:''}${escond?` · ${escond} escondida(s) pelos <a href="#gestao">filtros</a>`:''}</small></h2>
+  ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>${!D.atualizado?'Carregando as odds…':'Nenhuma odd passou no filtro agora'}</b>${escond?`Há ${escond} escondida(s) pelos seus <a href="#gestao">filtros</a>. `:''}<a href="#linhas">Ver como foram as últimas</a><br>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.</div>`}
   ${stakeBox()}`;
   conf.forEach(x=>vistos.add(chave(x)));lsS('od_vistos',[...vistos].slice(-500));primeira=false;
   return html;}
@@ -563,55 +561,48 @@ function pgDesempenho(){const fe=apostas.filter(a=>a.res!=='pendente').sort((a,b
 function ligarDesempenho(){$('tabsDes').querySelectorAll('button').forEach(b=>b.onclick=()=>{grupoDes=b.dataset.k;render();});}
 
 // ------------------------------------------------------------------ página: Linhas +EV (laboratório)
-// Análise: todas as odds que o robô detectou, apostando 1 unidade em cada, mesmo as que você não pegou.
-let anDia='',anGrp='sel',anTudo=false;
+// Análise: só o nosso grupo (passou no filtro = foi ao Telegram = aparece no site), 1 unidade em cada, mesmo sem você ter pego.
+let anDia='',anTudo=false;
 const noiteTs=l=>(ts(l.inicio)||0)-6*3600,noiteDe=l=>new Date(noiteTs(l)*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'});
 const naSel=l=>l.top||(!l.cort&&l.lado==='Menos de'&&l.f===3&&l.ev>=.05&&!l.parada);  // igual a na_selecao() do robô
 function unicas(ls,porJog){const v=new Map();for(const l of ls.slice().sort((a,b)=>b.ev-a.ev)){const k=noiteDe(l)+nrm(l.jogador)+(porJog?'':'|'+l.stat+l.linha+l.lado);if(!v.has(k))v.set(k,l);}return[...v.values()];}
-const GRUPOS={env:['Enviadas no Telegram',L=>L.filter(l=>l.env)],sel:['Seleção das melhores',L=>unicas(L.filter(naSel),true)],forte:['Sinal forte',L=>unicas(L.filter(l=>l.f===3&&l.lado==='Menos de'))],todas:['Todas detectadas',L=>unicas(L.filter(l=>l.lado==='Menos de'))]};
+const GRUPO_UNICO=1797670800;  // igual a nossas() do robô: de 19/12 em diante vale o que foi enviado; antes, o filtro atual aplicado para trás
+const nossas=L=>{const U=L.filter(l=>l.lado==='Menos de'),nv=l=>(ts(l.inicio)||0)>=GRUPO_UNICO;return [...U.filter(l=>nv(l)&&l.env),...unicas(U.filter(l=>!nv(l)&&naSel(l)),true)];};
 function conta1(ls){const f=ls.filter(l=>/ganhou|perdeu/.test(l.res)),w=f.filter(l=>l.res==='ganhou').length,n=f.length,med=fn=>n?f.reduce((s,l)=>s+fn(l),0)/n:0;
   const c=ls.filter(l=>l.justa_fech>1&&ts(l.inicio)<agora()).map(l=>l.odd/l.justa_fech-1);
   return{f,w,n,luc:f.reduce((s,l)=>s+(l.res==='ganhou'?l.odd-1:-1),0),tx:n?w/n:0,emp:med(l=>1/l.odd),esp:med(l=>1/l.justa),clv:c.length?c.reduce((a,b)=>a+b,0)/c.length:null,nclv:c.length,pend:ls.filter(l=>l.res==='pendente').length,anul:ls.length-n-ls.filter(l=>l.res==='pendente').length};}
 const p0=v=>Math.round(v*100)+'%';
 // Estudo que o robô refaz sozinho: decide pela odd de fechamento, não pelo placar.
-function blocoEstudo(){const e=D.estudo;if(!e)return '';const c=e.cortes||{},mn=e.minimo;
-  const V={juntando:['mut','juntando dados'],funciona:['pos','funciona'],nao:['neg','não funciona'],incerto:['mut','ainda incerto']};
-  const lin=(k,g)=>`<tr><td><b>${esc(k)}</b>${c[k]?`<div class="neg" style="font-size:11.5px">fora dos alertas desde ${esc(c[k].desde)}</div>`:''}</td><td class="n">${g.n}</td><td class="n">${g.clv==null?'—':pc(g.clv)}${g.erro==null?'':`<div class="mut" style="font-size:11px">± ${(g.erro*100).toFixed(1).replace('.',',')}</div>`}</td><td class="n">${g.fechadas?un(g.lucro):'—'}<div class="mut" style="font-size:11px">${g.fechadas?'esperado '+un(g.esperado):''}</div></td><td class="n ${V[g.veredito][0]}">${V[g.veredito][1]}</td></tr>`;
-  const tb=o=>`<div class="box" style="overflow-x:auto"><table><tr><th>Grupo</th><th class="n">Apostas</th><th class="n">Vantagem</th><th class="n">Lucro</th><th class="n">Veredito</th></tr>${Object.entries(o).map(([k,g])=>lin(k,g)).join('')}</table></div>`;
-  return `<h2>Estudo do método <small>o robô refaz depois de cada noite</small></h2>
-  <div class="box"><div style="font-size:13.5px;line-height:1.55"><b>Vantagem</b> é quanto a odd pega era melhor que a justa na hora do jogo. Ela mostra se a escolha foi boa mesmo quando a aposta perde. <b>Esperado</b> é o lucro sem sorte nem azar: a distância até o lucro real foi sorte (ou azar).</div>
-  <div class="mut" style="font-size:12.5px;margin-top:8px">O veredito só sai com ${mn.n} apostas e ${mn.noites} noites. Grupo que comprovadamente dá prejuízo sai dos alertas (um por noite, com aviso no Telegram), continua sendo medido e volta se melhorar. Conta a partir de 19/12, quando o fechamento passou a ser guardado sem falhas.</div></div>
-  ${tb(e.geral)}${Object.keys(e.grupos).length?`<h2>Dentro do sinal forte</h2>${tb(e.grupos)}`:''}`;}
-function pgLinhas(){const L=D.lab||[],dias=[...new Map(L.filter(l=>ts(l.inicio)<agora()).sort((a,b)=>ts(b.inicio)-ts(a.inicio)).map(l=>[noiteDe(l),1])).keys()];
+function blocoEstudo(ck){const e=D.estudo,g=e&&e.geral['Nossas apostas'];if(!g)return '';const c=Object.entries(e.cortes||{}),mn=e.minimo;
+  const v={juntando:[null,`Juntando dados: ${g.n} de ${mn.n} apostas e ${g.noites} de ${mn.noites} noites`],funciona:[true,'O método tem vantagem de verdade'],nao:[false,'O método não está tendo vantagem: hora de rever'],incerto:[null,'Ainda não dá para separar de sorte']}[g.veredito];
+  return `<h2>Veredito do robô <small>refeito depois de cada noite · conta desde 19/12</small></h2><div class="box">${ck(v[0],v[1],g.clv==null?'O primeiro resultado sai depois dos jogos de hoje.':`Odd ${pc(g.clv)} melhor que a justa no início do jogo. Lucro de ${un(g.lucro)}; sem sorte nem azar seria ${un(g.esperado)}.`)}
+  ${c.map(([k,x])=>ck(false,`Fora dos alertas desde ${esc(x.desde)}: ${esc(k)}`,'Dava prejuízo que o azar não explica. Volta sozinho se melhorar.')).join('')}</div>`;}
+function pgLinhas(){const L=nossas(D.lab||[]).filter(l=>ts(l.inicio)<agora()),dias=[...new Map(L.slice().sort((a,b)=>ts(b.inicio)-ts(a.inicio)).map(l=>[noiteDe(l),1])).keys()];
   if(anDia&&!dias.includes(anDia))anDia='';
-  const D1=L.filter(l=>ts(l.inicio)<agora()&&(!anDia||noiteDe(l)===anDia)),r={};for(const k in GRUPOS)r[k]=conta1(GRUPOS[k][1](D1));
-  const s=r.sel,lst=GRUPOS[anGrp][1](D1).sort((a,b)=>ts(b.inicio)-ts(a.inicio)||b.ev-a.ev),vis=anTudo?lst:lst.slice(0,40),tf=r.todas.f;
-  const H=(fn,ordem)=>bars(agrupar(tf,fn,ordem,l=>l.res==='ganhou'?l.odd-1:-1,()=>1,l=>l.ev,un));
+  const lst=L.filter(l=>!anDia||noiteDe(l)===anDia).sort((a,b)=>ts(b.inicio)-ts(a.inicio)||b.ev-a.ev),s=conta1(lst),vis=anTudo?lst:lst.slice(0,40),total=conta1(L).n;
+  const H=(fn,ordem)=>bars(agrupar(s.f,fn,ordem,l=>l.res==='ganhou'?l.odd-1:-1,()=>1,l=>l.ev,un));
   const ck=(ok,a,b)=>`<div style="display:flex;gap:8px;margin-top:8px"><span>${ok==null?'➖':ok?'✅':'⚠️'}</span><div><b>${a}</b><div class="mut" style="font-size:12.5px">${b}</div></div></div>`;
-  const total=conta1(GRUPOS.sel[1](L.filter(l=>ts(l.inicio)<agora()))).n;
-  return `<div class="top"><div><h1>Análise</h1><div class="sub">Todas as odds que o robô detectou, mesmo as que você não pegou. Conta 1 unidade em cada; o resultado entra sozinho depois dos jogos.</div></div></div>
+  const ant=lst.some(l=>(ts(l.inicio)||0)<GRUPO_UNICO);
+  return `<div class="top"><div><h1>Análise</h1><div class="sub">As apostas que passaram no nosso filtro: as mesmas do Telegram e da página Hoje, mesmo as que você não pegou. Conta 1 unidade em cada.</div></div></div>
   <div class="tabs" id="anDias" style="flex-wrap:wrap"><button type="button" data-d="" class="${anDia?'':'on'}">Tudo</button>${dias.slice(0,14).map(d=>`<button type="button" data-d="${d}" class="${anDia===d?'on':''}">${d}</button>`).join('')}</div>
-  <div class="chips">${Object.keys(GRUPOS).map(k=>`<div class="chip"><span class="l">${GRUPOS[k][0]}</span><b>${r[k].n?`${r[k].w} de ${r[k].n}`:'—'}</b><div class="mut" style="font-size:12px">${r[k].n?`${p0(r[k].tx)} bateram · <span class="${r[k].luc>=0?'pos':'neg'}">${un(r[k].luc)}</span>`:'nenhuma fechada'}</div></div>`).join('')}</div>
-  <div class="box"><div class="kl">O método está batendo com o estudo? · seleção das melhores</div>
+  <div class="chips"><div class="chip"><span class="l">Bateram</span><b>${s.n?`${s.w} de ${s.n}`:'—'}</b></div><div class="chip"><span class="l">Acerto</span><b>${s.n?p0(s.tx):'—'}</b></div><div class="chip"><span class="l">Lucro</span><b class="${s.luc>=0?'pos':'neg'}">${un(s.luc)}</b></div></div>
+  ${s.pend||s.anul?`<div class="mut" style="font-size:12.5px;margin-top:8px">${[s.anul&&s.anul+' anulada(s), jogador não jogou',s.pend&&s.pend+' sem resultado ainda'].filter(Boolean).join(' · ')}</div>`:''}
+  ${ant?'<div class="warnbar" style="margin-top:12px">17 e 18/12 mostram como o filtro de hoje teria ido nesses dias. Nem todas chegaram no seu Telegram, porque o filtro era outro e o limite travou os alertas. De 19/12 em diante são exatamente as enviadas.</div>':''}
+  <div class="box" style="margin-top:12px"><div class="kl">O método está batendo com o estudo?</div>
    ${s.n?ck(s.tx>=s.emp,`Acertou ${p0(s.tx)}; precisava de ${p0(s.emp)} para não perder dinheiro`,`Lucro de ${un(s.luc)} em ${s.n} apostas de 1 unidade (${pc(s.luc/s.n)}).`)
     +ck(s.tx>=s.esp-Math.sqrt(s.esp*(1-s.esp)/s.n),`O robô previa acertar ${p0(s.esp)}`,s.tx>=s.esp?'Veio igual ou acima do previsto.':'Veio abaixo do previsto. Em poucas apostas, isso pode ser só azar.')
-    +ck(s.clv==null?null:s.clv>0,s.clv==null?'Sem odd de fechamento ainda':`A odd pega era ${pc(s.clv)} melhor que a justa no início do jogo`,'É a prova mais confiável com poucos dados: se fica positiva, a vantagem era real.')
+    +ck(s.clv==null?null:s.clv>0,s.clv==null?'Sem odd de fechamento ainda':`A odd pega era ${pc(Math.abs(s.clv)).replace('+','')} ${s.clv>=0?'melhor':'pior'} que a justa no início do jogo`,'É a prova mais confiável com poucos dados: se fica positiva, a vantagem era real.')
     :'<div class="mut" style="margin-top:8px">Nenhuma aposta fechada neste período.</div>'}
-   <div class="warnbar" style="margin-top:12px">${total<100?`São só ${total} apostas fechadas na seleção. Ainda dá para ser sorte ou azar; a partir de umas 100 a conclusão começa a valer.`:`${total} apostas fechadas na seleção: já dá para comparar com o previsto.`} A seleção foi escolhida olhando os dados de 17 e 18/12, então esses dois dias favorecem ela. O teste de verdade começa em 19/12.</div></div>
-  <h2>Comparação <small>1 unidade por aposta</small></h2><div class="box" style="overflow-x:auto"><table><tr><th>Grupo</th><th class="n">Bateram</th><th class="n">Acerto</th><th class="n">Precisava</th><th class="n">Lucro</th><th class="n">ROI</th><th class="n">Fechamento</th></tr>
-   ${Object.keys(GRUPOS).map(k=>{const x=r[k];return `<tr><td><b>${GRUPOS[k][0]}</b>${x.pend||x.anul?`<div class="mut" style="font-size:11.5px">${[x.anul&&x.anul+' anulada(s)',x.pend&&x.pend+' sem resultado ainda'].filter(Boolean).join(' · ')}</div>`:''}</td><td class="n">${x.w} de ${x.n}</td><td class="n">${x.n?p0(x.tx):'—'}</td><td class="n mut">${x.n?p0(x.emp):'—'}</td><td class="n ${x.luc>=0?'pos':'neg'}">${un(x.luc)}</td><td class="n ${x.luc>=0?'pos':'neg'}">${x.n?pc(x.luc/x.n):'—'}</td><td class="n">${x.clv==null?'—':pc(x.clv)}</td></tr>`;}).join('')}</table></div>
-  ${blocoEstudo()}
-  <h2>Aposta por aposta</h2><div class="tabs" id="anGrps" style="flex-wrap:wrap">${Object.keys(GRUPOS).map(k=>`<button type="button" data-g="${k}" class="${anGrp===k?'on':''}">${GRUPOS[k][0]}</button>`).join('')}</div>
-  ${vis.length?vis.map(l=>`<div class="apc ${/ganhou|perdeu|anulada|devolvida/.test(l.res)?l.res:''}"><div class="apc-l" style="cursor:default"><div class="apc-t"><b>${esc(l.jogador)}</b> <span>${esc(l.lado)} ${ln(l.linha)} ${esc(l.stat)}</span>${l.valor!=null?` <span class="fez">fez ${l.valor}</span>`:''}<div class="gm">${noiteDe(l)} · ${esc(l.casa)} @${od(l.odd)} · EV ${pc(l.ev)} · ${esc(FORCA[l.f])}${l.env?' · enviada':''}</div></div><div class="apc-r"><span class="res ${/ganhou|perdeu/.test(l.res)?l.res:'pendente'}">${l.res==='pendente'?'sem resultado':esc(l.res)}</span><div class="mono ${l.res==='ganhou'?'pos':l.res==='perdeu'?'neg':'mut'}">${l.res==='ganhou'?un(l.odd-1):l.res==='perdeu'?'-1,00u':'—'}</div></div></div></div>`).join('')+(lst.length>vis.length?`<button class="btn" id="anMais" type="button">Mostrar todas (${lst.length})</button>`:''):'<div class="empty"><b>Nada neste grupo</b>Escolha outro dia ou outro grupo.</div>'}
-  <h2>Onde o método acerta mais <small>todas detectadas</small></h2>
-  <div class="grid2"><div class="box"><div class="kl">Força do sinal</div>${H(l=>FORCA[l.f],['força alta','força média','força baixa'])}</div>
-   <div class="box"><div class="kl">Horas antes do jogo</div>${H(l=>faixaH(l.h),['<1h','1–3h','3–6h','6–12h'])}</div>
-   <div class="box"><div class="kl">EV no alerta</div>${H(l=>faixaEV(l.ev),['4–6%','6–10%','10–15%','15–20%','20%+'])}</div>
-   <div class="box"><div class="kl">Casa parada (referência mexeu, casa não)</div>${H(l=>l.parada?'casa parada':'normal',['casa parada','normal'])}</div>
+   ${total<100?`<div class="mut" style="font-size:12.5px;margin-top:12px">São só ${total} apostas fechadas no total. Ainda pode ser sorte ou azar.</div>`:''}</div>
+  ${blocoEstudo(ck)}
+  <h2>Aposta por aposta</h2>
+  ${vis.length?vis.map(l=>`<div class="apc ${/ganhou|perdeu|anulada|devolvida/.test(l.res)?l.res:''}"><div class="apc-l" style="cursor:default"><div class="apc-t"><b>${esc(l.jogador)}</b> <span>${esc(l.lado)} ${ln(l.linha)} ${esc(l.stat)}</span>${l.valor!=null?` <span class="fez">fez ${l.valor}</span>`:''}<div class="gm">${noiteDe(l)} · ${esc(l.casa)} @${od(l.odd)} · EV ${pc(l.ev)}</div></div><div class="apc-r"><span class="res ${/ganhou|perdeu/.test(l.res)?l.res:'pendente'}">${l.res==='pendente'?'sem resultado':esc(l.res)}</span><div class="mono ${l.res==='ganhou'?'pos':l.res==='perdeu'?'neg':'mut'}">${l.res==='ganhou'?un(l.odd-1):l.res==='perdeu'?'-1,00u':'—'}</div></div></div></div>`).join('')+(lst.length>vis.length?`<button class="btn" id="anMais" type="button">Mostrar todas (${lst.length})</button>`:''):'<div class="empty"><b>Nada neste dia</b>Escolha outro dia.</div>'}
+  <h2>Onde acerta mais</h2>
+  <div class="grid2"><div class="box"><div class="kl">Mercado</div>${H(l=>l.stat)}</div>
    <div class="box"><div class="kl">Casa</div>${H(l=>l.casa)}</div>
-   <div class="box"><div class="kl">Mercado</div>${H(l=>l.stat)}</div></div>`;}
+   <div class="box"><div class="kl">Horas antes do jogo</div>${H(l=>faixaH(l.h),['<1h','1–3h','3–6h','6–12h'])}</div>
+   <div class="box"><div class="kl">EV no alerta</div>${H(l=>faixaEV(l.ev),['4–6%','6–10%','10–15%','15–20%','20%+'])}</div></div>`;}
 function ligarLinhas(){document.querySelectorAll('#anDias button').forEach(b=>b.onclick=()=>{anDia=b.dataset.d;anTudo=false;render();});
-  document.querySelectorAll('#anGrps button').forEach(b=>b.onclick=()=>{anGrp=b.dataset.g;anTudo=false;render();});
   if($('anMais'))$('anMais').onclick=()=>{anTudo=true;render();};}
 
 // ------------------------------------------------------------------ página: Gestão

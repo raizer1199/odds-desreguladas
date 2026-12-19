@@ -1423,6 +1423,7 @@ def ciclo(cfg, estado):
         kj = f"{norm(x['jogador'])}|{x['inicio'][:10]}"
         ja = estado.setdefault("alertado_jog", {}).get(kj)
         if (cfg.get("filtro_alertas") or {}).get("uma_por_jogador") and ja is not None and x["ev"] < ja + 0.03:
+            x["top"], x["fora"] = False, "já tem aposta melhor desse jogador"  # o site mostra só o que vai ao Telegram
             continue  # já foi a melhor aposta desse jogador; outra só se for bem melhor (+3 pontos de vantagem)
         if novos >= int(cfg.get("max_alertas_por_ciclo", 5)):
             break  # as próximas ficam para o ciclo seguinte (sem spam)
@@ -1666,20 +1667,15 @@ def unicas(linhas, por_jogador=False):
     return list(v.values())
 
 
-def resumo_noite(lab):
-    """Linhas do relatório: como foi TUDO o que o robô detectou na noite, e não só o que foi enviado."""
-    un_ = [l for l in lab if l["lado"] == "Menos de"]
-    out = ["<b>📈 Tudo que o robô detectou (1 unidade em cada)</b>"]
-    for nome, g in (("Seleção das melhores", unicas([l for l in un_ if na_selecao(l)], True)), ("Todas as detectadas", unicas(un_))):
-        f = [l for l in g if l.get("res") in ("ganhou", "perdeu")]
-        if not f:
-            out.append(f"{nome}: nenhuma fechada")
-            continue
-        w = sum(l["res"] == "ganhou" for l in f)
-        luc = sum(l["odd"] - 1 if l["res"] == "ganhou" else -1 for l in f)
-        out.append(f"{nome}: <b>{w} de {len(f)} bateram ({100 * w / len(f):.0f}%)</b> · precisava de {100 * sum(1 / l['odd'] for l in f) / len(f):.0f}%"
-                   f" · {'+' if luc >= 0 else '−'}{br(abs(luc), 1)}u")
-    return out
+GRUPO_UNICO = 1797670800  # 19/12/2026 06:00
+
+
+def nossas(lab):
+    """O grupo único (pedido do usuário em 19/12/2026): o que passou no filtro = foi ao Telegram = aparece no site.
+    Antes de 19/12 o filtro era outro e um limite segurou alertas: nesses dias vale o filtro atual aplicado para trás."""
+    lab = [l for l in lab if l["lado"] == "Menos de"]
+    novo = lambda l: (ts(l["inicio"]) or 0) >= GRUPO_UNICO
+    return [l for l in lab if novo(l) and l.get("env")] + unicas([l for l in lab if not novo(l) and na_selecao(l)], True)
 
 
 # ---------------------------------------------------------------- estudo do método (roda depois de cada noite)
@@ -1731,10 +1727,9 @@ def base_estudo(lab, agora):
 def estudo(lab, agora, cortes=None):
     b = base_estudo(lab, agora)
     forte = unicas([l for l in b if l["f"] == 3])
-    geral = {"Seleção das melhores": medir(unicas([l for l in b if na_selecao(l)], True)), "Sinal forte": medir(forte),
-             "Sinal médio e fraco": medir(unicas([l for l in b if l["f"] < 3])), "Todas detectadas": medir(unicas(b))}
+    geral = {"Nossas apostas": medir(nossas(b))}
     gr = {}
-    for l in forte:  # o corte é dentro do sinal forte, que é de onde saem os alertas
+    for l in forte:  # bastidor: mede também os sinais fortes que não foram enviados, para aprender mais rápido e poder voltar atrás
         for k in grupos_do_estudo(l):
             gr.setdefault(k, []).append(l)
     return {"geral": geral, "grupos": {k: medir(v) for k, v in sorted(gr.items())}, "cortes": cortes or {},
@@ -1753,7 +1748,7 @@ def revisar_cortes(est, cortes, dia):
     if ruins:
         c, k = ruins[0]
         novo[k] = {"desde": dia, "clv": c, "n": est["grupos"][k]["n"]}
-        avisos.append(f"✂️ Saiu dos alertas: <b>{esc(k)}</b>. Em {est['grupos'][k]['n']} apostas a odd foi {br(-c * 100, 1)}% pior que a justa, e já não dá para culpar o azar.")
+        avisos.append(f"✂️ Saiu dos alertas: <b>{esc(k)}</b>. Em {est['grupos'][k]['n']} sinais medidos a odd foi {br(-c * 100, 1)}% pior que a justa, e já não dá para culpar o azar.")
     return novo, avisos
 
 
@@ -1764,8 +1759,8 @@ def texto_estudo(lab, est, avisos):
         dif = lab["lucro"] - lab["esperado"]
         s = lambda v: f"{'+' if v >= 0 else '−'}{br(abs(v), 1)}u"
         nome = "dentro do normal" if abs(dif) <= lab["dp"] else "sorte" if dif > 0 else "azar"
-        out.append(f"Sinal forte na noite: {s(lab['lucro'])}, e pelas odds de fechamento o esperado era {s(lab['esperado'])}. Diferença de {s(dif)}: {nome}.")
-    g = est["geral"]["Sinal forte"]
+        out.append(f"Na noite: {s(lab['lucro'])}, e pelas odds de fechamento o esperado era {s(lab['esperado'])}. Diferença de {s(dif)}: {nome}.")
+    g = est["geral"]["Nossas apostas"]
     if g["veredito"] == "juntando":
         out.append(f"Acumulado: {g['n']} de {EST_N} apostas e {g['noites']} de {EST_NOITES} noites para o primeiro veredito.")
     else:
@@ -1821,14 +1816,14 @@ def relatorio_alertas(cfg, estado, agora, pode_enviar):
         try:
             est_ = estudo(estado.get("lab", []), agora)
             cortes, av = revisar_cortes(est_, cortes, dia)
-            txt_est = texto_estudo(medir(unicas([l for l in base_estudo(da_noite, agora) if l["f"] == 3])), est_, av) + [""]
+            txt_est = texto_estudo(medir(nossas(base_estudo(da_noite, agora))), est_, av) + [""]
         except Exception as ex:  # noqa: BLE001 - o estudo nunca pode segurar o relatório
             log("estudo: erro", str(ex)[:150])
         linhas += ["", f"<b>{len(lst)} alerta(s)</b>: {cont.get('ganhou', 0)} ✅ · {cont.get('perdeu', 0)} ❌"
                        + (f" · {len(lst) - cont.get('ganhou', 0) - cont.get('perdeu', 0)} ➖" if len(lst) > cont.get('ganhou', 0) + cont.get('perdeu', 0) else ""),
                    f"Apostando o indicado: <b>{'+' if lucro >= 0 else '−'}R$ {br(abs(lucro))} ({'+' if lucro >= 0 else '−'}{br(abs(lucro) / un, 2)}u)</b> · ROI {pct(roi)}",
                    "📝 = você registrou pelo botão. ➖ = anulada (jogador não jogou) ou devolvida.",
-                   ""] + resumo_noite(da_noite) + [""] + txt_est + ["Detalhe de cada linha: aba Análise do site. Um dia sozinho não prova nada: vale o acumulado."]
+                   ""] + txt_est + ["O acumulado está na aba Análise do site. Um dia sozinho não prova nada."]
         log(f"relatório {dia}: {len(lst)} alertas, lucro {lucro:.2f}")
         if pode_enviar:
             corpo = linhas
