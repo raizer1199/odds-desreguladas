@@ -321,8 +321,10 @@ function jaPeguei(x){const n=nrm(x.jogador),l=apostas.filter(a=>nrm(a.jogador)==
   const linhaMelhor=under?+x.linha>+a.linha:+x.linha<+a.linha,mesmaLinha=+x.linha===+a.linha;
   const melhor=(mesmaLinha&&x.odd>=a.odd*1.05)||(linhaMelhor&&x.odd>=a.odd);
   return {odd:a.odd,linha:a.linha,casa:a.casa,melhor};}
-function cardSinal(x){const st=stakeDe(x),min=x.justa*(1+(x.ev_min||0.04)),k=chave(x),nova=!primeira&&!vistos.has(k);
+function cardSinal(x){const st=stakeDe(x),min=x.odd_min||x.justa*(1+(x.ev_min||0.04)),k=chave(x),nova=!primeira&&!vistos.has(k);
   const tags=[];if(x.parada)tags.push(`<span class="tag hot">🔥 casa parada há ${x.parada.min} min · referência caiu ${(x.parada.queda*100).toFixed(0)}%</span>`);
+  const sg=(D.sinais||[]).find(s=>s.chave===chave(x)&&ts(s.inicio)===ts(x.inicio)),EST={aguardando:'⏳ enviado ao Telegram · aguardando você',confirmada:'✅ você confirmou que apostou',nao_fiz:'❌ você marcou que não fez',expirada:'⌛ sinal expirou',invalidada:'⚠️ odd mudou depois do alerta'};
+  if(sg)tags.push(`<span class="tag${sg.estado==='aguardando'?' hot':''}">${EST[sg.estado]||esc(sg.estado)}${sg.estado==='aguardando'?' · vale até '+new Date(sg.expira_em*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</span>`);
   if(x.desde)tags.push(`<span class="tag">aberta há ${Math.max(1,Math.round((agora()-x.desde)/60))} min</span>`);
   const h=ts(x.inicio)?(ts(x.inicio)-agora())/3600:null;if(h!=null&&h>0&&h<=2)tags.push('<span class="tag hot">últimas 2h: melhor janela</span>');
   if(x.noticia)tags.push(`<span class="tag hot">📰 ${esc(x.noticia.jogador)} fora (há ${x.noticia.min} min)</span>`);
