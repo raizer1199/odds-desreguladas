@@ -1055,7 +1055,7 @@ def mensagem(x, pos, st, banca):
               f"Referência ({fontes}): <b>{br(x['justa'])}</b>",
               f"{esc(x['casa']).upper()}: <b>{br(x['odd'])}</b>" + (f" <i>(odd: {esc(x['origem'])})</i>" if x.get("origem") else ""),
               f"Diferença: <b>{pct(x['ev'])}</b>",
-              f"✅ Aposte se a odd estiver em <b>{br(x.get('odd_min') or x['justa'] * (1 + x['ev_min']))} ou mais</b>"]
+              f"✅ Aposte se a odd estiver em <b>{br(x['justa'] * (1 + x['ev_min']))} ou mais</b>"]
     if x.get("parada"):
         linhas.append(f"Casa parada há {x['parada']['min']} min (referência caiu {x['parada']['queda'] * 100:.0f}%)")
     if x.get("noticia"):
@@ -1115,155 +1115,17 @@ def enviar(cfg, texto, botoes=None):
 # O alerta leva um botão. Ao tocar, a aposta (odd e stake indicadas) vai para a caderneta:
 # fica em estado["apostas_tg"], que é publicada junto com os dados e o site junta na caderneta.
 def enviar_alerta(cfg, texto, botoes):
-    """Envia o alerta; se o Telegram recusar, tenta de novo e por fim manda sem formatação. Nunca derruba a rodada.
-    Devolve o id da mensagem (ou True), ou False se não chegou."""
+    """Envia o alerta; se o Telegram recusar, tenta de novo e por fim manda sem formatação. Nunca derruba a rodada."""
     simples = re.sub(r"<[^>]+>", "", texto).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
     for n, manda in enumerate((lambda: enviar(cfg, texto, botoes), lambda: enviar(cfg, texto, botoes),
-                               lambda: tg(cfg, "sendMessage", {"chat_id": chat_id(cfg), "text": simples, "reply_markup": {"inline_keyboard": botoes}}))):
+                               lambda: tg(cfg, "sendMessage", {"chat_id": chat_id(cfg), "text": simples}))):
         try:
-            r = manda()
-            return ((r or {}).get("result") or {}).get("message_id") or True  # id da mensagem, para mudar os botões depois
+            manda()
+            return True
         except Exception as ex:  # noqa: BLE001
             log(f"telegram: alerta recusado (tentativa {n + 1})", str(ex)[:100])
             time.sleep(2)
     return False
-
-
-# ---------------------------------------------------------------- Modelo B (pedido do usuário em 21/12/2026)
-# O robô identifica, valida, prepara, avisa e acompanha; a aposta é SEMPRE feita e confirmada pela pessoa.
-# Cada alerta vira um "sinal" com estado: aguardando -> confirmada | nao_fiz | expirada | invalidada.
-# Os sinais "aguardando" e ainda válidos formam a fila (fila_execucao.json), lida pelo site e pelo cliente_fila.py do PC.
-VALIDADE_MIN = 30  # um sinal vale por 30 min (ou até o jogo começar); a odd muda rápido
-
-
-def ev_minimo(cfg):
-    return float((cfg.get("filtro_alertas") or {}).get("ev_min_pct", 0)) / 100
-
-
-def odd_minima(justa, x, cfg):
-    """Menor odd que ainda vale: o EV mínimo do filtro (hoje 10%) contra a odd justa de agora."""
-    return round(justa * (1 + max(ev_minimo(cfg), x.get("ev_min", 0))), 2)
-
-
-def chave_linha(x):
-    return f"{x['casa']}|{norm(x['jogador'])}|{x['stat']}|{x['lado']}|{x['linha']}"
-
-
-def criar_sinal(x, aid, st, cfg, agora):
-    t0 = ts(x["inicio"]) or agora + 3600
-    return {"id_sinal": aid, "estado": "aguardando", "casa": x["casa"], "evento": x["jogo"], "inicio": x["inicio"],
-            "url_evento": x.get("link", ""), "onde": x.get("onde", ""), "jogador": x["jogador"], "mercado": x["stat"],
-            "lado": x["lado"], "linha": x["linha"], "selecao": f"{x['jogador']} {x['lado']} {br(x['linha'], 1)} {x['stat']}",
-            "odd": round(x["odd"], 3), "odd_atual": round(x["odd"], 3), "odd_minima": odd_minima(x["justa"], x, cfg),
-            "probabilidade": round(x["p"], 4), "justa": round(x["justa"], 3), "ev": round(x["ev"], 4), "forca": x["f"], "stake": st,
-            "identificado_em": int(agora), "expira_em": int(min(t0, agora + VALIDADE_MIN * 60)), "validado_em": int(agora),
-            "chave": chave_linha(x), "msg_id": None, "motivo": ""}
-
-
-def revalidar_sinais(cfg, estado, todos, status, agora, pode_enviar):
-    """A cada rodada: o sinal continua valendo? Odd atual, EV, mercado aberto, dados disponíveis e prazo."""
-    linhas = {chave_linha(t): t for t in todos}
-    for s in estado.get("sinais", {}).values():
-        if s["estado"] != "aguardando":
-            continue
-        motivo = ""
-        if agora >= s["expira_em"]:
-            motivo = "prazo de validade acabou"
-            novo = "expirada"
-        elif "falhou" in str(status.get(s["casa"], "falhou")):
-            s["disponivel"] = False
-            continue  # sem dados da casa nesta rodada: não dá para revalidar, espera a próxima
-        else:
-            novo = "invalidada"
-            t = linhas.get(s["chave"])
-            s["disponivel"] = bool(t)
-            if not t:
-                continue  # sem a linha nesta rodada (casa ou referência fora do ar): sai da fila até voltar ou expirar
-            else:
-                s["odd_atual"], s["validado_em"] = round(t["odd"], 3), int(agora)
-                s["odd_minima"] = odd_minima(t["justa"], t, cfg)
-                if t["odd"] < s["odd_minima"]:
-                    motivo = f"odd caiu para {br(t['odd'])} (mínimo {br(s['odd_minima'])})"
-        if motivo:
-            s["estado"], s["motivo"], s["fim_em"] = novo, motivo, int(agora)
-            log(f"sinal {s['id_sinal']} {novo}: {motivo}")
-            if pode_enviar and s.get("msg_id"):
-                try:
-                    tg(cfg, "editMessageReplyMarkup", {"chat_id": chat_id(cfg), "message_id": s["msg_id"],
-                                                       "reply_markup": {"inline_keyboard": botoes_sinal(s)}})
-                except Exception as ex:  # noqa: BLE001
-                    log("telegram: não atualizou os botões", str(ex)[:80])
-    for k in [k for k, s in estado.get("sinais", {}).items() if agora - s["identificado_em"] > 4 * 86400]:
-        del estado["sinais"][k]
-
-
-def fila(estado, agora):
-    """Sinais que esperam a sua confirmação e ainda valem (o que o cliente do PC abre)."""
-    campos = ("id_sinal", "casa", "url_evento", "onde", "evento", "inicio", "jogador", "mercado", "lado", "linha", "selecao",
-              "odd", "odd_atual", "odd_minima", "probabilidade", "ev", "stake", "identificado_em", "validado_em", "expira_em")
-    return [{k: s[k] for k in campos} for s in sorted(estado.get("sinais", {}).values(), key=lambda s: s["identificado_em"])
-            if s["estado"] == "aguardando" and s["expira_em"] > agora and s.get("disponivel", True)]
-
-
-def botoes_sinal(s):
-    """Botões conforme o estado do sinal. "Fiz a aposta" continua possível depois de expirar (você pode ter apostado antes)."""
-    abrir = [[{"text": f"👉 Abrir na {s['casa']}", "url": s["url_evento"]}]] if s.get("url_evento", "").startswith("https://") else []
-    fiz = {"text": f"✅ Fiz a aposta · R$ {br(s['stake'])}", "callback_data": f"ap|{s['id_sinal']}"}
-    nao = {"text": "❌ Não fiz", "callback_data": f"nf|{s['id_sinal']}"}
-    e = s["estado"]
-    if e == "aguardando":
-        return abrir + [[fiz, nao]]
-    if e == "confirmada":
-        return [[{"text": "✅ Registrada na caderneta", "callback_data": "ok"}]]
-    if e == "nao_fiz":
-        return [[{"text": "❌ Marcada como não feita", "callback_data": "ok"}]]
-    return [[{"text": "⌛ Expirou · não aposte mais" if e == "expirada" else "⚠️ Odd mudou · não aposte mais", "callback_data": "ok"}],
-            [{"text": "✅ Eu já tinha feito a aposta", "callback_data": f"ap|{s['id_sinal']}"}]]
-
-
-def liquidar_confirmadas(estado, agora):
-    """Fecha sozinho as apostas confirmadas, com o box score da ESPN."""
-    for a in estado.get("apostas_tg", []):
-        t0 = ts(a.get("inicio"))
-        if a.get("res", "pendente") != "pendente" or not t0 or agora - t0 < 2.5 * 3600:
-            continue
-        r = resultado_de(estado, a)
-        if r:
-            a["res"], a["valor"] = r
-            a["fechada_em"] = int(agora)
-
-
-def contas_apostas(ap):
-    """Lucro, total apostado, yield (lucro / apostado) e ROI sobre a banca."""
-    f = [a for a in ap if a.get("res") in ("ganhou", "perdeu", "anulada", "devolvida")]
-    luc = sum(a["stake"] * (a["odd"] - 1) if a["res"] == "ganhou" else -a["stake"] if a["res"] == "perdeu" else 0 for a in f)
-    apost = sum(a["stake"] for a in f if a["res"] in ("ganhou", "perdeu"))
-    return {"n": len(f), "g": sum(a["res"] == "ganhou" for a in f), "r": sum(a["res"] == "perdeu" for a in f),
-            "lucro": luc, "apostado": apost, "yield": luc / apost if apost else 0}
-
-
-def texto_confirmadas(estado, dia, banca):
-    """Trecho do relatório da noite: só o que você confirmou que apostou (sinal enviado não conta como aposta)."""
-    sin = [s for s in estado.get("sinais", {}).values() if noite(ts(s["inicio"]) or 0) == dia]
-    ap = [a for a in estado.get("apostas_tg", []) if noite(ts(a.get("inicio")) or 0) == dia]
-    tudo = contas_apostas(estado.get("apostas_tg", []))
-    c = contas_apostas(ap)
-    out = ["<b>💼 Suas apostas confirmadas</b>"]
-    if sin:
-        e = {k: sum(s["estado"] == k for s in sin) for k in ("confirmada", "nao_fiz", "expirada", "invalidada", "aguardando")}
-        out.append(f"Sinais: {len(sin)} · ✅ fez {e['confirmada']} · ❌ não fez {e['nao_fiz']} · ⌛ expirou {e['expirada'] + e['aguardando']}"
-                   f" · ⚠️ odd mudou {e['invalidada']}")
-    if not ap:
-        out.append("Nenhuma aposta confirmada nesta noite.")
-    else:
-        pend = len(ap) - c["n"]
-        out.append(f"Noite: {c['g']} ✅ · {c['r']} ❌{f' · {pend} sem resultado' if pend else ''} · "
-                   f"<b>{'+' if c['lucro'] >= 0 else '−'}R$ {br(abs(c['lucro']))}</b> · yield {pct(c['yield'])}")
-    if tudo["n"]:
-        out.append(f"Acumulado: {tudo['n']} apostas · {'+' if tudo['lucro'] >= 0 else '−'}R$ {br(abs(tudo['lucro']))} · "
-                   f"yield {pct(tudo['yield'])} · ROI da banca {pct(tudo['lucro'] / banca)}")
-    out.append("Yield = lucro ÷ total apostado. ROI da banca = lucro ÷ R$ " + br(banca) + ".")
-    return out
 
 
 def botoes_alerta(x, aid, st, registrada=False):
@@ -1335,16 +1197,6 @@ def processar_telegram(cfg, estado, espera=0):
         if not q:
             continue
         dado, msg, texto = q.get("data", ""), q.get("message") or {}, "Ok"
-        sin = estado.setdefault("sinais", {}).get(dado[3:]) if dado[:3] in ("ap|", "nf|") else None
-        if dado.startswith("nf|"):
-            if not sin:
-                texto = "Alerta antigo."
-            elif sin["estado"] == "confirmada":
-                texto = "Essa aposta já está na caderneta. Para tirar, apague pelo site."
-            else:
-                sin.update(estado="nao_fiz", fim_em=int(time.time()), motivo="você marcou que não fez")
-                texto = "Ok, marcado como não feito."
-                log("sinal marcado como não feito:", sin["jogador"], sin["mercado"])
         if dado.startswith("ap|"):
             aid = dado[3:]
             x = info.get(aid)
@@ -1355,15 +1207,12 @@ def processar_telegram(cfg, estado, espera=0):
             else:
                 regs.append({**x, "id": "tg" + aid, "criado": int(time.time() * 1000), "res": "pendente", "fech": 0})
                 texto = f"Registrada: R$ {br(x['stake'])} @ {br(x['odd'])} na {x['casa']}"
-                if sin:
-                    sin.update(estado="confirmada", fim_em=int(time.time()), motivo="você confirmou que apostou")
                 log("aposta registrada pelo Telegram:", x["jogador"], x["lado"], x["linha"], x["stat"], x["casa"])
-        if (dado.startswith("ap|") or dado.startswith("nf|")) and msg.get("message_id"):
-            try:
-                tg(cfg, "editMessageReplyMarkup", {"chat_id": msg["chat"]["id"], "message_id": msg["message_id"], "reply_markup": {"inline_keyboard":
-                   botoes_sinal(sin) if sin else botoes_alerta(info.get(dado[3:], {}), dado[3:], 0, any(a["id"] == "tg" + dado[3:] for a in regs))}})
-            except Exception:  # noqa: BLE001
-                pass
+                try:
+                    tg(cfg, "editMessageReplyMarkup", {"chat_id": msg["chat"]["id"], "message_id": msg["message_id"],
+                                                       "reply_markup": {"inline_keyboard": botoes_alerta(x, aid, x["stake"], True)}})
+                except Exception:  # noqa: BLE001
+                    pass
         try:
             tg(cfg, "answerCallbackQuery", {"callback_query_id": q["id"], "text": texto})
         except Exception:  # noqa: BLE001
@@ -1581,7 +1430,6 @@ def ciclo(cfg, estado):
         pj = lab_registrar(estado, achados, pin + fd, agora)
         buscar_resultados(estado, agora)
         lab_liquidar(estado, agora)
-        liquidar_confirmadas(estado, agora)
     except Exception as ex:  # noqa: BLE001
         log("laboratório:", str(ex)[:150])
     visto = estado.setdefault("visto", {})
@@ -1601,7 +1449,6 @@ def ciclo(cfg, estado):
         log("relatório: erro", str(ex)[:150])
     marcar_noticias(achados, estado, agora)
     for x in achados:
-        x["odd_min"] = odd_minima(x["justa"], x, cfg)
         x["fora"] = motivo_fora(x, cfg, estado.get("cortes"))
         x["top"] = not x["fora"]
     tops = {f'{x["casa"]}|{norm(x["jogador"])}|{x["stat"]}|{x["lado"]}|{x["linha"]}|{str(x["inicio"])[:10]}' for x in achados if x["top"]}
@@ -1614,10 +1461,6 @@ def ciclo(cfg, estado):
             l["top"] = True
         if l["k"] in envs:
             l["env"] = True
-    try:
-        revalidar_sinais(cfg, estado, todos, status, agora, bool(cfg.get("telegram_token")) and "COLE" not in cfg["telegram_token"])
-    except Exception as ex:  # noqa: BLE001
-        log("sinais: erro ao revalidar", str(ex)[:150])
     salvar(os.path.join(AQUI, "oportunidades.json"), achados)
     banca = float(cfg["banca"])
     novos = 0
@@ -1649,20 +1492,14 @@ def ciclo(cfg, estado):
             log(f"[sem token, não enviado] {x['casa']} {x['jogador']} {x['lado']} {x['linha']} {x['stat']} @{x['odd']} EV {pct(x['ev'])}")
             continue
         aid = format(int(time.time() * 1000) % 10**10, "x") + format(pos, "x")
-        x["odd_min"] = odd_minima(x["justa"], x, cfg)
-        sinal = criar_sinal(x, aid, st, cfg, agora)
         estado.setdefault("alertas_info", {})[aid] = {
             "t": time.time(), "jogador": x["jogador"], "stat": x["stat"], "lado": x["lado"], "linha": x["linha"],
             "casa": x["casa"], "odd": x["odd"], "stake": st, "inicio": x["inicio"], "jogo": x["jogo"], "link": x.get("link", ""),
             "ev": x["ev"], "justa": x["justa"], "forca": x["f"], "h": round(horas_ate(x["inicio"]) or 0, 1)}
-        msg_id = enviar_alerta(cfg, mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} em apostas registradas"
-                               f"\n\n⏳ <b>AGUARDANDO SUA CONFIRMAÇÃO</b> · vale até {datetime.fromtimestamp(sinal['expira_em'], BRT).strftime('%H:%M')}"
-                               "\nO robô não aposta: você faz a aposta na casa e toca em ✅ ou ❌.", botoes_sinal(sinal))
-        if not msg_id:
+        if not enviar_alerta(cfg, mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} em apostas registradas",
+                             botoes_alerta(x, aid, st)):
             del estado["alertas_info"][aid]  # não chegou: tenta de novo na próxima rodada, sem parar os outros nem o site
             continue
-        sinal["msg_id"] = msg_id if msg_id is not True else None
-        estado.setdefault("sinais", {})[aid] = sinal
         estado["alertados"][chave] = x["odd"]
         estado["alertado_jog"][kj] = max(x["ev"], ja or 0)
         novos += 1
@@ -1698,8 +1535,7 @@ def ciclo(cfg, estado):
     except Exception as ex:  # noqa: BLE001
         est_ = None
         log("estudo: erro", str(ex)[:150])
-    dados = {"atualizado": time.time(), "estudo": est_, "fila": fila(estado, time.time()),
-             "sinais": sorted(estado.get("sinais", {}).values(), key=lambda s: -s["identificado_em"])[:60], "status": status, "oportunidades": achados, "cruzadas": cruz,
+    dados = {"atualizado": time.time(), "estudo": est_, "status": status, "oportunidades": achados, "cruzadas": cruz,
              "cobertura": cobertura(todos),
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
              "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "gestao": GESTAO, "lados": cfg.get("lados") or [], "forca_min": int(cfg.get("alerta_forca_min", 3)),
@@ -2043,16 +1879,11 @@ def relatorio_alertas(cfg, estado, agora, pode_enviar):
             txt_est = texto_estudo(medir(nossas(base_estudo(da_noite, agora))), est_, av) + [""]
         except Exception as ex:  # noqa: BLE001 - o estudo nunca pode segurar o relatório
             log("estudo: erro", str(ex)[:150])
-        try:
-            txt_conf = texto_confirmadas(estado, dia, float(cfg.get("banca", 300))) + [""]
-        except Exception as ex:  # noqa: BLE001
-            txt_conf = []
-            log("relatório: erro nas confirmadas", str(ex)[:120])
         linhas += ["", f"<b>{len(lst)} alerta(s)</b>: {cont.get('ganhou', 0)} ✅ · {cont.get('perdeu', 0)} ❌"
                        + (f" · {len(lst) - cont.get('ganhou', 0) - cont.get('perdeu', 0)} ➖" if len(lst) > cont.get('ganhou', 0) + cont.get('perdeu', 0) else ""),
                    f"Apostando o indicado: <b>{'+' if lucro >= 0 else '−'}R$ {br(abs(lucro))} ({'+' if lucro >= 0 else '−'}{br(abs(lucro) / un, 2)}u)</b> · ROI {pct(roi)}",
                    "📝 = você registrou pelo botão. ➖ = anulada (jogador não jogou) ou devolvida.",
-                   ""] + txt_conf + txt_est + ["O acumulado está na aba Análise do site. Um dia sozinho não prova nada."]
+                   ""] + txt_est + ["O acumulado está na aba Análise do site. Um dia sozinho não prova nada."]
         log(f"relatório {dia}: {len(lst)} alertas, lucro {lucro:.2f}")
         if pode_enviar:
             corpo = linhas
@@ -2107,8 +1938,7 @@ def publicar_github(cfg, dados):
         git("config", "user.name", "odds-bot")
         git("config", "user.email", "odds-bot@users.noreply.github.com")
     salvar(os.path.join(pasta, "dados.json"), dados)
-    salvar(os.path.join(pasta, "fila_execucao.json"), {"atualizado": dados["atualizado"], "sinais": dados.get("fila", [])})
-    git("add", "dados.json", "fila_execucao.json")
+    git("add", "dados.json")
     if os.environ.get("GITHUB_ACTIONS"):
         # no GitHub cada execução começa do zero: o estado (alertas já enviados, odds de abertura) viaja junto
         import shutil
