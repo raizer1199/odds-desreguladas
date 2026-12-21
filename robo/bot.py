@@ -1055,7 +1055,7 @@ def mensagem(x, pos, st, banca):
               f"Referência ({fontes}): <b>{br(x['justa'])}</b>",
               f"{esc(x['casa']).upper()}: <b>{br(x['odd'])}</b>" + (f" <i>(odd: {esc(x['origem'])})</i>" if x.get("origem") else ""),
               f"Diferença: <b>{pct(x['ev'])}</b>",
-              f"✅ Aposte se a odd estiver em <b>{br(x['justa'] * (1 + x['ev_min']))} ou mais</b>"]
+              f"✅ Aposte se a odd estiver em <b>{br(x.get('odd_min') or x['justa'] * (1 + x['ev_min']))} ou mais</b>"]
     if x.get("parada"):
         linhas.append(f"Casa parada há {x['parada']['min']} min (referência caiu {x['parada']['queda'] * 100:.0f}%)")
     if x.get("noticia"):
@@ -1126,6 +1126,12 @@ def enviar_alerta(cfg, texto, botoes):
             log(f"telegram: alerta recusado (tentativa {n + 1})", str(ex)[:100])
             time.sleep(2)
     return False
+
+
+def odd_minima(x, cfg):
+    """Menor odd que ainda vale: o EV mínimo do filtro dos alertas (hoje 10%) contra a odd justa."""
+    ev = max(float((cfg.get("filtro_alertas") or {}).get("ev_min_pct", 0)) / 100, x.get("ev_min", 0))
+    return round(x["justa"] * (1 + ev), 2)
 
 
 def botoes_alerta(x, aid, st, registrada=False):
@@ -1449,6 +1455,7 @@ def ciclo(cfg, estado):
         log("relatório: erro", str(ex)[:150])
     marcar_noticias(achados, estado, agora)
     for x in achados:
+        x["odd_min"] = odd_minima(x, cfg)
         x["fora"] = motivo_fora(x, cfg, estado.get("cortes"))
         x["top"] = not x["fora"]
     tops = {f'{x["casa"]}|{norm(x["jogador"])}|{x["stat"]}|{x["lado"]}|{x["linha"]}|{str(x["inicio"])[:10]}' for x in achados if x["top"]}
