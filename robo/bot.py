@@ -2205,9 +2205,9 @@ def preparar_senha(cfg, estado, sem_token):
         if not estado.get("trancado"):
             estado["trancado"], estado["cofre_sal"] = True, cofre.b64(os.urandom(16))
             avisar_senha(cfg, "🔒 <b>Site protegido com senha</b>\nSuas apostas, lucro e banca agora só abrem com a sua senha. Entre uma vez em cada aparelho.", sem_token)
-    elif (os.environ.get("SITE_SENHA", "").strip() or estado.get("trancado")) and os.environ.get("GITHUB_ACTIONS") and not estado.get("senha_aviso"):
+    elif estado.get("trancado") and os.environ.get("GITHUB_ACTIONS") and not estado.get("senha_aviso"):
         estado["senha_aviso"] = True
-        avisar_senha(cfg, f"⚠️ <b>A senha do site está vazia ou curta demais.</b> Ela precisa de pelo menos {cofre.SENHA_MIN} caracteres.", sem_token)
+        avisar_senha(cfg, "⚠️ <b>A senha do site sumiu do GitHub.</b> Seus dados continuam guardados e trancados, mas o site não abre até você criar a senha de novo.", sem_token)
 
 
 def main():

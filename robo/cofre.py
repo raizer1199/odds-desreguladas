@@ -4,8 +4,7 @@
 Padrões usados: PBKDF2-SHA512 (senha -> chave), AES-256-CTR (OpenSSL) e HMAC-SHA256 (confere se é a senha certa e se ninguém mexeu)."""
 import base64, functools, hashlib, hmac, json, os, subprocess
 
-VOLTAS = 600_000   # deixa lento testar senhas em massa
-SENHA_MIN = 12     # o arquivo é público: senha curta poderia ser descoberta por tentativa
+VOLTAS = 1_500_000  # deixa lento testar senhas em massa (mais voltas porque a senha pode ser curta)
 PRIV_ESTADO = ("apostas_tg", "apostas_apagadas", "alertas_info", "prefs", "usado_dia", "usado_jogo", "usado_jogador", "stake_manual")
 PRIV_DADOS = ("apostas_tg", "apagadas", "prefs", "banca_robo")
 b64 = lambda b: base64.b64encode(b).decode()
@@ -41,8 +40,7 @@ def chave_robo(token):
 
 
 def senha_atual():
-    s = os.environ.get("SITE_SENHA", "").strip()
-    return s if len(s) >= SENHA_MIN else ""
+    return os.environ.get("SITE_SENHA", "").strip()  # qualquer tamanho, por decisão do usuário (22/12/2026)
 
 
 def abrir_estado(estado, token):
