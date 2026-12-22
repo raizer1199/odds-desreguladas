@@ -1502,8 +1502,9 @@ def ciclo(cfg, estado):
         estado.setdefault("alertas_info", {})[aid] = {
             "t": time.time(), "jogador": x["jogador"], "stat": x["stat"], "lado": x["lado"], "linha": x["linha"],
             "casa": x["casa"], "odd": x["odd"], "stake": st, "inicio": x["inicio"], "jogo": x["jogo"], "link": x.get("link", ""),
-            "ev": x["ev"], "justa": x["justa"], "forca": x["f"], "h": round(horas_ate(x["inicio"]) or 0, 1)}
-        if not enviar_alerta(cfg, mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} em apostas registradas",
+            "ev": x["ev"], "justa": x["justa"], "forca": x["f"], "h": round(horas_ate(x["inicio"]) or 0, 1), "antes": ant}
+        subiu = f"🔁 <b>A ODD SUBIU</b> desde o alerta anterior: era {br(ant)}, agora {br(x['odd'])}\n" if ant else ""
+        if not enviar_alerta(cfg, subiu + mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} em apostas registradas",
                              botoes_alerta(x, aid, st)):
             del estado["alertas_info"][aid]  # não chegou: tenta de novo na próxima rodada, sem parar os outros nem o site
             continue
@@ -1548,6 +1549,8 @@ def ciclo(cfg, estado):
              "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "gestao": GESTAO, "lados": cfg.get("lados") or [], "forca_min": int(cfg.get("alerta_forca_min", 3)),
              "bot": nome_do_bot(cfg, estado), "prefs": estado.get("prefs"),
              "lab": estado.get("lab", []), "apostas_tg": estado.get("apostas_tg", []),
+             "enviados": sorted(({"id": k, **v} for k, v in estado.get("alertas_info", {}).items() if time.time() - v["t"] < 36 * 3600),
+                                key=lambda v: -v["t"]),
              # odd atual de cada casa em cada linha: o site compara com a odd que você pegou
              "atuais": [{"j": norm(t["jogador"]), "s": t["stat"], "l": t["linha"], "d": "o" if t["lado"] == "Mais de" else "u",
                          "c": t["casa"], "o": round(t["odd"], 3)} for t in todos],

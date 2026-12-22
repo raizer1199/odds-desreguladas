@@ -356,6 +356,15 @@ let avisoFiltro='';
 function passaFiltro(x){const f=filtro(),h=ts(x.inicio)?(ts(x.inicio)-agora())/3600:null;
   if(f.casas[x.casa]===false)return false;if((x.ev||0)*100<f.ev)return false;
   if(h!=null&&(h<f.hmin||h>f.hmax))return false;if(f.omax>0&&x.odd>f.omax)return false;return true;}
+// Alertas que já foram para o Telegram nesta noite: ficam aqui mesmo depois que a odd cai ou o jogo começa
+function blocoEnviados(){
+  const d0=new Date();if(d0.getHours()<12)d0.setDate(d0.getDate()-1);d0.setHours(12,0,0,0);const ini=d0.getTime()/1000,env=(D.enviados||[]).filter(v=>v.t>=ini);if(!env.length)return '';
+  const agoraOps=new Map(D.oportunidades.map(x=>[chave(x),x])),hm=t=>new Date(t*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  return `<h2>Enviados ao Telegram nesta noite <small>${env.length} alerta(s) · ficam aqui mesmo depois que a odd muda</small></h2>
+  <div class="card" style="overflow-x:auto"><table><tr><th>Hora</th><th>Entrada</th><th>Casa</th><th>Odd do alerta</th><th>Agora</th></tr>${env.map(v=>{
+    const k=`${v.casa}|${nrm(v.jogador)}|${v.stat}|${v.lado}|${v.linha}`,o=agoraOps.get(k),comecou=ts(v.inicio)&&ts(v.inicio)<=agora();
+    const st=comecou?'jogo começou':o?(o.top?`<b class="pos">ainda vale · ${od(o.odd)}</b>`:`odd ${od(o.odd)} · abaixo do mínimo`):'saiu do ar ou odd caiu';
+    return `<tr><td>${hm(v.t)}</td><td><b>${esc(v.jogador)}</b> ${esc(v.lado)} ${String(v.linha).replace('.',',')} ${esc(v.stat)}${v.antes?' <span class="tag">🔁 odd subiu</span>':''}</td><td>${v.link?`<a href="${esc(v.link)}" target="_blank" rel="noopener">${esc(v.casa)}</a>`:esc(v.casa)}</td><td>${od(v.odd)} · EV ${(v.ev*100).toFixed(1).replace('.',',')}%</td><td>${st}</td></tr>`;}).join('')}</table></div>`;}
 function pgHoje(){
   const fmin=D.forca_min||3,eTop=x=>x.top??(x.f>=fmin),ok0=D.oportunidades.filter(x=>eTop(x)&&conta(x.casa).st!=='blk'),ok=ok0.filter(passaFiltro),escond=ok0.length-ok.length,conf0=ok.map(x=>({...x,ja:jaPeguei(x)})),conf=conf0.filter(x=>!x.ja||x.ja.melhor),jaTem=conf0.length-conf.length;
   const hj=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()),sem=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()-6*86400),pend=apostas.filter(a=>a.res==='pendente');
@@ -368,6 +377,7 @@ function pgHoje(){
    <div><div class="kl">Em jogo</div><div class="kv">${pend.length}</div><div class="ks">${brl(pend.reduce((s,a)=>s+(+a.stake||0),0))} esperando resultado</div></div></div>
   <h2>Odds desreguladas <small>${conf.length} agora${jaTem?` · ${jaTem} já na caderneta`:''}${escond?` · ${escond} escondida(s) pelos <a href="#gestao">filtros</a>`:''}</small></h2>
   ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>${!D.atualizado?'Carregando as odds…':'Nenhuma odd passou no filtro agora'}</b>${escond?`Há ${escond} escondida(s) pelos seus <a href="#gestao">filtros</a>. `:''}<a href="#linhas">Ver como foram as últimas</a><br>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.</div>`}
+  ${blocoEnviados()}
   ${stakeBox()}`;
   conf.forEach(x=>vistos.add(chave(x)));lsS('od_vistos',[...vistos].slice(-500));primeira=false;
   return html;}
