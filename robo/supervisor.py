@@ -67,7 +67,7 @@ def texto(momento, problemas, parado, religou, dados, estado, agora):
         fim = ("Já religuei o robô. Ele deve voltar em até 3 minutos." if religou else "Não consegui religar. Me chame no Claude.") if parado else \
               "O robô continua tentando sozinho a cada 1 ou 2 minutos."
         return cab + "⚠️ <b>Achei problema:</b>\n" + "\n".join("• " + x for x in problemas) + "\n" + fim
-    st, hoje = dados["status"], [a for a in estado.get("alertas_info", {}).values() if bot.noite(a["t"]) == bot.noite(agora)]
+    st, hoje = dados["status"], [a for a in dados.get("enviados", []) if bot.noite(a["t"]) == bot.noite(agora)]
     casas = " · ".join(f"{c} {v.split()[0]}" for c, v in st.items() if c not in ("pinnacle", "fanduel", "stake.jp"))
     return (cab + f"✅ <b>Tudo certo para os jogos.</b> O primeiro é em cerca de {momento}.\n"
             f"Referências: Pinnacle {st['pinnacle'].split()[0]} · FanDuel {st['fanduel'].split()[0]} odds\nCasas: {casas} odds\n"

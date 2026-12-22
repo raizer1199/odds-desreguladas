@@ -38,6 +38,7 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          SITE_SENHA: ${{ secrets.SITE_SENHA }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
           MINUTOS: ${{ inputs.minutos || '330' }}

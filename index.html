@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-iE9gwt/qWRdJdxMn3EYtGuY84BDBZjCjiNFMPHTTlxc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-QC3pueJEIEM334uWHzXk6+I86aPGOwWkPmyqbXbGMTc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -20,6 +20,7 @@ nav.side{width:220px;flex:none;background:#0d1626;border-right:1px solid var(--l
 .nav a:hover{background:var(--pn);color:var(--tx)}.nav a.on{background:var(--pn2);color:var(--tx);border-left-color:var(--ac)}
 .nav svg{width:17px;height:17px;flex:none}
 .side .rod{margin-top:auto;border-top:1px solid var(--ln);padding:12px 8px 0;font-size:12px;color:var(--mut)}
+body.trancado #nav{display:none}
 main{flex:1;min-width:0;padding:26px 40px 60px;max-width:1240px}
 h1{font:56px/1 "Space Grotesk";margin:0;letter-spacing:.5px}
 h2{font:24px/1 "Space Grotesk";letter-spacing:.5px;margin:30px 0 12px;display:flex;gap:10px;align-items:baseline}h2 small{font:13px Inter;color:var(--mut)}
@@ -314,10 +315,40 @@ async function baixarDados(fresco){
   if(fresco&&api){try{const r=await fetch(api,{cache:'no-store',headers:{Accept:'application/vnd.github.raw'}});if(r.ok)return await r.json();}catch(e){}}
   const r=await fetch(ESTATICO?ESTATICO.dados+'?t='+Date.now():'/api/dados',{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();}
 window.addEventListener('hashchange',()=>{if(location.hash==='#caderneta')carregar(true);});
+// ------------------------------------------------------------------ senha
+// Suas apostas e a banca chegam criptografadas. A senha vira uma chave aqui no aparelho e nunca é enviada nem guardada; só a chave fica, até você sair.
+const deB64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),paraB64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+let avisoSenha='';
+async function chaveDaSenha(senha,c){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(senha.trim()),'PBKDF2',false,['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-512',salt:deB64(c.sal),iterations:c.voltas},k,512));}
+async function abrirCofre(c,k){const iv=deB64(c.iv),ct=deB64(c.ct),tudo=new Uint8Array(iv.length+ct.length);tudo.set(iv);tudo.set(ct,iv.length);
+  const m=await crypto.subtle.importKey('raw',k.slice(32),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+  if(!await crypto.subtle.verify('HMAC',m,deB64(c.mac),tudo))return null;  // senha errada
+  const a=await crypto.subtle.importKey('raw',k.slice(0,32),'AES-CTR',false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CTR',counter:iv,length:128},a,ct)));}
+async function destrancar(d){if(!d.trancado){lsS('od_tranc',false);return d;}
+  lsS('od_tranc',true);const g=lsG('od_chave',null);if(!g||!d.cofre)return d;
+  const p=await abrirCofre(d.cofre,deB64(g));if(!p){localStorage.removeItem('od_chave');avisoSenha='A senha do site mudou. Entre de novo.';return d;}
+  return {...d,...p,aberto:true};}
+const fechado=()=>(D.trancado||lsG('od_tranc',false))&&!D.aberto;
+function pgSenha(){if(!D.atualizado)return `<div class="empty"><b>Carregando…</b></div>`;
+  return `<div class="box" style="max-width:380px;margin:12vh auto 0"><h1 style="margin-top:0">Entrar</h1><p class="mut">Digite a sua senha para ver suas apostas, lucro e ROI. Neste aparelho, só precisa uma vez.</p>
+  ${D.cofre?`<form id="fSenha"><input type="text" name="username" autocomplete="username" value="sharpedge" hidden><input id="iSenha" type="password" autocomplete="current-password" aria-label="Senha" placeholder="Senha" style="width:100%;font-size:16px;padding:11px 12px;border-radius:9px;border:1px solid var(--ln);background:var(--bg)">
+   <p id="aSenha" class="neg" role="alert" style="min-height:20px;margin:8px 0">${esc(avisoSenha)}</p><button class="btn pri" id="bSenha" type="submit" style="width:100%">Entrar</button></form>`:'<p class="neg">O robô está sem uma senha válida. Seus dados continuam guardados e protegidos.</p>'}</div>`;}
+function ligarSenha(){if(!$('fSenha'))return;$('iSenha').focus();
+  $('fSenha').onsubmit=async e=>{e.preventDefault();const b=$('bSenha'),s=$('iSenha').value;if(!s.trim())return;b.disabled=true;b.textContent='Entrando…';$('aSenha').textContent='';
+    try{const k=await chaveDaSenha(s,D.cofre),p=await abrirCofre(D.cofre,k);
+      if(p){lsS('od_chave',paraB64(k));avisoSenha='';D={...D,...p,aberto:true};juntarTelegram();atualizarApostas();render();return;}
+      $('aSenha').textContent='Senha errada. Confira e tente de novo.';}catch(x){$('aSenha').textContent='Não consegui abrir neste navegador. Atualize a página e tente de novo.';}
+    b.disabled=false;b.textContent='Entrar';$('iSenha').select();};}
+function sair(){if(!confirm(soAqui()?'Há mudanças só neste aparelho que ainda não foram enviadas, e elas serão perdidas. Sair mesmo assim?':'Sair neste aparelho? Para ver suas apostas de novo, será preciso digitar a senha.'))return;
+  for(const k of ['od_chave','od_apostas','od_apagadas','od_banca','od_filtro'])localStorage.removeItem(k);location.reload();}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.sair'))sair();});
+
 async function carregar(fresco){
   try{const novo=await baixarDados(fresco===true||nCarga++%3===0||location.hash==='#caderneta'&&nCarga%2===0);
     if(D.atualizado&&novo.atualizado<D.atualizado)return;  // não volta para uma cópia mais velha
-    D=novo;
+    D=await destrancar(novo);
     {const L=(D.lados&&D.lados.length)?D.lados:['Menos de'];D.oportunidades=(D.oportunidades||[]).filter(x=>L.includes(x.lado));}  // por enquanto só under
     D.lab=D.lab||[];D.resultados=D.resultados||[];D.refs=D.refs||[];juntarTelegram();atualizarApostas();falhou=0;}catch(e){console.warn('dados',e);if(++falhou<4)setTimeout(()=>carregar(true),4000);}
   render(true);
@@ -666,7 +697,7 @@ function pgGestao(){const casas=[...new Set([...Object.keys(D.status||{}).filter
   <div class="box" style="margin-top:16px"><div class="kl">Minhas contas nas casas</div><table style="margin-top:6px"><tr><th>Casa</th><th>Situação</th><th>Stake máxima (se limitada)</th></tr>
    ${casas.map(c=>{const k=conta(c);return `<tr data-c="${esc(c)}"><td><b>${esc(c)}</b></td><td><select class="cs">${[['ok','Normal'],['lim','Limitada'],['blk','Bloqueada (esconder)']].map(([v,t])=>`<option value="${v}"${k.st===v?' selected':''}>${t}</option>`).join('')}</select></td><td><input class="cm" inputmode="decimal" value="${k.max||''}" ${k.st==='lim'?'':'disabled'} placeholder="R$"></td></tr>`;}).join('')}</table></div>
   <div class="box" style="margin-top:16px"><div class="kl">Preferências</div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="gSom" ${lsG('od_som',true)?'checked':''}> Tocar um som quando aparecer odd confirmada (com a página aberta)</label>
-   <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" id="gExp" type="button">Baixar backup das apostas</button><label class="btn" style="cursor:pointer">Restaurar backup<input type="file" id="gImp" accept=".json" hidden></label></div></div>`;}
+   <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px"><button class="btn" id="gExp" type="button">Baixar backup das apostas</button><label class="btn" style="cursor:pointer">Restaurar backup<input type="file" id="gImp" accept=".json" hidden></label>${D.aberto?'<button class="btn sair" type="button">🔒 Sair neste aparelho</button>':''}</div></div>`;}
 function salvarFiltro(f){f.t=Date.now()/1000;lsS('od_filtro',f);const ok=(lsG('od_filtro',{}).t===f.t),cod=codFiltro(f);
   avisoFiltro=(ok?'<b class="pos">✅ Salvo neste aparelho.</b>':'<b class="neg">Este navegador não deixou salvar.</b>')+(D.bot&&cod.length<=64?` Para valer também nos outros aparelhos, toque abaixo e depois em <b>Iniciar</b> no Telegram.<div style="margin-top:8px"><a class="btn pri" href="https://t.me/${esc(D.bot)}?start=${cod}" target="_blank" rel="noopener">Salvar em todos os aparelhos</a></div>`:'');
   render();}
@@ -702,6 +733,8 @@ const PAG={hoje:[pgHoje,ligarHoje],caderneta:[pgCaderneta,ligarCaderneta],desemp
 function render(auto){pagina=(location.hash||'#hoje').slice(1);if(!PAG[pagina])pagina='hoje';
   if(auto&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#main')&&/INPUT|SELECT/.test(document.activeElement.tagName))return;// não atrapalha quem está digitando
   if(auto&&pagina==='gestao'&&$('fEv'))return;// no celular, fechar o teclado tirava o foco e a atualização apagava o que foi digitado
+  document.body.classList.toggle('trancado',fechado());
+  if(fechado()){document.title='SharpEdge';if(auto&&$('fSenha'))return;$('main').innerHTML=pgSenha();ligarSenha();return;}  // sem senha, nada aparece
   const[p,l]=PAG[pagina];$('main').innerHTML=p();if(l)l();
   if(/hoje|caderneta|desempenho/.test(pagina)){const t=$('main').querySelector('.top'),s=blocoSync();if(t&&s)t.insertAdjacentHTML('afterend',s);}
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===pagina));

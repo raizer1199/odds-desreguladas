@@ -13,6 +13,8 @@ Só usa a biblioteca padrão do Python 3.9+.
 import json, math, os, re, socket, sys, time, unicodedata, urllib.request, urllib.parse
 from datetime import datetime, timezone, timedelta
 
+import cofre
+
 
 # ---------------------------------------------------------------- DNS próprio
 # Algumas operadoras não resolvem os nomes de certas casas (ex.: Pinnacle, 1win).
@@ -1270,7 +1272,7 @@ def processar_telegram(cfg, estado, espera=0):
             if str(msg_txt.get("chat", {}).get("id")) == str(cfg.get("telegram_chat_id")):  # só o seu chat
                 try:
                     enviar(cfg, resposta_stake(cfg, estado, msg_txt["text"]))
-                    log("stake.jp: cotação manual recebida:", msg_txt["text"][:80])
+                    log("stake.jp: cotação manual recebida")
                 except Exception as ex:  # noqa: BLE001
                     log("stake.jp: erro no comando", str(ex)[:100])
             continue
@@ -1319,7 +1321,7 @@ def processar_telegram(cfg, estado, espera=0):
             else:
                 regs.append({**x, "id": "tg" + aid, "criado": int(time.time() * 1000), "res": "pendente", "fech": 0})
                 texto = f"Registrada: R$ {br(x['stake'])} @ {br(x['odd'])} na {x['casa']}"
-                log("aposta registrada pelo Telegram:", x["jogador"], x["lado"], x["linha"], x["stat"], x["casa"])
+                log("aposta registrada pelo Telegram")  # sem detalhes: este registro é público
                 try:
                     tg(cfg, "editMessageReplyMarkup", {"chat_id": msg["chat"]["id"], "message_id": msg["message_id"],
                                                        "reply_markup": {"inline_keyboard": botoes_alerta(x, aid, x["stake"], True)}})
@@ -2057,12 +2059,14 @@ def publicar_github(cfg, dados):
         git("remote", "add", "origin", f"https://x-access-token:{tok}@github.com/{repo}.git" if tok else f"https://github.com/{repo}.git")
         git("config", "user.name", "odds-bot")
         git("config", "user.email", "odds-bot@users.noreply.github.com")
+    # apostas, banca e caderneta só saem criptografadas; no PC (sem a senha) elas não vão
+    dados, estado_pub = cofre.preparar(dados, carregar(ESTADO_PATH, {}), cfg.get("telegram_token", ""), bool(os.environ.get("GITHUB_ACTIONS")))
     salvar(os.path.join(pasta, "dados.json"), dados)
     git("add", "dados.json")
     if os.environ.get("GITHUB_ACTIONS"):
         # no GitHub cada execução começa do zero: o estado (alertas já enviados, odds de abertura) viaja junto
         # o arquivo é público: o número do chat do Telegram não vai junto (ele vem dos segredos do GitHub)
-        salvar(os.path.join(pasta, "estado.json"), {k: v for k, v in carregar(ESTADO_PATH, {}).items() if k != "telegram_chat_id"})
+        salvar(os.path.join(pasta, "estado.json"), estado_pub)
         git("add", "estado.json")
     tem_commit = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD"], cwd=pasta, capture_output=True).returncode == 0
     git("commit", "-q", "--allow-empty", "-m", "dados", *(["--amend"] if tem_commit else []))
@@ -2186,6 +2190,26 @@ def diagnostico(cfg):
             log(f"{nome} [{i}] {st} {len(corpo)} bytes")
 
 
+def avisar_senha(cfg, txt, sem_token):
+    if not sem_token:
+        try:
+            enviar(cfg, txt)
+        except Exception as ex:  # noqa: BLE001
+            log("senha: aviso não enviado", str(ex)[:60])
+
+
+def preparar_senha(cfg, estado, sem_token):
+    """Liga o cofre quando o segredo SITE_SENHA existe. A senha nunca é escrita em arquivo, mensagem ou registro."""
+    if cofre.senha_atual():
+        estado.pop("senha_aviso", None)
+        if not estado.get("trancado"):
+            estado["trancado"], estado["cofre_sal"] = True, cofre.b64(os.urandom(16))
+            avisar_senha(cfg, "🔒 <b>Site protegido com senha</b>\nSuas apostas, lucro e banca agora só abrem com a sua senha. Entre uma vez em cada aparelho.", sem_token)
+    elif (os.environ.get("SITE_SENHA", "").strip() or estado.get("trancado")) and os.environ.get("GITHUB_ACTIONS") and not estado.get("senha_aviso"):
+        estado["senha_aviso"] = True
+        avisar_senha(cfg, f"⚠️ <b>A senha do site está vazia ou curta demais.</b> Ela precisa de pelo menos {cofre.SENHA_MIN} caracteres.", sem_token)
+
+
 def main():
     cfg = carregar(CFG_PATH, None)
     if not cfg:
@@ -2211,6 +2235,10 @@ def main():
     if sem_token:
         log("AVISO: sem token do Telegram no config.json. O bot roda e atualiza o painel.html, mas não envia alertas.")
     estado = carregar(ESTADO_PATH, {})
+    if not cofre.abrir_estado(estado, cfg.get("telegram_token", "")):
+        log("cofre: não abriu o estado guardado (o token do Telegram mudou?)")
+        avisar_senha(cfg, "⚠️ <b>Não consegui abrir sua caderneta guardada.</b> O token do robô mudou? Os dados estão preservados. Me chame no Claude.", sem_token)
+    preparar_senha(cfg, estado, sem_token)
     if estado.get("telegram_chat_id") and not cfg.get("telegram_chat_id"):
         cfg["telegram_chat_id"] = estado["telegram_chat_id"]
     # --minutos N: para sozinho depois de N minutos (usado no GitHub Actions)
