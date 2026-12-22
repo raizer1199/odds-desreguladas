@@ -1100,7 +1100,7 @@ def chat_id(cfg):
                  + (" (o bot tem um webhook ligado, que consome as mensagens)" if wh else ""))
     cfg["telegram_chat_id"] = msgs[-1]["chat"]["id"]
     salvar(CFG_PATH, cfg)
-    log("chat do Telegram encontrado e salvo:", cfg["telegram_chat_id"])
+    log("chat do Telegram encontrado e salvo")
     return cfg["telegram_chat_id"]
 
 
@@ -1306,6 +1306,9 @@ def processar_telegram(cfg, estado, espera=0):
         if not q:
             continue
         dado, msg, texto = q.get("data", ""), q.get("message") or {}, "Ok"
+        if str((msg.get("chat") or {}).get("id")) != str(cfg.get("telegram_chat_id")):
+            log("telegram: toque de outro chat ignorado")  # só o seu chat registra aposta
+            continue
         if dado.startswith("ap|"):
             aid = dado[3:]
             x = info.get(aid)
@@ -2058,8 +2061,8 @@ def publicar_github(cfg, dados):
     git("add", "dados.json")
     if os.environ.get("GITHUB_ACTIONS"):
         # no GitHub cada execução começa do zero: o estado (alertas já enviados, odds de abertura) viaja junto
-        import shutil
-        shutil.copy(ESTADO_PATH, os.path.join(pasta, "estado.json"))
+        # o arquivo é público: o número do chat do Telegram não vai junto (ele vem dos segredos do GitHub)
+        salvar(os.path.join(pasta, "estado.json"), {k: v for k, v in carregar(ESTADO_PATH, {}).items() if k != "telegram_chat_id"})
         git("add", "estado.json")
     tem_commit = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD"], cwd=pasta, capture_output=True).returncode == 0
     git("commit", "-q", "--allow-empty", "-m", "dados", *(["--amend"] if tem_commit else []))

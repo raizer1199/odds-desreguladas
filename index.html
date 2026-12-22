@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-iE9gwt/qWRdJdxMn3EYtGuY84BDBZjCjiNFMPHTTlxc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SharpEdge · NBA +EV</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -220,6 +223,12 @@ const nrm=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLo
 const lsG=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}};
 const lsS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 const agora=()=>Date.now()/1000;
+// segurança: só abre link https, e uma aposta (do robô, do navegador ou de um backup) só entra com campos no formato esperado
+const linkOk=u=>{try{return new URL(u).protocol==='https:'?u:'#';}catch(e){return '#';}};
+const RES_OK=['pendente','ganhou','perdeu','anulada','devolvida'];
+const limparAp=l=>(Array.isArray(l)?l:[]).filter(a=>a&&typeof a==='object').map(a=>{const x={...a,id:String(a.id||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,40)};
+  if(!RES_OK.includes(x.res))x.res='pendente';for(const k of ['odd','stake','linha'])x[k]=+x[k]||0;if(x.valor!=null)x.valor=isNaN(+x.valor)?null:+x.valor;
+  for(const k of ['jogador','stat','lado','casa','jogo'])x[k]=String(x[k]??'');return x;}).filter(x=>x.id);
 const STATS=['Pontos','Rebotes','Assistências','Cestas de 3','Pts+Reb+Ast','Pts+Reb','Pts+Ast','Reb+Ast'];
 const STAT_ESPN={'Pontos':['points'],'Rebotes':['rebounds'],'Assistências':['assists'],'Cestas de 3':['threes'],'Pts+Reb+Ast':['points','rebounds','assists'],'Pts+Reb':['points','rebounds'],'Pts+Ast':['points','assists'],'Reb+Ast':['rebounds','assists']};
 const FORCA={3:'força alta',2:'força média',1:'força baixa'};
@@ -230,7 +239,7 @@ let D={oportunidades:[],lab:[],resultados:[],refs:[],status:{},cruzadas:[],perto
 let vistos=new Set(lsG('od_vistos',[])),primeira=true,pagina='hoje',filtroCad='',grupoDes='casa';
 let contas=lsG('od_contas',{});const conta=c=>contas[c]||{st:'ok',max:0};
 // apostas antigas usavam green/red/void
-let apostas=lsG('od_apostas',[]).map(a=>({...a,res:{green:'ganhou',red:'perdeu',void:'anulada'}[a.res]||a.res||'pendente'}));
+let apostas=limparAp(lsG('od_apostas',[]).map(a=>({...a,res:{green:'ganhou',red:'perdeu',void:'anulada'}[a.res]||a.res||'pendente'})));
 const salvarAp=()=>lsS('od_apostas',apostas);
 const bancaIni=()=>+D.banca_robo||+lsG('od_banca',0)||150;  // a banca vem do robô (a mesma do Telegram)
 const lucroAp=a=>a.res==='ganhou'?a.stake*(a.odd-1):a.res==='perdeu'?-a.stake:0;
@@ -277,7 +286,7 @@ function juntarTelegram(){if(!D.apagadas)return;const aqui=new Set(lsG('od_apaga
     l.push(x);}
   for(const a of apostas)if(!of.has(a.id)&&!fora.has(a.id)&&!aqui.has(a.id))l.push(a);
   const resta=[...aqui].filter(i=>of.has(i));if(resta.length!==aqui.size)lsS('od_apagadas',resta);
-  apostas=l;salvarAp();}
+  apostas=limparAp(l);salvarAp();}
 // mudanças feitas neste aparelho que os outros ainda não têm
 function soAqui(){if(!D.apagadas)return null;const of=new Map((D.apostas_tg||[]).map(a=>[a.id,a]));
   const n=apostas.filter(a=>!of.has(a.id)),d=lsG('od_apagadas',[]).filter(i=>of.has(i)),r=apostas.filter(a=>of.has(a.id)&&a.manual&&(a.manual_t||1)>(of.get(a.id).manual_t||0));
@@ -364,7 +373,7 @@ function cardSinal(x){const st=stakeDe(x),min=x.odd_min||x.justa*(1+(x.ev_min||0
      <div><span class="l">Justa</span><b class="o">${od(x.justa)}</b><span class="gm">${fz}</span></div>
      <div><span class="l">Apostar</span>${st?`<b class="o">${brl(st)}</b><span class="gm">${(st/unid()).toFixed(2).replace('.',',')} un. · retorno <b class="pos">${brl(st*x.odd)}</b></span>`:'<span class="gm">sem valor</span>'}</div></div>
    ${hot.length?`<div class="tags">${hot.join('')}</div>`:''}
-   <div class="sig-a">${/^https:\/\//.test(x.link||'')?`<a class="btn pri" href="${esc(x.link)}" target="_blank" rel="noopener">Abrir na ${esc(x.casa)}</a>`:''}<button class="btn reg" type="button">Registrar</button></div>
+   <div class="sig-a">${/^https:\/\//.test(x.link||'')?`<a class="btn pri" href="${esc(linkOk(x.link))}" target="_blank" rel="noopener">Abrir na ${esc(x.casa)}</a>`:''}<button class="btn reg" type="button">Registrar</button></div>
    <div class="hint">✅ Vale apostar com odd de <b>${od(min)} ou mais</b></div>
    ${x.onde||resto.length?`<details class="det"><summary>Onde clicar e detalhes</summary>${x.onde?`<div class="onde">${esc(x.onde)} @${od(x.odd)}</div>`:''}${resto.length?`<div class="tags">${resto.join('')}</div>`:''}</details>`:''}</div>`;}
 const chave=x=>`${x.casa}|${nrm(x.jogador)}|${x.stat}|${x.lado}|${x.linha}`;
@@ -387,7 +396,7 @@ function blocoEnviados(){
   <div class="card" style="overflow-x:auto"><table><tr><th>Hora</th><th>Entrada</th><th>Casa</th><th>Odd do alerta</th><th>Agora</th></tr>${env.map(v=>{
     const k=`${v.casa}|${nrm(v.jogador)}|${v.stat}|${v.lado}|${v.linha}`,o=agoraOps.get(k),comecou=ts(v.inicio)&&ts(v.inicio)<=agora();
     const st=comecou?'jogo começou':o?(o.top?`<b class="pos">ainda vale · ${od(o.odd)}</b>`:`odd ${od(o.odd)} · abaixo do mínimo`):'saiu do ar ou odd caiu';
-    return `<tr><td>${hm(v.t)}</td><td><b>${esc(v.jogador)}</b> ${esc(v.lado)} ${String(v.linha).replace('.',',')} ${esc(v.stat)}${v.antes?' <span class="tag">🔁 odd subiu</span>':''}</td><td>${v.link?`<a href="${esc(v.link)}" target="_blank" rel="noopener">${esc(v.casa)}</a>`:esc(v.casa)}</td><td>${od(v.odd)} · EV ${(v.ev*100).toFixed(1).replace('.',',')}%</td><td>${st}</td></tr>`;}).join('')}</table></div>`;}
+    return `<tr><td>${hm(v.t)}</td><td><b>${esc(v.jogador)}</b> ${esc(v.lado)} ${String(v.linha).replace('.',',')} ${esc(v.stat)}${v.antes?' <span class="tag">🔁 odd subiu</span>':''}</td><td>${v.link?`<a href="${esc(linkOk(v.link))}" target="_blank" rel="noopener">${esc(v.casa)}</a>`:esc(v.casa)}</td><td>${od(v.odd)} · EV ${(v.ev*100).toFixed(1).replace('.',',')}%</td><td>${st}</td></tr>`;}).join('')}</table></div>`;}
 function pgHoje(){
   const fmin=D.forca_min||3,eTop=x=>x.top??(x.f>=fmin),ok0=D.oportunidades.filter(x=>eTop(x)&&conta(x.casa).st!=='blk'),ok=ok0.filter(passaFiltro),escond=ok0.length-ok.length,conf0=ok.map(x=>({...x,ja:jaPeguei(x)})),conf=conf0.filter(x=>!x.ja||x.ja.melhor),jaTem=conf0.length-conf.length;
   const hj=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()),sem=apostas.filter(a=>(a.criado||0)/1000>=hojeIni()-6*86400),pend=apostas.filter(a=>a.res==='pendente');
@@ -481,7 +490,7 @@ function numsAp(a){const ret=(+a.stake||0)*(+a.odd||0),r=a.res;
 const STAT_NOME={'Pontos':['ponto','pontos'],'Rebotes':['rebote','rebotes'],'Assistências':['assistência','assistências'],'Cestas de 3':['cesta de 3','cestas de 3']};
 function vivoHtml(a){return a.res==='pendente'?`<div id="vv-${a.id}">${vivoTxt(a)}</div>`:'';}
 function vivoTxt(a){const v=VIVO[a.id];if(!v)return'';
-  const espn=v.ev?`<a href="https://www.espn.com.br/nba/jogo/_/jogoId/${v.ev}" target="_blank" rel="noopener">ver na ESPN</a>`:'';
+  const espn=v.ev?`<a href="https://www.espn.com.br/nba/jogo/_/jogoId/${encodeURIComponent(v.ev)}" target="_blank" rel="noopener">ver na ESPN</a>`:'';
   const quando=v.st==='pre'?`<span class="lv-tag fim">⏳ ANTES DO JOGO</span> ${esc(v.det)}`:v.st==='in'?`<span class="lv-tag">● AO VIVO</span> ${esc(v.det)}`:'<span class="lv-tag fim">FIM</span>';
   // sem estatística ainda (jogo não começou ou jogador não entrou): conta como 0 e a barra começa vazia
   const nota=v.v!=null?'':v.st==='pre'?'a barra começa a andar quando o jogo começar':v.achou===false&&v.st==='in'?'nome não achado no box score da ESPN ainda · confira pelo link':v.st==='post'?'não entrou em quadra (vira anulada)':'ainda não entrou em quadra · 0 até agora';
@@ -670,7 +679,7 @@ function ligarGestao(){
     salvarFiltro({ev:nv('fEv',0),hmin:nv('fHmin',0),hmax:nv('fHmax',FLT_PAD.hmax),omax:nv('fOmax',0),casas});};
   $('fLimpar').onclick=()=>salvarFiltro({...FLT_PAD,casas:{}});
   $('gExp').onclick=()=>{const el=document.createElement('a');el.href=URL.createObjectURL(new Blob([JSON.stringify({apostas,banca:lsG('od_banca',0),contas},null,1)],{type:'application/json'}));el.download='backup-odds.json';el.click();};
-  $('gImp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(Array.isArray(j.apostas)){apostas=j.apostas;salvarAp();}if(j.banca)lsS('od_banca',j.banca);if(j.contas){contas=j.contas;lsS('od_contas',contas);}render();alert('Backup restaurado.');}catch(err){alert('Arquivo inválido.');}};}
+  $('gImp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(Array.isArray(j.apostas)){apostas=limparAp(j.apostas);salvarAp();}if(j.banca)lsS('od_banca',j.banca);if(j.contas){contas=j.contas;lsS('od_contas',contas);}render();alert('Backup restaurado.');}catch(err){alert('Arquivo inválido.');}};}
 
 // ------------------------------------------------------------------ página: O que é EV
 function pgEV(){return `<div class="top"><div><h1>O que é EV</h1><div class="sub">O básico do método, em 3 minutos.</div></div></div><div class="ev">
