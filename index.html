@@ -268,10 +268,33 @@ function atualizarApostas(){let mud=false;const refs={},cas={};for(const r of D.
 
 // ------------------------------------------------------------------ dados
 // apostas registradas pelo botão "Fiz a aposta" do Telegram entram sozinhas na caderneta
-function juntarTelegram(){const fora=new Set(lsG('od_apagadas',[]));let n=0;
-  for(const a of D.apostas_tg||[]){if(fora.has(a.id)||apostas.some(x=>x.id===a.id))continue;
-    apostas.push({...a,tg:true});n++;}
-  if(n)salvarAp();}
+// A lista do robô é a oficial: vale igual em todos os aparelhos. O que só existe aqui nunca é apagado: aparece no aviso para enviar.
+function juntarTelegram(){if(!D.apagadas)return;const aqui=new Set(lsG('od_apagadas',[])),fora=new Set(D.apagadas),loc=new Map(apostas.map(a=>[a.id,a])),of=new Set(),l=[];
+  for(const a of D.apostas_tg||[]){of.add(a.id);if(aqui.has(a.id))continue;const m=loc.get(a.id);
+    const x={...a,tg:true};
+    if(m){if(m.manual&&(m.manual_t||1)>(a.manual_t||0))Object.assign(x,{res:m.res,manual:true,manual_t:m.manual_t||1,auto:false});  // correção feita aqui e ainda não enviada
+      else if(x.res==='pendente'&&!x.manual&&m.auto)Object.assign(x,{res:m.res,valor:m.valor,auto:true});}  // o site viu o fim do jogo antes do robô
+    l.push(x);}
+  for(const a of apostas)if(!of.has(a.id)&&!fora.has(a.id)&&!aqui.has(a.id))l.push(a);
+  const resta=[...aqui].filter(i=>of.has(i));if(resta.length!==aqui.size)lsS('od_apagadas',resta);
+  apostas=l;salvarAp();}
+// mudanças feitas neste aparelho que os outros ainda não têm
+function soAqui(){if(!D.apagadas)return null;const of=new Map((D.apostas_tg||[]).map(a=>[a.id,a]));
+  const n=apostas.filter(a=>!of.has(a.id)),d=lsG('od_apagadas',[]).filter(i=>of.has(i)),r=apostas.filter(a=>of.has(a.id)&&a.manual&&(a.manual_t||1)>(of.get(a.id).manual_t||0));
+  return n.length+d.length+r.length?{n,d,r}:null;}
+const RES_S=['pendente','ganhou','perdeu','anulada','devolvida'];
+const b64u=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const nulo=(v,c=4)=>v==null||isNaN(v)?null:+(+v).toFixed(c);
+function codSync(p){  // cabe numa mensagem do Telegram: o que sobrar vai na próxima
+  const n=p.n.slice(0,6).map(a=>[a.id,a.criado||0,String(a.jogador||'').slice(0,60),Math.max(0,STATS.indexOf(a.stat)),a.lado==='Mais de'?0:1,+a.linha||0,a.casa||'',+a.odd,+a.stake,Math.round(ts(a.inicio)||0),a.jogo||'',
+    nulo(a.ev),nulo(a.justa,3),nulo(a.forca,0),nulo(a.h,1),nulo(a.fech,3)||0,nulo(a.atual,3),Math.max(0,RES_S.indexOf(a.res)),nulo(a.valor,0),a.manual?(a.manual_t||1):0]);
+  return '/sync '+b64u(JSON.stringify({n,d:p.d.slice(0,20),r:p.r.slice(0,15).map(a=>[a.id,Math.max(0,RES_S.indexOf(a.res)),a.manual_t||1])}));}
+function blocoSync(){const p=soAqui();if(!p||!D.bot)return '';const c=codSync(p),pt=[];
+  if(p.n.length)pt.push(`${p.n.length} aposta(s)`);if(p.d.length)pt.push(`${p.d.length} apagada(s)`);if(p.r.length)pt.push(`${p.r.length} resultado(s) corrigido(s)`);
+  const mais=p.n.length>6||p.d.length>20||p.r.length>15;
+  return `<div class="box" id="syncBox" style="margin:12px 0"><b>⚠️ Só neste aparelho: ${pt.join(' · ')}</b><p class="mut" style="font-size:13px;margin:6px 0 10px">Por isso o lucro aqui fica diferente dos outros. Toque no botão e <b>envie a mensagem</b> que aparece pronta no Telegram. Este aviso some em alguns minutos.${mais?' São muitas: quando o número baixar, envie de novo.':''}</p>
+   <a class="btn pri" href="https://t.me/${esc(D.bot)}?text=${encodeURIComponent(c)}" target="_blank" rel="noopener">Enviar para todos os aparelhos</a> <button class="btn" id="syncCop" type="button" data-c="${esc(c)}">Copiar a mensagem</button></div>`;}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('#syncCop');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.c);b.textContent='Copiada: cole no chat do robô';}catch(x){prompt('Copie e envie no chat do robô:',b.dataset.c);}});
 // O raw.githubusercontent guarda cópia por até 5 min. A API do GitHub entrega a versão atual
 // (limite de 60 consultas/h por aparelho), então é usada ao abrir o site, ao entrar na caderneta e a cada 3 min.
 let nCarga=0,falhou=0;
@@ -540,8 +563,8 @@ function ligarCaderneta(){$('nova').onclick=()=>modalAposta();if(!ligarCaderneta
     const tog=()=>{const ab=tr.classList.toggle('aberta');hd.setAttribute('aria-expanded',ab);hd.querySelector('.seta').textContent=ab?'▾':'▸';
       if(ab){ABERTAS.add(a.id);FECHADAS.delete(a.id);}else{ABERTAS.delete(a.id);FECHADAS.add(a.id);}};
     hd.onclick=tog;hd.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();}};
-    tr.querySelector('.rs').onchange=e=>{a.res=e.target.value;a.manual=true;a.auto=false;salvarAp();render();};
-    tr.querySelector('.del').onclick=()=>{if(confirm('Apagar esta aposta da caderneta?')){if(a.tg)lsS('od_apagadas',[...lsG('od_apagadas',[]),a.id].slice(-500));apostas=apostas.filter(x=>x!==a);salvarAp();render();}};});
+    tr.querySelector('.rs').onchange=e=>{a.res=e.target.value;a.manual=true;a.manual_t=Date.now();a.auto=false;salvarAp();render();};
+    tr.querySelector('.del').onclick=()=>{if(confirm('Apagar esta aposta da caderneta?')){if(a.tg||(D.apostas_tg||[]).some(x=>x.id===a.id))lsS('od_apagadas',[...lsG('od_apagadas',[]),a.id].slice(-500));apostas=apostas.filter(x=>x!==a);salvarAp();render();}};});
   $('csv').onclick=()=>{const cab=['data','jogador','mercado','lado','linha','casa','odd','stake','resultado','lucro','clv'];
     const rows=apostas.map(a=>[new Date(a.criado||0).toISOString().slice(0,16),a.jogador,a.stat,a.lado,a.linha,a.casa,a.odd,a.stake,a.res,lucroAp(a).toFixed(2),clvAp(a)==null?'':clvAp(a).toFixed(4)]);
     const csv=[cab,...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(';')).join('\n');
@@ -671,6 +694,7 @@ function render(auto){pagina=(location.hash||'#hoje').slice(1);if(!PAG[pagina])p
   if(auto&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#main')&&/INPUT|SELECT/.test(document.activeElement.tagName))return;// não atrapalha quem está digitando
   if(auto&&pagina==='gestao'&&$('fEv'))return;// no celular, fechar o teclado tirava o foco e a atualização apagava o que foi digitado
   const[p,l]=PAG[pagina];$('main').innerHTML=p();if(l)l();
+  if(/hoje|caderneta|desempenho/.test(pagina)){const t=$('main').querySelector('.top'),s=blocoSync();if(t&&s)t.insertAdjacentHTML('afterend',s);}
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===pagina));
   const n=(D.oportunidades||[]).filter(x=>x.top??(x.f>=(D.forca_min||3))).length;document.title=(n?`(${n}) `:'')+'SharpEdge';}
 window.addEventListener('hashchange',render);

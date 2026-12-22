@@ -1155,6 +1155,93 @@ def ler_filtros(cod):
     return {"ev": ev, "hmin": hmin, "hmax": hmax, "omax": omax, "casas": [c for c in m.group(5).split("-") if c]}
 
 
+# ---------------------------------------------------------------- caderneta igual em todos os aparelhos
+# A lista oficial é estado["apostas_tg"]. O que foi feito à mão num aparelho (aposta nova, apagada ou resultado corrigido)
+# chega por uma mensagem "/sync <código>" que o site monta e você envia no Telegram.
+STATS_SYNC = ("Pontos", "Rebotes", "Assistências", "Cestas de 3", "Pts+Reb+Ast", "Pts+Reb", "Pts+Ast", "Reb+Ast")
+RES_SYNC = ("pendente", "ganhou", "perdeu", "anulada", "devolvida")
+
+
+def _n(v, lo, hi, nulo=False):
+    if v is None and nulo:
+        return None
+    v = float(v)
+    if not lo <= v <= hi:
+        raise ValueError("número fora da faixa")
+    return v
+
+
+def aplicar_sync(estado, cod):
+    """Aplica o código do site na lista oficial. Repetir o mesmo código não muda nada. Devolve (novas, apagadas, corrigidas, repetidas)."""
+    import base64
+    cod = "".join(cod.split())
+    j = json.loads(base64.urlsafe_b64decode(cod + "=" * (-len(cod) % 4)).decode("utf-8"))
+    idok = lambda i: isinstance(i, str) and re.fullmatch(r"[A-Za-z0-9]{3,24}", i)
+    novas = []
+    for c in j.get("n", []):  # confere tudo antes de mexer na lista
+        i, criado, jog, st, lado, linha, casa, odd, stake_, ini, jogo, ev, justa, forca, h, fech, atual, res, valor, mt = c
+        if not idok(i) or not str(jog).strip():
+            raise ValueError("aposta inválida")
+        novas.append({"id": i, "criado": int(_n(criado, 0, 4e12)), "jogador": str(jog)[:60], "stat": STATS_SYNC[int(_n(st, 0, 7))],
+                      "lado": "Menos de" if lado else "Mais de", "linha": _n(linha, 0, 200), "casa": str(casa)[:30], "odd": _n(odd, 1.001, 1000),
+                      "stake": _n(stake_, 0.01, 1e6), "inicio": datetime.fromtimestamp(_n(ini, 1, 4e9), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if ini else "",
+                      "jogo": str(jogo or "")[:80], "ev": _n(ev, -1, 100, True), "justa": _n(justa, 0, 1000, True), "forca": _n(forca, 0, 9, True),
+                      "h": _n(h, -1e4, 1e4, True), "fech": _n(fech or 0, 0, 1000), "atual": _n(atual, 0, 1000, True), "res": RES_SYNC[int(_n(res, 0, 4))],
+                      "valor": _n(valor, 0, 300, True), "manual_t": _n(mt or 0, 0, 4e12), "manual": bool(mt)})
+    corr = [(i, RES_SYNC[int(_n(r, 0, 4))], _n(t, 1, 4e12)) for i, r, t in j.get("r", []) if idok(i)]
+    regs, fora = estado.setdefault("apostas_tg", []), estado.setdefault("apostas_apagadas", [])
+    n = d = c_ = rep = 0
+    for i in j.get("d", []):
+        if idok(i) and i not in fora:
+            fora.append(i)
+            d += any(a["id"] == i for a in regs)
+    regs[:] = [a for a in regs if a["id"] not in fora]
+    igual = lambda a: (norm(a["jogador"]), a["stat"], a["lado"], float(a["linha"]), a["casa"], round(float(a["odd"]), 2), float(a["stake"]), int(ts(a.get("inicio")) or 0) // 60)
+    for a in novas:
+        if a["id"] in fora or any(x["id"] == a["id"] for x in regs):
+            continue
+        if any(igual(x) == igual(a) for x in regs):  # a mesma aposta digitada em dois aparelhos: fica uma só
+            fora.append(a["id"])
+            rep += 1
+            continue
+        regs.append(a)
+        n += 1
+    for i, r, t in corr:
+        for a in regs:
+            if a["id"] == i and t > (a.get("manual_t") or 0):
+                a.update(res=r, manual=True, manual_t=t)
+                c_ += 1
+    del fora[:-1000]
+    return n, d, c_, rep
+
+
+def cuidar_apostas(estado, todos, pj, agora):
+    """Resultado e odd de fechamento das suas apostas na lista oficial, para não depender do aparelho em que o site foi aberto."""
+    casas = {(t["casa"], norm(t["jogador"]), t["stat"], t["lado"], float(t["linha"])): t["odd"] for t in todos}
+    for a in estado.get("apostas_tg", []):
+        t0 = ts(a.get("inicio"))
+        if not t0:
+            continue
+        nj, linha = norm(a["jogador"]), float(a["linha"])
+        if agora < t0:
+            p, o = pj.get((nj, a["stat"], linha)), casas.get((a["casa"], nj, a["stat"], a["lado"], linha))
+            if p and 0 < p < 1:
+                a["fech"] = round(1 / (p if a["lado"] == "Mais de" else 1 - p), 3)
+            if o:
+                a["atual"] = round(o, 3)
+            continue
+        if not (a.get("fech") or 0) > 1:  # sem fechamento guardado: usa o do laboratório, da mesma linha e casa
+            for l in estado.get("lab", []):
+                if (l.get("justa_fech") and l["casa"] == a["casa"] and l["stat"] == a["stat"] and l["lado"] == a["lado"] and float(l["linha"]) == linha
+                        and norm(l["jogador"]) == nj and abs((ts(l["inicio"]) or 0) - t0) < 4 * 3600):
+                    a["fech"] = l["justa_fech"]
+        if a.get("res", "pendente") == "pendente" and not a.get("manual") and agora - t0 > 1.5 * 3600:
+            r = resultado_de(estado, a)
+            if r:
+                a["res"], a["valor"] = r
+                a["auto"] = True
+
+
 def nome_do_bot(cfg, estado):
     """@ do robô no Telegram, para o site montar o link que salva os filtros."""
     if not estado.get("bot_nome") and cfg.get("telegram_token") and "COLE" not in cfg["telegram_token"]:
@@ -1200,6 +1287,22 @@ def processar_telegram(cfg, estado, espera=0):
                 except Exception as ex:  # noqa: BLE001
                     log("filtros: erro respondendo", str(ex)[:80])
             continue
+        if not q and re.match(r"^/sync\s", str(msg_txt.get("text", ""))):
+            if str(msg_txt.get("chat", {}).get("id")) == str(cfg.get("telegram_chat_id")):  # só o seu chat
+                try:
+                    n_, d_, c_, rep_ = aplicar_sync(estado, msg_txt["text"].split(None, 1)[1])
+                    regs = estado["apostas_tg"]
+                    log(f"caderneta: {n_} novas, {d_} apagadas, {c_} corrigidas, {rep_} repetidas")
+                    resp = (f"✅ <b>Caderneta atualizada</b>\n{n_} aposta(s) nova(s) · {d_} apagada(s) · {c_} resultado(s) corrigido(s)"
+                            + (f" · {rep_} repetida(s) ignorada(s)" if rep_ else "") + "\nEm alguns minutos fica igual em todos os aparelhos.")
+                except Exception as ex:  # noqa: BLE001
+                    log("caderneta: código recusado", str(ex)[:100])
+                    resp = "Não entendi o código da caderneta, e nada foi alterado. Abra o site e toque de novo em \"Enviar para todos os aparelhos\"."
+                try:
+                    enviar(cfg, resp)
+                except Exception as ex:  # noqa: BLE001
+                    log("caderneta: erro respondendo", str(ex)[:80])
+            continue
         if not q:
             continue
         dado, msg, texto = q.get("data", ""), q.get("message") or {}, "Ok"
@@ -1223,7 +1326,7 @@ def processar_telegram(cfg, estado, espera=0):
             tg(cfg, "answerCallbackQuery", {"callback_query_id": q["id"], "text": texto})
         except Exception:  # noqa: BLE001
             pass  # toque antigo: o Telegram não aceita mais resposta
-    estado["apostas_tg"] = regs[-300:]
+    estado["apostas_tg"] = regs[-3000:]  # é a caderneta oficial: cortar cedo mudaria o lucro total
     agora = time.time()
     for k in [k for k, v in info.items() if agora - v.get("t", 0) > 72 * 3600]:  # guarda até sair o relatório
         del info[k]
@@ -1543,7 +1646,11 @@ def ciclo(cfg, estado):
     except Exception as ex:  # noqa: BLE001
         est_ = None
         log("estudo: erro", str(ex)[:150])
-    dados = {"atualizado": time.time(), "estudo": est_, "status": status, "oportunidades": achados, "cruzadas": cruz,
+    try:
+        cuidar_apostas(estado, todos, pj, agora)
+    except Exception as ex:  # noqa: BLE001
+        log("caderneta: erro ao atualizar", str(ex)[:120])
+    dados = {"atualizado": time.time(), "estudo": est_, "apagadas": estado.get("apostas_apagadas", []), "status": status, "oportunidades": achados, "cruzadas": cruz,
              "cobertura": cobertura(todos),
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
              "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "gestao": GESTAO, "lados": cfg.get("lados") or [], "forca_min": int(cfg.get("alerta_forca_min", 3)),
@@ -1638,7 +1745,7 @@ def buscar_resultados(estado, agora):
         return
     estado["res_checado"] = agora
     datas = {time.strftime("%Y%m%d", time.gmtime(agora - 5 * 3600 - d * 86400)) for d in (0, 1)}
-    for l in estado.get("lab", []) + list(estado.get("alertas_info", {}).values()):
+    for l in estado.get("lab", []) + list(estado.get("alertas_info", {}).values()) + [a for a in estado.get("apostas_tg", []) if agora - (ts(a.get("inicio")) or 0) < 9 * 86400]:
         t0 = ts(l.get("inicio"))
         if l.get("res", "pendente") == "pendente" and t0 and agora - t0 > 2.5 * 3600:
             datas.add(time.strftime("%Y%m%d", time.gmtime(t0 - 5 * 3600)))
