@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-QC3pueJEIEM334uWHzXk6+I86aPGOwWkPmyqbXbGMTc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-ZNUjmCrhh63ZZtQRmjpcvHUy2VjNtcZkCQDOligAt20='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -241,7 +241,7 @@ let vistos=new Set(lsG('od_vistos',[])),primeira=true,pagina='hoje',filtroCad=''
 let contas=lsG('od_contas',{});const conta=c=>contas[c]||{st:'ok',max:0};
 // apostas antigas usavam green/red/void
 let apostas=limparAp(lsG('od_apostas',[]).map(a=>({...a,res:{green:'ganhou',red:'perdeu',void:'anulada'}[a.res]||a.res||'pendente'})));
-const salvarAp=()=>lsS('od_apostas',apostas);
+const salvarAp=()=>{lsS('od_apostas',apostas);setTimeout(sincronizar,300);};
 const bancaIni=()=>+D.banca_robo||+lsG('od_banca',0)||150;  // a banca vem do robô (a mesma do Telegram)
 const lucroAp=a=>a.res==='ganhou'?a.stake*(a.odd-1):a.res==='perdeu'?-a.stake:0;
 const bancaAtual=()=>bancaIni()+apostas.reduce((s,a)=>s+lucroAp(a),0);
@@ -290,16 +290,44 @@ function juntarTelegram(){if(!D.apagadas)return;const aqui=new Set(lsG('od_apaga
   apostas=limparAp(l);salvarAp();}
 // mudanças feitas neste aparelho que os outros ainda não têm
 function soAqui(){if(!D.apagadas)return null;const of=new Map((D.apostas_tg||[]).map(a=>[a.id,a]));
-  const n=apostas.filter(a=>!of.has(a.id)),d=lsG('od_apagadas',[]).filter(i=>of.has(i)),r=apostas.filter(a=>of.has(a.id)&&a.manual&&(a.manual_t||1)>(of.get(a.id).manual_t||0));
+  const n=apostas.filter(a=>!of.has(a.id)&&a.odd>1.001&&a.stake>=.01&&/^[A-Za-z0-9]{3,24}$/.test(a.id)),d=lsG('od_apagadas',[]).filter(i=>of.has(i)),r=apostas.filter(a=>of.has(a.id)&&a.manual&&(a.manual_t||1)>(of.get(a.id).manual_t||0));
   return n.length+d.length+r.length?{n,d,r}:null;}
 const RES_S=['pendente','ganhou','perdeu','anulada','devolvida'];
 const b64u=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const nulo=(v,c=4)=>v==null||isNaN(v)?null:+(+v).toFixed(c);
-function codSync(p){  // cabe numa mensagem do Telegram: o que sobrar vai na próxima
+function codSync(p){return '/sync '+b64u(JSON.stringify(objSync(p)));}
+function objSync(p){  // cabe numa mensagem: o que sobrar vai na próxima
   const n=p.n.slice(0,6).map(a=>[a.id,a.criado||0,String(a.jogador||'').slice(0,60),Math.max(0,STATS.indexOf(a.stat)),a.lado==='Mais de'?0:1,+a.linha||0,a.casa||'',+a.odd,+a.stake,Math.round(ts(a.inicio)||0),a.jogo||'',
     nulo(a.ev),nulo(a.justa,3),nulo(a.forca,0),nulo(a.h,1),nulo(a.fech,3)||0,nulo(a.atual,3),Math.max(0,RES_S.indexOf(a.res)),nulo(a.valor,0),a.manual?(a.manual_t||1):0]);
-  return '/sync '+b64u(JSON.stringify({n,d:p.d.slice(0,20),r:p.r.slice(0,15).map(a=>[a.id,Math.max(0,RES_S.indexOf(a.res)),a.manual_t||1])}));}
-function blocoSync(){const p=soAqui();if(!p||!D.bot)return '';const c=codSync(p),pt=[];
+  return {n,d:p.d.slice(0,20),r:p.r.slice(0,15).map(a=>[a.id,Math.max(0,RES_S.indexOf(a.res)),a.manual_t||1])};}
+// ------------------------------------------------------------------ envio automático entre aparelhos
+// Quem entrou com a senha recebe junto o acesso à caixa de recados (repositório privado). Cada mudança vai para lá na hora;
+// os outros aparelhos leem a cada minuto e o robô guarda na caderneta oficial.
+let enviando=false,falhaEnvio=0;
+const canal=()=>D.aberto&&D.canal&&D.canal.token?D.canal:null;
+async function recados(c,q,op){const r=await fetch(`${c.api||'https://api.github.com'}/repos/${c.repo}/issues/1/comments${q}`,{cache:'no-store',...op,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+c.token}});
+  if(!r.ok)throw new Error('recados '+r.status);return r.json();}
+function aplicarRecado(d,j){const L=d.apostas_tg=d.apostas_tg||[],fora=d.apagadas=d.apagadas||[];
+  for(const i of j.d||[]){if(!fora.includes(i))fora.push(i);}
+  for(const c of j.n||[]){const[id,criado,jogador,s,la,linha,casa,odd,stake,ini,jogo,ev,justa,forca,h,fech,atual,r,valor,mt]=c;if(fora.includes(id)||L.some(a=>a.id===id))continue;
+    L.push({id,criado,jogador,stat:STATS[s],lado:la?'Menos de':'Mais de',linha,casa,odd,stake,inicio:ini?new Date(ini*1000).toISOString():'',jogo,ev,justa,forca,h,fech,atual,res:RES_S[r],valor,manual_t:mt,manual:!!mt});}
+  for(const[i,r,t]of j.r||[]){const a=L.find(x=>x.id===i);if(a&&t>(a.manual_t||0))Object.assign(a,{res:RES_S[r],manual:true,manual_t:t});}
+  d.apostas_tg=L.filter(a=>!fora.includes(a.id));
+  if(j.f&&j.f[1]>((d.prefs||{}).t||0)){const m=/^f_(\d+)_(\d+)_(\d+)_(\d+)_([a-z0-9-]*)$/.exec(j.f[0]);if(m)d.prefs={ev:m[1]/100,hmin:m[2]/100,hmax:m[3]/100,omax:m[4]/100,casas:m[5].split('-').filter(Boolean),t:j.f[1]};}
+  if(j.c&&j.c[1]>((d.contas||{}).t||0))d.contas={v:j.c[0],t:j.c[1]};}
+async function lerRecados(d){const c=d.aberto&&d.canal;if(!c||!c.token)return;const desde=new Date((d.atualizado-900)*1000).toISOString().slice(0,19)+'Z';
+  try{for(let p=1;p<=5;p++){const l=await recados(c,`?per_page=100&page=${p}&since=${desde}`);for(const m of l){try{aplicarRecado(d,JSON.parse(m.body));}catch(e){}}if(l.length<100)break;}}catch(e){console.warn(e.message);}}
+function porEnviar(){const p=soAqui(),o=p?objSync(p):{},f=lsG('od_filtro',{}),ct=lsG('od_contas_t',Object.keys(contas).length?1:0);
+  if(f.t&&f.t>((D.prefs||{}).t||0))o.f=[codFiltro({...FLT_PAD,...f}),f.t];
+  if(ct>((D.contas||{}).t||0))o.c=[contas,ct];
+  return Object.keys(o).length?o:null;}
+async function sincronizar(){const c=canal();if(!c||enviando||Date.now()-falhaEnvio<50000)return;enviando=true;let foi=false,ant='';
+  try{for(let i=0;i<40;i++){const o=porEnviar(),t=JSON.stringify(o);if(!o||t===ant)break;ant=t;await recados(c,'',{method:'POST',body:JSON.stringify({body:JSON.stringify(o)})});aplicarRecado(D,o);foi=true;falhaEnvio=0;}}
+  catch(e){falhaEnvio=Date.now();foi=true;console.warn(e.message);}
+  enviando=false;if(foi){juntarTelegram();render(true);}}
+function blocoSync(){const p=soAqui();if(!p||!D.bot)return '';
+  if(canal()&&!falhaEnvio)return '<div class="mut" style="font-size:13px;margin:6px 0">🔄 Enviando para os seus outros aparelhos…</div>';
+ const c=codSync(p),pt=[];
   if(p.n.length)pt.push(`${p.n.length} aposta(s)`);if(p.d.length)pt.push(`${p.d.length} apagada(s)`);if(p.r.length)pt.push(`${p.r.length} resultado(s) corrigido(s)`);
   const mais=p.n.length>6||p.d.length>20||p.r.length>15;
   return `<div class="box" id="syncBox" style="margin:12px 0"><b>⚠️ Só neste aparelho: ${pt.join(' · ')}</b><p class="mut" style="font-size:13px;margin:6px 0 10px">Por isso o lucro aqui fica diferente dos outros. Toque no botão e <b>envie a mensagem</b> que aparece pronta no Telegram. Este aviso some em alguns minutos.${mais?' São muitas: quando o número baixar, envie de novo.':''}</p>
@@ -338,17 +366,18 @@ function pgSenha(){if(!D.atualizado)return `<div class="empty"><b>Carregando…<
 function ligarSenha(){if(!$('fSenha'))return;$('iSenha').focus();
   $('fSenha').onsubmit=async e=>{e.preventDefault();const b=$('bSenha'),s=$('iSenha').value;if(!s.trim())return;b.disabled=true;b.textContent='Entrando…';$('aSenha').textContent='';
     try{const k=await chaveDaSenha(s,D.cofre),p=await abrirCofre(D.cofre,k);
-      if(p){lsS('od_chave',paraB64(k));avisoSenha='';D={...D,...p,aberto:true};juntarTelegram();atualizarApostas();render();return;}
+      if(p){lsS('od_chave',paraB64(k));avisoSenha='';D={...D,...p,aberto:true};juntarTelegram();atualizarApostas();render();carregar(true);return;}
       $('aSenha').textContent='Senha errada. Confira e tente de novo.';}catch(x){$('aSenha').textContent='Não consegui abrir neste navegador. Atualize a página e tente de novo.';}
     b.disabled=false;b.textContent='Entrar';$('iSenha').select();};}
 function sair(){if(!confirm(soAqui()?'Há mudanças só neste aparelho que ainda não foram enviadas, e elas serão perdidas. Sair mesmo assim?':'Sair neste aparelho? Para ver suas apostas de novo, será preciso digitar a senha.'))return;
-  for(const k of ['od_chave','od_apostas','od_apagadas','od_banca','od_filtro'])localStorage.removeItem(k);location.reload();}
+  for(const k of ['od_chave','od_apostas','od_apagadas','od_banca','od_filtro','od_contas','od_contas_t'])localStorage.removeItem(k);location.reload();}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.sair'))sair();});
 
 async function carregar(fresco){
   try{const novo=await baixarDados(fresco===true||nCarga++%3===0||location.hash==='#caderneta'&&nCarga%2===0);
-    if(D.atualizado&&novo.atualizado<D.atualizado)return;  // não volta para uma cópia mais velha
-    D=await destrancar(novo);
+    const nv=D.atualizado&&novo.atualizado<D.atualizado?D:await destrancar(novo);  // não volta para uma cópia mais velha
+    await lerRecados(nv);D=nv;
+    if(D.contas&&D.contas.t>lsG('od_contas_t',0)){contas=D.contas.v;lsS('od_contas',contas);lsS('od_contas_t',D.contas.t);}
     {const L=(D.lados&&D.lados.length)?D.lados:['Menos de'];D.oportunidades=(D.oportunidades||[]).filter(x=>L.includes(x.lado));}  // por enquanto só under
     D.lab=D.lab||[];D.resultados=D.resultados||[];D.refs=D.refs||[];juntarTelegram();atualizarApostas();falhou=0;}catch(e){console.warn('dados',e);if(++falhou<4)setTimeout(()=>carregar(true),4000);}
   render(true);
@@ -698,12 +727,13 @@ function pgGestao(){const casas=[...new Set([...Object.keys(D.status||{}).filter
    ${casas.map(c=>{const k=conta(c);return `<tr data-c="${esc(c)}"><td><b>${esc(c)}</b></td><td><select class="cs">${[['ok','Normal'],['lim','Limitada'],['blk','Bloqueada (esconder)']].map(([v,t])=>`<option value="${v}"${k.st===v?' selected':''}>${t}</option>`).join('')}</select></td><td><input class="cm" inputmode="decimal" value="${k.max||''}" ${k.st==='lim'?'':'disabled'} placeholder="R$"></td></tr>`;}).join('')}</table></div>
   <div class="box" style="margin-top:16px"><div class="kl">Preferências</div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="gSom" ${lsG('od_som',true)?'checked':''}> Tocar um som quando aparecer odd confirmada (com a página aberta)</label>
    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px"><button class="btn" id="gExp" type="button">Baixar backup das apostas</button><label class="btn" style="cursor:pointer">Restaurar backup<input type="file" id="gImp" accept=".json" hidden></label>${D.aberto?'<button class="btn sair" type="button">🔒 Sair neste aparelho</button>':''}</div></div>`;}
-function salvarFiltro(f){f.t=Date.now()/1000;lsS('od_filtro',f);const ok=(lsG('od_filtro',{}).t===f.t),cod=codFiltro(f);
-  avisoFiltro=(ok?'<b class="pos">✅ Salvo neste aparelho.</b>':'<b class="neg">Este navegador não deixou salvar.</b>')+(D.bot&&cod.length<=64?` Para valer também nos outros aparelhos, toque abaixo e depois em <b>Iniciar</b> no Telegram.<div style="margin-top:8px"><a class="btn pri" href="https://t.me/${esc(D.bot)}?start=${cod}" target="_blank" rel="noopener">Salvar em todos os aparelhos</a></div>`:'');
+function salvarContas(){lsS('od_contas',contas);lsS('od_contas_t',Date.now());sincronizar();}
+function salvarFiltro(f){f.t=Date.now()/1000;lsS('od_filtro',f);setTimeout(sincronizar,100);const ok=(lsG('od_filtro',{}).t===f.t),cod=codFiltro(f);
+  avisoFiltro=(ok?'<b class="pos">✅ Salvo.</b>':'<b class="neg">Este navegador não deixou salvar.</b>')+(ok&&canal()?' Vale em todos os seus aparelhos.':D.bot&&cod.length<=64?` Para valer também nos outros aparelhos, toque abaixo e depois em <b>Iniciar</b> no Telegram.<div style="margin-top:8px"><a class="btn pri" href="https://t.me/${esc(D.bot)}?start=${cod}" target="_blank" rel="noopener">Salvar em todos os aparelhos</a></div>`:'');
   render();}
 function ligarGestao(){
-  document.querySelectorAll('tr[data-c]').forEach(tr=>{const c=tr.dataset.c;tr.querySelector('.cs').onchange=e=>{contas[c]={...conta(c),st:e.target.value};lsS('od_contas',contas);render();};
-    tr.querySelector('.cm').onchange=e=>{contas[c]={...conta(c),max:num(e.target.value)||0};lsS('od_contas',contas);};});
+  document.querySelectorAll('tr[data-c]').forEach(tr=>{const c=tr.dataset.c;tr.querySelector('.cs').onchange=e=>{contas[c]={...conta(c),st:e.target.value};salvarContas();render();};
+    tr.querySelector('.cm').onchange=e=>{contas[c]={...conta(c),max:num(e.target.value)||0};salvarContas();};});
   $('gSom').onchange=e=>lsS('od_som',e.target.checked);
   const nv=(id,d)=>{const v=parseFloat($(id).value.trim().replace(',','.'));return isNaN(v)?d:v;};
   $('fSalvar').onclick=()=>{const casas={};document.querySelectorAll('.fc').forEach(c=>{if(!c.checked)casas[c.dataset.c]=false;});

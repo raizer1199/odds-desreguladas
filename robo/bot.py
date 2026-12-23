@@ -1174,10 +1174,14 @@ def _n(v, lo, hi, nulo=False):
 
 
 def aplicar_sync(estado, cod):
-    """Aplica o código do site na lista oficial. Repetir o mesmo código não muda nada. Devolve (novas, apagadas, corrigidas, repetidas)."""
+    """Código da mensagem /sync do Telegram (reserva, quando o envio automático falha)."""
     import base64
     cod = "".join(cod.split())
-    j = json.loads(base64.urlsafe_b64decode(cod + "=" * (-len(cod) % 4)).decode("utf-8"))
+    return aplicar_recado(estado, json.loads(base64.urlsafe_b64decode(cod + "=" * (-len(cod) % 4)).decode("utf-8")))
+
+
+def aplicar_recado(estado, j):
+    """Aplica o que foi feito num aparelho na lista oficial. Repetir o mesmo recado não muda nada. Devolve (novas, apagadas, corrigidas, repetidas)."""
     idok = lambda i: isinstance(i, str) and re.fullmatch(r"[A-Za-z0-9]{3,24}", i)
     novas = []
     for c in j.get("n", []):  # confere tudo antes de mexer na lista
@@ -1191,6 +1195,18 @@ def aplicar_sync(estado, cod):
                       "h": _n(h, -1e4, 1e4, True), "fech": _n(fech or 0, 0, 1000), "atual": _n(atual, 0, 1000, True), "res": RES_SYNC[int(_n(res, 0, 4))],
                       "valor": _n(valor, 0, 300, True), "manual_t": _n(mt or 0, 0, 4e12), "manual": bool(mt)})
     corr = [(i, RES_SYNC[int(_n(r, 0, 4))], _n(t, 1, 4e12)) for i, r, t in j.get("r", []) if idok(i)]
+    filtros = contas = None
+    if j.get("f"):  # filtros da página Gestão
+        filtros = {**(ler_filtros(str(j["f"][0])) or {}), "t": _n(j["f"][1], 0, 4e9)}
+        if "ev" not in filtros:
+            raise ValueError("filtro inválido")
+    if j.get("c"):  # situação das contas nas casas
+        contas = {"t": _n(j["c"][1], 0, 4e12), "v": {str(k)[:30]: {"st": v["st"] if v.get("st") in ("ok", "lim", "blk") else "ok", "max": _n(v.get("max") or 0, 0, 1e6)}
+                                                    for k, v in list(j["c"][0].items())[:30]}}
+    if filtros and filtros["t"] > ((estado.get("prefs") or {}).get("t") or 0):
+        estado["prefs"] = filtros
+    if contas and contas["t"] > ((estado.get("contas") or {}).get("t") or 0):
+        estado["contas"] = contas
     regs, fora = estado.setdefault("apostas_tg", []), estado.setdefault("apostas_apagadas", [])
     n = d = c_ = rep = 0
     for i in j.get("d", []):
@@ -1215,6 +1231,27 @@ def aplicar_sync(estado, cod):
                 c_ += 1
     del fora[:-1000]
     return n, d, c_, rep
+
+
+def ler_recados(estado, api="https://api.github.com"):
+    """Lê o que os aparelhos (já logados com a senha) mandaram para o repositório privado e aplica na caderneta oficial."""
+    tk = os.environ.get("CADERNETA_TOKEN", "").strip()
+    if not tk or not estado.get("trancado"):
+        return
+    desde = f"&since={estado['canal_desde']}" if estado.get("canal_desde") else ""
+    for pag in range(1, 11):
+        lote = http_json(f"{api}/repos/{cofre.REPO_CADERNETA}/issues/1/comments?per_page=100&page={pag}{desde}",
+                         headers={"Accept": "application/vnd.github+json", "Authorization": "Bearer " + tk})
+        for m in lote:
+            try:
+                r = aplicar_recado(estado, json.loads(m["body"]))
+                if any(r):
+                    log("caderneta: %d novas, %d apagadas, %d corrigidas, %d repetidas (site)" % r)
+            except Exception:  # noqa: BLE001
+                log("caderneta: recado inválido ignorado")
+            estado["canal_desde"] = m["updated_at"]
+        if len(lote) < 100:
+            break
 
 
 def cuidar_apostas(estado, todos, pj, agora):
@@ -1655,7 +1692,7 @@ def ciclo(cfg, estado):
         cuidar_apostas(estado, todos, pj, agora)
     except Exception as ex:  # noqa: BLE001
         log("caderneta: erro ao atualizar", str(ex)[:120])
-    dados = {"atualizado": time.time(), "estudo": est_, "apagadas": estado.get("apostas_apagadas", []), "status": status, "oportunidades": achados, "cruzadas": cruz,
+    dados = {"atualizado": time.time(), "estudo": est_, "apagadas": estado.get("apostas_apagadas", []), "contas": estado.get("contas"), "status": status, "oportunidades": achados, "cruzadas": cruz,
              "cobertura": cobertura(todos),
              "perto": sorted([t for t in todos if t["ev"] < t["ev_min"]], key=lambda t: t["ev"], reverse=True)[:40],
              "pinnacle": pin, "tg": pode_enviar, "banca_robo": banca, "gestao": GESTAO, "lados": cfg.get("lados") or [], "forca_min": int(cfg.get("alerta_forca_min", 3)),
@@ -2250,6 +2287,10 @@ def main():
             break
         if cfg.get("telegram_chat_id"):
             estado["telegram_chat_id"] = cfg["telegram_chat_id"]
+        try:
+            ler_recados(estado)
+        except Exception as ex:  # noqa: BLE001
+            log("caderneta: não li os recados do site", str(ex)[:80])
         try:
             ciclo(cfg, estado)
         except Exception as ex:  # noqa: BLE001

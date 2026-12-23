@@ -5,8 +5,9 @@ Padrões usados: PBKDF2-SHA512 (senha -> chave), AES-256-CTR (OpenSSL) e HMAC-SH
 import base64, functools, hashlib, hmac, json, os, subprocess
 
 VOLTAS = 1_500_000  # deixa lento testar senhas em massa (mais voltas porque a senha pode ser curta)
-PRIV_ESTADO = ("apostas_tg", "apostas_apagadas", "alertas_info", "prefs", "usado_dia", "usado_jogo", "usado_jogador", "stake_manual")
-PRIV_DADOS = ("apostas_tg", "apagadas", "prefs", "banca_robo")
+PRIV_ESTADO = ("apostas_tg", "apostas_apagadas", "alertas_info", "prefs", "usado_dia", "usado_jogo", "usado_jogador", "stake_manual", "contas")
+PRIV_DADOS = ("apostas_tg", "apagadas", "prefs", "banca_robo", "contas")
+REPO_CADERNETA = "raizer1199/sharpedge-caderneta"  # repositório privado: caixa de recados entre os aparelhos e o robô
 b64 = lambda b: base64.b64encode(b).decode()
 
 
@@ -65,6 +66,9 @@ def preparar(dados, estado, token, no_github=True):
     d["trancado"] = True
     priv = {k: d.pop(k) for k in PRIV_DADOS if k in d}
     if no_github and senha and e.get("cofre_sal"):
+        tk = os.environ.get("CADERNETA_TOKEN", "").strip()
+        if tk:  # só abre com a senha; esse token só escreve recados no repositório privado
+            priv["canal"] = {"repo": REPO_CADERNETA, "token": tk}
         d["cofre"] = {**fechar(priv, chave_senha(senha, e["cofre_sal"])), "sal": e["cofre_sal"], "voltas": VOLTAS}
     e["cofre"] = fechar({k: e.pop(k) for k in PRIV_ESTADO if k in e}, chave_robo(token))
     return d, e
