@@ -806,11 +806,19 @@ def horas_ate(iso):
         return None
 
 
+# como cada lista aparece escrita na página da br365/99play
+LISTA_ALT = {"Cestas de 3": "3pt conseguidos", "Pts+Reb": "Pontos-Rebotes", "Pts+Ast": "Pontos-Assistências",
+             "Pts+Reb+Ast": "Pontos - Rebotes- Assistências", "Reb+Ast": "Rebotes-Assistências"}
+
+
 def onde_clicar(x):
     """Caminho na casa até a odd (as casas não aceitam link que já coloca a odd no cupom)."""
     ln = f'{x["linha"]:g}'.replace(".", ",")
     if x.get("odd_id"):  # plataforma Altenar (br365, 99play)
-        return f'aba "Especiais de Jogadores" → {x["stat"]} → "Mostrar todos os jogadores" → {x["jogador"]} → {x["lado"]} {ln}'
+        # Há duas listas por estatística: a primeira só tem "Mais de"; o "Menos de" fica na lista "… Mais de/Menos de", mais abaixo e fechada.
+        lista = LISTA_ALT.get(x["stat"], x["stat"])
+        return (f'aba "Especiais de Jogadores" → desça até a lista "{lista} Mais de/Menos de" e abra (a lista "{lista}" sozinha não tem Menos de)'
+                f' → "Mostrar todos os jogadores" → {x["jogador"]} → {x["lado"]} {ln}')
     if "1win" in str(x.get("casa", "")).lower():
         lado = "Acima De" if x["lado"] == "Mais de" else "Abaixo De"
         return f'aba "Apostas em jogadores" → "Apostas especiais em jogador. {x["stat"]}" → {x["jogador"]} {lado} {ln}'
