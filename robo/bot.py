@@ -2000,6 +2000,26 @@ def texto_estudo(lab, est, avisos):
     return out + (avisos or ["Nenhuma mudança nos alertas hoje."])
 
 
+# Meta aprovada pelo usuário em 23/12/2026 para reavaliar a unidade. Só avisa: a unidade nunca muda sozinha.
+META = {"n": 100, "noites": 12, "clv": 0.03, "suas": 50}
+
+
+def texto_meta(g, apostas, agora):
+    """Linha do relatório com o progresso até a hora de reavaliar a unidade."""
+    suas = [a["odd"] / a["fech"] - 1 for a in apostas if a["lado"] == "Menos de" and (a.get("fech") or 0) > 1
+            and a.get("res") != "anulada" and (ts(a.get("inicio")) or agora) < agora]
+    media = sum(suas) / len(suas) if suas else None
+    piso = g["clv"] - g["erro"] if g["clv"] is not None and g["erro"] is not None else None  # vantagem já descontada a margem de erro
+    ok = [g["n"] >= META["n"], g["noites"] >= META["noites"], piso is not None and piso >= META["clv"], len(suas) >= META["suas"] and media > 0]
+    partes = [f"{g['n']}/{META['n']} apostas", f"{g['noites']}/{META['noites']} noites",
+              f"vantagem de pelo menos {pct(piso) if piso is not None else '—'} (precisa de {pct(META['clv'])})",
+              f"suas apostas {len(suas)}/{META['suas']}" + (f", {pct(media)} contra o fechamento" if suas else "")]
+    lista = " · ".join(("✔️ " if o else "") + x for o, x in zip(ok, partes))
+    if all(ok):
+        return f"🎯 <b>META ATINGIDA: hora de reavaliar a unidade.</b> {lista}. Confira se as casas aceitam o valor maior. Nada muda sozinho."
+    return f"🎯 Meta para reavaliar a unidade: {lista}."
+
+
 def relatorio_alertas(cfg, estado, agora, pode_enviar):
     """Depois que todos os jogos de uma noite terminam, manda no Telegram o resultado de cada alerta enviado."""
     info, feitos = estado.get("alertas_info", {}), estado.setdefault("relatorios", {})
@@ -2047,7 +2067,8 @@ def relatorio_alertas(cfg, estado, agora, pode_enviar):
         try:
             est_ = estudo(estado.get("lab", []), agora)
             cortes, av = revisar_cortes(est_, cortes, dia)
-            txt_est = texto_estudo(medir(nossas(base_estudo(da_noite, agora))), est_, av) + [""]
+            txt_est = texto_estudo(medir(nossas(base_estudo(da_noite, agora))), est_, av)
+            txt_est += [texto_meta(est_["geral"]["Nossas apostas"], estado.get("apostas_tg", []), agora), ""]
         except Exception as ex:  # noqa: BLE001 - o estudo nunca pode segurar o relatório
             log("estudo: erro", str(ex)[:150])
         linhas += ["", f"<b>{len(lst)} alerta(s)</b>: {cont.get('ganhou', 0)} ✅ · {cont.get('perdeu', 0)} ❌"
