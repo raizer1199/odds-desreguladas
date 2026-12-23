@@ -1218,7 +1218,11 @@ def aplicar_recado(estado, j):
     for a in novas:
         if a["id"] in fora or any(x["id"] == a["id"] for x in regs):
             continue
-        if any(igual(x) == igual(a) for x in regs):  # a mesma aposta digitada em dois aparelhos: fica uma só
+        gemea = next((x for x in regs if igual(x) == igual(a)), None)
+        if gemea:  # a mesma aposta digitada em dois aparelhos: fica uma só, com o fechamento que faltar
+            for c in ("fech", "atual"):
+                if not (gemea.get(c) or 0) > 1 and (a.get(c) or 0) > 1:
+                    gemea[c] = a[c]
             fora.append(a["id"])
             rep += 1
             continue
@@ -1257,6 +1261,11 @@ def ler_recados(estado, api="https://api.github.com"):
 def cuidar_apostas(estado, todos, pj, agora):
     """Resultado e odd de fechamento das suas apostas na lista oficial, para não depender do aparelho em que o site foi aberto."""
     casas = {(t["casa"], norm(t["jogador"]), t["stat"], t["lado"], float(t["linha"])): t["odd"] for t in todos}
+    for l in estado.get("lab", []):  # última odd da casa antes do jogo, para a aposta que só chega à caderneta depois do início
+        if (ts(l.get("inicio")) or 0) > agora:
+            o = casas.get((l["casa"], norm(l["jogador"]), l["stat"], l["lado"], float(l["linha"])))
+            if o:
+                l["odd_ult"] = round(o, 3)
     for a in estado.get("apostas_tg", []):
         t0 = ts(a.get("inicio"))
         if not t0:
@@ -1269,11 +1278,14 @@ def cuidar_apostas(estado, todos, pj, agora):
             if o:
                 a["atual"] = round(o, 3)
             continue
-        if not (a.get("fech") or 0) > 1:  # sem fechamento guardado: usa o do laboratório, da mesma linha e casa
+        if not (a.get("fech") or 0) > 1 or not (a.get("atual") or 0) > 1:  # sem fechamento guardado: usa o do laboratório, da mesma linha e casa
             for l in estado.get("lab", []):
-                if (l.get("justa_fech") and l["casa"] == a["casa"] and l["stat"] == a["stat"] and l["lado"] == a["lado"] and float(l["linha"]) == linha
+                if (l["casa"] == a["casa"] and l["stat"] == a["stat"] and l["lado"] == a["lado"] and float(l["linha"]) == linha
                         and norm(l["jogador"]) == nj and abs((ts(l["inicio"]) or 0) - t0) < 4 * 3600):
-                    a["fech"] = l["justa_fech"]
+                    if not (a.get("fech") or 0) > 1 and l.get("justa_fech"):
+                        a["fech"] = l["justa_fech"]
+                    if not (a.get("atual") or 0) > 1 and l.get("odd_ult"):
+                        a["atual"] = l["odd_ult"]
         if a.get("res", "pendente") == "pendente" and not a.get("manual") and agora - t0 > 1.5 * 3600:
             r = resultado_de(estado, a)
             if r:

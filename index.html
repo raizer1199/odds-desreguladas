@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-ZNUjmCrhh63ZZtQRmjpcvHUy2VjNtcZkCQDOligAt20='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-3cLt6ho8awQcMuy1aC88MhSUs4cQgytFlPksSWx/RfE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -539,7 +539,7 @@ function movHtml(a){if(!(a.atual>1)&&!(a.fech>1))return'';
   const caiu=q!=null?q>0.005:c!=null&&c>0,subiu=q!=null?q<-0.005:c!=null&&c<0;
   const msg=caiu?`<b class="pos">📉 caiu: você pegou preço melhor</b>`:subiu?`<b class="neg">📈 subiu: mercado contra</b>`:'<span class="mut">odd parada</span>';
   return `<div class="movl">${a.atual>1?`Odd ${fechou?'de fechamento':'agora'}: <b class="mono">${od(a.atual)}</b>`:''}`
-    +(a.fech>1?`${a.atual>1?' · ':''}justa <b class="mono">${od(a.fech)}</b>`:'')+` · ${msg}</div>`;}
+    +(a.fech>1?`${a.atual>1?' · justa':fechou?'Odd justa no fechamento:':'Odd justa agora:'} <b class="mono">${od(a.fech)}</b>`:'')+` · ${msg}</div>`;}
 // odd, valor apostado e possível retorno em destaque
 function numsAp(a){const ret=(+a.stake||0)*(+a.odd||0),r=a.res;
   const lr=r==='ganhou'?'Recebeu':r==='perdeu'?'Retorno':r==='anulada'||r==='devolvida'?'Devolvido':'Possível retorno';
