@@ -2,7 +2,8 @@
   "telegram_token": "COLE_AQUI_O_TOKEN_DO_BOTFATHER",
   "telegram_chat_id": null,
   "banca": 300,
-  "intervalo_seg": 120,
+  "intervalo_seg": 60,
+  "intervalo_reta_final_seg": 30,
   "max_alertas_por_ciclo": 5,
   "filtro_alertas": {
     "ev_min_pct": 10,

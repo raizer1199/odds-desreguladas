@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-3cLt6ho8awQcMuy1aC88MhSUs4cQgytFlPksSWx/RfE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-PLzl4QFWrZk7Lv3aQpRUDS+MzI6giUz8J2+00esL1gI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -184,6 +184,9 @@ input,select{background:rgba(6,8,15,.7);border-radius:10px}input:focus,select:fo
 .edit{margin-top:6px}.edit select{padding:4px 8px;font-size:12.5px}
 .diah{margin:12px 2px 5px!important;font-size:11px!important}
 @media (max-width:900px){.kv{font-size:19px!important}.chip b{font-size:15px!important}.apc-b{padding-left:14px}.box{overflow-x:auto}main{max-width:100vw;min-width:0;box-sizing:border-box}}
+
+#avisoTopo{position:fixed;z-index:50;top:10px;left:50%;transform:translateX(-50%);width:min(620px,calc(100vw - 20px));background:#141b30;border:1px solid var(--ac);border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px #0009;text-align:right}
+#avisoTopo .av{display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;padding-bottom:10px}
 </style>
 </head>
 <body>
@@ -338,9 +341,29 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
 let nCarga=0,falhou=0;
 function urlApi(){const m=ESTATICO&&ESTATICO.dados.match(/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\/(.+)$/);
   return m?`https://api.github.com/repos/${m[1]}/contents/${m[3]}?ref=${m[2]}`:null;}
+async function lerApi(url,c){const ler=h=>fetch(url,{cache:'no-store',headers:{Accept:'application/vnd.github.raw',...h}});
+  let r=c&&!semAcesso?await ler({Authorization:'Bearer '+c.token}):null;if(!r||!r.ok){if(r)semAcesso=true;r=await ler({});}
+  if(!r.ok)throw new Error('api '+r.status);return r.json();}
+// Vigia: com o site aberto, olha a cada 20 s um arquivo pequeno só com os alertas da última hora e avisa no topo da tela, com som.
+let avisoAberto=null,semAcesso=false,nVig=0;  // semAcesso: sem o acesso da senha o GitHub só deixa 60 consultas por hora, então olha menos
+async function vigiar(){const api=urlApi(),c=canal();if(!api||!c||semAcesso&&nVig++%6)return;let j;
+  try{j=await lerApi(api.replace('dados.json','alertas.json'),c);}catch(e){return;}
+  const vi=new Set(lsG('od_avisos',[])),L=(j.alertas||[]).filter(a=>conta(a.casa).st!=='blk'&&passaFiltro(a));
+  const novos=L.filter(a=>!vi.has(a.id)&&agora()-a.t<600&&!((ts(a.inicio)||1e12)<agora())).sort((a,b)=>b.t-a.t);
+  (j.alertas||[]).forEach(a=>vi.add(a.id));lsS('od_avisos',[...vi].slice(-200));
+  if(novos.length){avisoAberto=novos;if(lsG('od_som',true))bip();try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(e){}carregar(true);}
+  else if(avisoAberto)avisoAberto=avisoAberto.map(a=>L.find(x=>x.id===a.id)||a).filter(a=>agora()-a.t<1200);
+  mostrarAviso();}
+function mostrarAviso(){let el=$('avisoTopo');if(!avisoAberto||!avisoAberto.length||fechado()){if(el)el.remove();return;}
+  if(!el){el=document.createElement('div');el.id='avisoTopo';el.setAttribute('role','alert');document.body.appendChild(el);}
+  el.innerHTML=avisoAberto.slice(0,3).map(a=>{const s=Math.max(0,agora()-a.t),min=a.odd_min||a.odd,vale=a.agora!=null&&a.agora>=min-1e-9;
+    return `<div class="av"><div><b>🔔 ${esc(a.jogador)}</b> · ${esc(a.lado)} ${ln(a.linha)} ${esc(a.stat)}<br>${esc(a.casa)} pagava <b>${od(a.odd)}</b> há ${s<90?Math.round(s)+' s':Math.round(s/60)+' min'} · vale com ${od(min)} ou mais<br>
+      <b class="${vale?'pos':'neg'}">${a.agora==null?'Saiu do ar na última checagem':vale?`Na última checagem: ${od(a.agora)}, ainda vale`:`Já caiu para ${od(a.agora)}: não vale mais`}</b></div>
+      ${vale&&/^https:\/\//.test(a.link||'')?`<a class="btn pri" href="${esc(linkOk(a.link))}" target="_blank" rel="noopener">Abrir</a>`:''}</div>`;}).join('')+'<button class="btn sm" id="avisoFechar" type="button">Fechar</button>';
+  $('avisoFechar').onclick=()=>{avisoAberto=null;mostrarAviso();};}
 async function baixarDados(fresco){
   const api=urlApi();
-  if(fresco&&api){try{const r=await fetch(api,{cache:'no-store',headers:{Accept:'application/vnd.github.raw'}});if(r.ok)return await r.json();}catch(e){}}
+  const c=semAcesso?null:canal();if(api&&(fresco||c)){try{return await lerApi(api,c);}catch(e){}}  // com a senha, o limite é bem maior: sempre a versão atual
   const r=await fetch(ESTATICO?ESTATICO.dados+'?t='+Date.now():'/api/dados',{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();}
 window.addEventListener('hashchange',()=>{if(location.hash==='#caderneta')carregar(true);});
 // ------------------------------------------------------------------ senha
@@ -468,7 +491,7 @@ function pgHoje(){
    <div><div class="kl">Banca</div><div class="kv">${brl(b)}</div><div class="ks">começou com ${brl(bancaIni())} · unidade ${brl(unid(b))}</div></div>
    <div><div class="kl">Em jogo</div><div class="kv">${pend.length}</div><div class="ks">${brl(pend.reduce((s,a)=>s+(+a.stake||0),0))} esperando resultado</div></div></div>
   <h2>Odds desreguladas <small>${conf.length} agora${jaTem?` · ${jaTem} já na caderneta`:''}${escond?` · ${escond} escondida(s) pelos <a href="#gestao">filtros</a>`:''}</small></h2>
-  ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>${!D.atualizado?'Carregando as odds…':'Nenhuma odd passou no filtro agora'}</b>${escond?`Há ${escond} escondida(s) pelos seus <a href="#gestao">filtros</a>. `:''}<a href="#linhas">Ver como foram as últimas</a><br>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 1–2 minutos.</div>`}
+  ${conf.length?conf.map(cardSinal).join(''):`<div class="empty"><b>${!D.atualizado?'Carregando as odds…':'Nenhuma odd passou no filtro agora'}</b>${escond?`Há ${escond} escondida(s) pelos seus <a href="#gestao">filtros</a>. `:''}<a href="#linhas">Ver como foram as últimas</a><br>O robô compara ${(D.status&&D.status.pinnacle)||'—'} (Pinnacle) e ${(D.status&&D.status.fanduel)||'—'} (FanDuel) com as casas a cada 30 a 60 segundos.</div>`}
   ${blocoEnviados()}
   ${stakeBox()}`;
   conf.forEach(x=>vistos.add(chave(x)));lsS('od_vistos',[...vistos].slice(-500));primeira=false;
@@ -758,7 +781,10 @@ function pgEV(){return `<div class="top"><div><h1>O que é EV</h1><div class="su
 </div>`;}
 
 // ------------------------------------------------------------------ som e roteamento
-function bip(){try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.25);}catch(e){}}
+// o celular só libera som depois de um toque na página: o primeiro toque deixa o som pronto
+let audio=null,ultBip=0;
+document.addEventListener('pointerdown',()=>{try{audio=audio||new AudioContext();if(audio.state==='suspended')audio.resume();}catch(e){}});
+function bip(){if(Date.now()-ultBip<15000)return;ultBip=Date.now();try{const c=audio=audio||new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.25);}catch(e){}}
 const PAG={hoje:[pgHoje,ligarHoje],caderneta:[pgCaderneta,ligarCaderneta],desempenho:[pgDesempenho,ligarDesempenho],linhas:[pgLinhas,ligarLinhas],gestao:[pgGestao,ligarGestao],ev:[pgEV,null]};
 function render(auto){pagina=(location.hash||'#hoje').slice(1);if(!PAG[pagina])pagina='hoje';
   if(auto&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#main')&&/INPUT|SELECT/.test(document.activeElement.tagName))return;// não atrapalha quem está digitando
@@ -770,7 +796,8 @@ function render(auto){pagina=(location.hash||'#hoje').slice(1);if(!PAG[pagina])p
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===pagina));
   const n=(D.oportunidades||[]).filter(x=>x.top??(x.f>=(D.forca_min||3))).length;document.title=(n?`(${n}) `:'')+'SharpEdge';}
 window.addEventListener('hashchange',render);
-carregar();setInterval(carregar,60000);
+carregar().then(vigiar);setInterval(carregar,60000);setInterval(vigiar,20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)vigiar();});  // voltou para o site: confere na hora
 }
 </script>
 </body>

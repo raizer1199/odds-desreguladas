@@ -850,7 +850,7 @@ def registrar_refs(estado, refs, agora):
         if not h or h[-1][1] != linha or abs(h[-1][2] - p) > 0.002:
             h.append([int(agora), linha, round(p, 4)])
     for k in list(hist):
-        hist[k] = [e for e in hist[k] if agora - e[0] < 4 * 3600][-40:]
+        hist[k] = [e for e in hist[k] if agora - e[0] < 4 * 3600][-240:]
         if not hist[k]:
             del hist[k]
 
@@ -1560,16 +1560,24 @@ def ciclo(cfg, estado):
     if estado.get("dia") != hoje:
         estado.update({"dia": hoje, "usado_dia": 0, "usado_jogo": {}, "usado_jogador": {}, "alertados": {}, "alertado_jog": {}, "abertura": {}, "visto": {}, "casa_hist": {}})
     status = {}
+    # todas as casas são lidas ao mesmo tempo: a odd errada some em 1 ou 2 minutos, e em fila a leitura levava ~13 s
+    from concurrent.futures import ThreadPoolExecutor
+    pool = ThreadPoolExecutor(8)
+    f_pin = pool.submit(pinnacle)
+    f_fd = pool.submit(fanduel) if cfg.get("fanduel", True) else None
+    f_casas = {n: pool.submit(LEITORES.get(c.get("leitor", "pendente"), nao_configurada), c)
+               for n, c in cfg["casas"].items() if c.get("ativo") and c.get("leitor") != "stakejp"}  # a Stake usa as referências: fica para depois
+    pool.shutdown(wait=False)
     try:
-        pin = pinnacle()
+        pin = f_pin.result()
         status["pinnacle"] = f"{len(pin)} props"
     except Exception as ex:  # noqa: BLE001
         pin, status["pinnacle"] = [], f"falhou ({ex})"
     log(f"pinnacle: {status['pinnacle']}")
     fd = []
-    if cfg.get("fanduel", True):
+    if f_fd:
         try:
-            fd = fanduel()
+            fd = f_fd.result()
             status["fanduel"] = f"{len(fd)} props"
         except Exception as ex:  # noqa: BLE001
             status["fanduel"] = f"falhou ({str(ex)[:60]})"
@@ -1580,7 +1588,7 @@ def ciclo(cfg, estado):
         if not c.get("ativo"):
             continue
         try:
-            ofertas[nome] = LEITORES.get(c.get("leitor", "pendente"), nao_configurada)(c)
+            ofertas[nome] = f_casas[nome].result() if nome in f_casas else LEITORES[c["leitor"]](c)
             status[nome] = f"{len(ofertas[nome])} odds" + (f" · {STAKE_CTX['nota']}" if c.get("leitor") == "stakejp" else "")
         except Exception as ex:  # noqa: BLE001
             status[nome] = f"falhou ({ex})"
@@ -1667,7 +1675,7 @@ def ciclo(cfg, estado):
         estado.setdefault("alertas_info", {})[aid] = {
             "t": time.time(), "jogador": x["jogador"], "stat": x["stat"], "lado": x["lado"], "linha": x["linha"],
             "casa": x["casa"], "odd": x["odd"], "stake": st, "inicio": x["inicio"], "jogo": x["jogo"], "link": x.get("link", ""),
-            "ev": x["ev"], "justa": x["justa"], "forca": x["f"], "h": round(horas_ate(x["inicio"]) or 0, 1), "antes": ant}
+            "ev": x["ev"], "justa": x["justa"], "odd_min": x["odd_min"], "forca": x["f"], "h": round(horas_ate(x["inicio"]) or 0, 1), "antes": ant}
         subiu = f"🔁 <b>A ODD SUBIU</b> desde o alerta anterior: era {br(ant)}, agora {br(x['odd'])}\n" if ant else ""
         if not enviar_alerta(cfg, subiu + mensagem(x, pos, st, banca) + f"\n📒 Hoje: R$ {br(estado['usado_dia'])} em apostas registradas",
                              botoes_alerta(x, aid, st)):
@@ -2114,6 +2122,17 @@ def lab_liquidar(estado, agora):
 
 
 # ---------------------------------------------------------------- site no GitHub Pages
+def alertas_recentes(dados):
+    """Arquivo pequeno que o site aberto consulta a cada 20 s para avisar na hora (o dados.json é grande demais para isso)."""
+    agora = time.time()
+    odd = {(a["c"], a["j"], a["s"], a["d"], a["l"]): a["o"] for a in dados.get("atuais", [])}
+    campos = ("id", "t", "jogador", "stat", "lado", "linha", "casa", "odd", "odd_min", "ev", "justa", "inicio", "jogo", "link", "antes")
+    return {"atualizado": dados.get("atualizado"), "alertas": [
+        {**{k: v.get(k) for k in campos},
+         "agora": odd.get((v["casa"], norm(v["jogador"]), v["stat"], "o" if v["lado"] == "Mais de" else "u", v["linha"]))}
+        for v in dados.get("enviados", []) if agora - v["t"] < 3600]}
+
+
 def publicar_github(cfg, dados):
     """Manda o dados.json para o branch 'dados' do repositório do site (config: github.repo).
     O site no GitHub Pages lê esse arquivo. Sempre um commit só (amend + force), para o repositório não crescer.
@@ -2140,7 +2159,8 @@ def publicar_github(cfg, dados):
     # apostas, banca e caderneta só saem criptografadas; no PC (sem a senha) elas não vão
     dados, estado_pub = cofre.preparar(dados, carregar(ESTADO_PATH, {}), cfg.get("telegram_token", ""), bool(os.environ.get("GITHUB_ACTIONS")))
     salvar(os.path.join(pasta, "dados.json"), dados)
-    git("add", "dados.json")
+    salvar(os.path.join(pasta, "alertas.json"), alertas_recentes(dados))
+    git("add", "dados.json", "alertas.json")
     if os.environ.get("GITHUB_ACTIONS"):
         # no GitHub cada execução começa do zero: o estado (alertas já enviados, odds de abertura) viaja junto
         # o arquivo é público: o número do chat do Telegram não vai junto (ele vem dos segredos do GitHub)
