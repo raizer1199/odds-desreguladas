@@ -577,13 +577,13 @@ def onewin(cfg_casa):
 # A Stake não tem API pública de odds e o site barra leitura automática (verificação da Fastly),
 # então o robô NÃO lê o site. Duas fontes autorizadas, ambas marcadas na odd ("origem"):
 #  1) fornecedor licenciado de odds (OddsPapi, casa "stake"): liga sozinho quando existir a chave
-#     ODDSPAPI_KEY (segredo no GitHub). Plano grátis = 250 consultas/mês -> 1 consulta a cada ~3h20.
+#     ODDSPAPI_KEY (segredo no GitHub). Plano grátis = 250 consultas/mês, gastas só perto dos jogos.
 #  2) cotação manual: você vê a odd na Stake e manda no Telegram:  /stake Shai pontos acima 29.5 1.83
 #     O robô responde na hora com odd justa, diferença e odd mínima, e compara a cada ciclo por 30 min.
 ODDSPAPI = "https://api.oddspapi.io/v4/"
 STAKE_LINK = "https://stake.jp/pt/sports/basketball/usa/nba"
 STAT_ODDSPAPI = {"playertotals-points": "Pontos", "playertotals-rebounds": "Rebotes", "playertotals-assists": "Assistências",
-                 "playertotals-3pointers": "Cestas de 3", "playertotals-ptsassreb": "Pts+Reb+Ast", "playertotals-ptsreb": "Pts+Reb",
+                 "playertotals-3pointers": "Cestas de 3", "playertotals-3pointer": "Cestas de 3", "playertotals-ptsassreb": "Pts+Reb+Ast", "playertotals-ptsreb": "Pts+Reb",
                  "playertotals-ptsass": "Pts+Ast", "playertotals-assreb": "Reb+Ast"}
 STAKE_CTX = {"estado": None, "refs": [], "nota": ""}  # o ciclo preenche (estado, referências da última checagem)
 
@@ -602,6 +602,12 @@ def _op_get(caminho, chave, **params):
         raise RuntimeError(f"/{caminho} HTTP {ex.code} {motivo}".strip()) from None
 
 
+def chave_oddspapi(txt):
+    """A chave é um UUID; aceita se veio colada com aspas, espaços ou 'apiKey='. Sem UUID no texto -> None."""
+    m = re.search(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", txt or "", re.I)
+    return m.group() if m else None
+
+
 def _nome_jogador(n):
     n = str(n or "").strip()
     if "," in n:  # "Gilgeous-Alexander, Shai" -> "Shai Gilgeous-Alexander"
@@ -616,10 +622,10 @@ def oddspapi_parse(resp, catalogo, slug="stake"):
     out = []
     for j in resp if isinstance(resp, list) else [resp]:
         bk = (j.get("bookmakerOdds") or {}).get(slug)
-        if not bk or bk.get("suspended") is True:
+        if not bk or bk.get("suspended") is True or bk.get("bookmakerIsActive") is False or j.get("statusId", 0) != 0:
             continue
-        caminho = str(bk.get("fixturePath") or "")
-        link = ("https://stake.jp/pt" + caminho) if caminho.startswith("/sports") else STAKE_LINK
+        caminho = re.search(r"/sports/[\w\-/]+", str(bk.get("fixturePath") or ""))  # vem como endereço completo da Stake
+        link = ("https://stake.jp/pt" + caminho.group()) if caminho else STAKE_LINK
         for mid, m in (bk.get("markets") or {}).items():
             info = catalogo.get(str(mid))
             if not info or m.get("marketActive") is False or str(info.get("periodo", "result")).lower() not in ("result", "fulltime", ""):
@@ -636,6 +642,8 @@ def oddspapi_parse(resp, catalogo, slug="stake"):
                     txt = nome_out + " " + bo
                     lado = "Mais de" if "over" in txt else "Menos de" if "under" in txt else None
                     linha = info.get("linha")
+                    if linha in (None, 0) and p.get("bookmakerHandicap"):
+                        linha = abs(float(p["bookmakerHandicap"]))
                     if linha in (None, 0):
                         mm = re.search(r"\d+(?:\.\d+)?", bo)
                         linha = float(mm.group()) if mm else None
@@ -647,29 +655,48 @@ def oddspapi_parse(resp, catalogo, slug="stake"):
     return out
 
 
+def ler_conta(conta, slug):
+    """Resposta de /account: o plano fica dentro de "subscriptions" (a ativa)."""
+    subs = conta.get("subscriptions") or [conta]
+    sub = next((x for x in subs if x.get("is_active")), subs[0])
+    casas = sub.get("bookmakers") or {}
+    bk = casas.get(slug) if isinstance(casas, dict) else None
+    return {"limite": sub.get("request_limit"), "usadas": sub.get("request_count"), "stake": slug in casas if casas else None,
+            "props": (bk or {}).get("has_player_props"), "basquete": 11 in (sub.get("sport_ids") or [11])}
+
+
+def intervalo_oddspapi(conta, agora):
+    """Minutos entre consultas: divide o que resta do mês (menos 10% de folga) pelos dias, em ~10h de jogos por dia."""
+    d = datetime.fromtimestamp(agora, timezone.utc)
+    virada = datetime(d.year + d.month // 12, d.month % 12 + 1, 1, tzinfo=timezone.utc)
+    dias = max(1.0, (virada - d).total_seconds() / 86400)
+    limite = float(conta.get("limite") or 250)
+    restam = limite * 0.9 - float(conta.get("usadas") or 0)
+    return None if restam < 1 else max(2.0, 600 / (restam / dias))
+
+
 def oddspapi_stake(cfg_casa, est, chave):
-    """Consulta o fornecedor no máximo a cada `intervalo_fornecedor_min` e guarda a última leitura no estado."""
+    """Consulta o fornecedor só com jogo nas próximas horas, no ritmo que a cota do mês permite."""
     op = est.setdefault("oddspapi", {})
     agora = time.time()
     slug = cfg_casa.get("slug_fornecedor", "stake")
-    if not op.get("conta") or agora - op.get("conta_t", 0) > 86400:  # /account não gasta consulta
-        conta = _op_get("account", chave)
-        bk = (conta.get("bookmakers") or {}).get(slug) or {}
-        op["conta"] = {"limite": conta.get("request_limit") or conta.get("requestLimit"), "usadas": conta.get("requests_used") or conta.get("requestsUsed"),
-                       "stake": bool(bk) or slug in (conta.get("bookmakers") or []), "props": bk.get("has_player_props"),
-                       "basquete": 11 in (conta.get("sport_ids") or [11])}
-        op["conta_t"] = agora
+    if "stake" not in op.get("conta", {}) or agora - op.get("conta_t", 0) > 3600:  # /account não gasta consulta
+        op["conta"], op["conta_t"] = ler_conta(_op_get("account", chave), slug), agora
         log("oddspapi: plano", op["conta"])
     c = op["conta"]
-    if c.get("props") is False:
-        raise RuntimeError("o plano não inclui props de jogador da Stake (precisa do opcional 'player props')")
-    if not c.get("basquete"):
+    if c["stake"] is False:
+        raise RuntimeError("o plano não inclui a Stake")
+    if c["props"] is False:
+        raise RuntimeError("o plano não inclui props de jogador da Stake")
+    if not c["basquete"]:
         raise RuntimeError("o plano não inclui basquete")
-    # frequência: usa ~90% do limite mensal do plano (grátis 250 -> ~3h; plano maior -> mais rápido)
-    intervalo = float(cfg_casa.get("intervalo_fornecedor_min") or 0)
-    if not intervalo:
-        limite = float(c.get("limite") or 250)
-        intervalo = max(2.0, 30 * 24 * 60 / (0.9 * limite))
+    intervalo = float(cfg_casa.get("intervalo_fornecedor_min") or 0) or intervalo_oddspapi(c, agora)
+    if intervalo is None:
+        raise RuntimeError("consultas do mês acabaram; voltam no dia 1º")
+    perto = any(0 < (horas_ate(r["inicio"]) or -1) <= 8 for r in STAKE_CTX["refs"] if r.get("inicio"))
+    if not perto:
+        STAKE_CTX["nota"] = "OddsPapi ligado, esperando jogo nas próximas 8h"
+        return []
     if not op.get("catalogo") or agora - op.get("catalogo_t", 0) > 7 * 86400:
         cat = {}
         for m in _op_get("markets", chave, language="en"):
@@ -689,23 +716,32 @@ def oddspapi_stake(cfg_casa, est, chave):
         op["ofertas"] = oddspapi_parse(resp, op["catalogo"], slug)
         op["jogos_lidos"] = len(resp) if isinstance(resp, list) else 1
         op["lido_t"] = agora
+        c["usadas"] = (c.get("usadas") or 0) + 1
         log(f"oddspapi: {len(op['ofertas'])} props da Stake lidas")
     idade = (agora - op.get("lido_t", agora)) / 60
     STAKE_CTX["nota"] = (f"OddsPapi: {len(op.get('ofertas', []))} props em {op.get('jogos_lidos', 0)} jogos, lido há {idade:.0f} min,"
                          f" próxima em {max(0, intervalo - (agora - op['odds_t']) / 60):.0f} min")
+    if idade > float(cfg_casa.get("validade_fornecedor_min", 15)):  # odd velha não vira alerta: espera a próxima leitura
+        return []
     return [{**o, "origem": f"{o['origem']}, lida há {idade:.0f} min"} for o in op.get("ofertas", [])]
 
 
 def stakejp(cfg_casa):
     est = STAKE_CTX["estado"] if STAKE_CTX["estado"] is not None else {}
     out, notas = [], []
-    chave = (os.environ.get("ODDSPAPI_KEY") or cfg_casa.get("oddspapi_key") or "").strip()
-    if cfg_casa.get("fornecedor") == "oddspapi" and chave:
+    bruta = (os.environ.get("ODDSPAPI_KEY") or cfg_casa.get("oddspapi_key") or "").strip()
+    chave = chave_oddspapi(bruta)
+    if cfg_casa.get("fornecedor") == "oddspapi" and bruta and not chave:
+        notas.append("a chave salva não é uma chave do OddsPapi (o formato não bate)")
+    elif cfg_casa.get("fornecedor") == "oddspapi" and chave and time.time() < STAKE_CTX.get("pausa", 0):
+        notas.append(STAKE_CTX["erro"])  # depois de um erro, tenta de novo só a cada 15 min
+    elif cfg_casa.get("fornecedor") == "oddspapi" and chave:
         try:
             out += oddspapi_stake(cfg_casa, est, chave)
             notas.append(STAKE_CTX["nota"])
         except Exception as ex:  # noqa: BLE001
-            notas.append(f"fornecedor com erro ({str(ex)[:60]})")
+            STAKE_CTX["erro"], STAKE_CTX["pausa"] = f"fornecedor com erro ({str(ex)[:60]})", time.time() + 900
+            notas.append(STAKE_CTX["erro"])
     else:
         notas.append("fornecedor desligado (sem chave)")
     agora, val = time.time(), 60 * float(cfg_casa.get("manual_validade_min", 30))
