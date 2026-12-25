@@ -719,6 +719,14 @@ def oddspapi_stake(cfg_casa, est, chave):
         c["usadas"] = (c.get("usadas") or 0) + 1
         log(f"oddspapi: {len(op['ofertas'])} props da Stake lidas")
     idade = (agora - op.get("lido_t", agora)) / 60
+    conhecidos = {norm(r["jogador"]) for r in STAKE_CTX["refs"]}
+    sem_ref = {}
+    for o in op.get("ofertas", []):
+        if norm(o["jogador"]) not in conhecidos:
+            sem_ref[o["jogador"]] = sem_ref.get(o["jogador"], 0) + 1
+    if len(sem_ref) != op.get("sem_ref"):  # nome escrito diferente faria a odd sumir da comparação sem aviso
+        op["sem_ref"] = len(sem_ref)
+        log("oddspapi: jogadores sem referência:", ", ".join(f"{k} ({v})" for k, v in sorted(sem_ref.items()))[:1500], "| link:", (op.get("ofertas") or [{}])[0].get("link"))
     STAKE_CTX["nota"] = (f"OddsPapi: {len(op.get('ofertas', []))} props em {op.get('jogos_lidos', 0)} jogos, lido há {idade:.0f} min,"
                          f" próxima em {max(0, intervalo - (agora - op['odds_t']) / 60):.0f} min")
     if idade > float(cfg_casa.get("validade_fornecedor_min", 15)):  # odd velha não vira alerta: espera a próxima leitura
