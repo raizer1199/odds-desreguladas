@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-PLzl4QFWrZk7Lv3aQpRUDS+MzI6giUz8J2+00esL1gI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rEIqvws0bnLGWCYaHLw4TOVN9b8RhkWSN/kU+rG8IJ8='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -502,7 +502,7 @@ function pgHoje(){
 const STAT_CMD_JS={'Pontos':'pontos','Rebotes':'rebotes','Assistências':'assist','Cestas de 3':'3','Pts+Reb+Ast':'pra','Pts+Reb':'pr','Pts+Ast':'pa','Reb+Ast':'ra'};
 function stakeBox(){const st=(D.status||{})['stake.jp'];
   return `<details class="fold" id="stkFold"${lsG('od_stk_aberto',false)?' open':''}><summary>Stake.jp · conferir uma odd<small>${st?esc(st):'aguardando o robô'}</small></summary><div class="box">
-   <p class="mut" style="font-size:12.5px;margin:0 0 10px">A Stake bloqueia leitura por robô, então a odd vem de você (ou do fornecedor licenciado, quando houver chave). Digite o que está na Stake.jp:</p>
+   <p class="mut" style="font-size:12.5px;margin:0 0 10px">O robô já compara sozinho os poucos jogadores da Stake que o fornecedor OddsPapi traz. Para conferir qualquer outro, digite o que está na Stake.jp:</p>
    <div class="form"><label>Jogador<input id="kJog" placeholder="ex.: Shai"></label>
     <label>Mercado<select id="kStat">${STATS.map(s=>`<option>${s}</option>`).join('')}</select></label>
     <label>Lado<select id="kLado"><option>Mais de</option><option>Menos de</option></select></label>
@@ -745,7 +745,7 @@ function pgGestao(){const casas=[...new Set([...Object.keys(D.status||{}).filter
    <div class="kl" style="margin-top:12px">Casas</div><div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:6px">${casas.map(c=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="fc" data-c="${esc(c)}" ${f.casas[c]===false?'':'checked'}> ${esc(c)}</label>`).join('')}</div>
    <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" id="fSalvar" type="button">Salvar filtros</button><button class="btn" id="fLimpar" type="button">Limpar</button></div>${avisoFiltro?`<div class="ex" id="fMsg" style="font-size:13px;margin-top:12px">${avisoFiltro}</div>`:''}</div>`;})()}
   <div class="box" style="margin-top:16px"><div class="kl">Fontes de dados (última checagem do robô)</div><table style="margin-top:6px">${Object.entries(D.status||{}).map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td class="mut">${esc(v)}</td></tr>`).join('')}</table>
-   <p class="mut" style="font-size:12px">Stake.jp: sem leitura do site (bloqueio anti-robô). Odds vêm do fornecedor licenciado OddsPapi (liga com a chave) ou de você pelo Telegram (/stake).</p></div>
+   <p class="mut" style="font-size:12px">Stake.jp: sem leitura do site (bloqueio anti-robô). Odds vêm sozinhas do fornecedor OddsPapi, que só traz de 1 a 3 jogadores por jogo, ou de você pelo Telegram (/stake).</p></div>
   <div class="box" style="margin-top:16px"><div class="kl">Minhas contas nas casas</div><table style="margin-top:6px"><tr><th>Casa</th><th>Situação</th><th>Stake máxima (se limitada)</th></tr>
    ${casas.map(c=>{const k=conta(c);return `<tr data-c="${esc(c)}"><td><b>${esc(c)}</b></td><td><select class="cs">${[['ok','Normal'],['lim','Limitada'],['blk','Bloqueada (esconder)']].map(([v,t])=>`<option value="${v}"${k.st===v?' selected':''}>${t}</option>`).join('')}</select></td><td><input class="cm" inputmode="decimal" value="${k.max||''}" ${k.st==='lim'?'':'disabled'} placeholder="R$"></td></tr>`;}).join('')}</table></div>
   <div class="box" style="margin-top:16px"><div class="kl">Preferências</div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="gSom" ${lsG('od_som',true)?'checked':''}> Tocar um som quando aparecer odd confirmada (com a página aberta)</label>

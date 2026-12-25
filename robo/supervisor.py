@@ -47,7 +47,10 @@ def conferir(dados, estado, agora, completo, site_ok=True):
         if ruim(st.get(k, "")):
             p.append(f"A {nome} (referência) está sem odds.")
     for casa, v in st.items():
-        if casa not in ("pinnacle", "fanduel", "stake.jp") and ruim(v):  # a Stake.jp depende de uma chave que ainda não temos
+        if casa == "stake.jp":  # lida a cada ~20 a 80 min: 0 odds entre leituras é normal, só erro do fornecedor é problema
+            if "erro" in v or "formato" in v:
+                p.append("A stake.jp está sem leitura (fornecedor com erro).")
+        elif casa not in ("pinnacle", "fanduel") and ruim(v):
             p.append(f"A {casa} está sem odds.")
     if not site_ok:
         p.append("O site não abriu.")
@@ -68,7 +71,7 @@ def texto(momento, problemas, parado, religou, dados, estado, agora):
               "O robô continua tentando sozinho a cada 1 ou 2 minutos."
         return cab + "⚠️ <b>Achei problema:</b>\n" + "\n".join("• " + x for x in problemas) + "\n" + fim
     st, hoje = dados["status"], [a for a in dados.get("enviados", []) if bot.noite(a["t"]) == bot.noite(agora)]
-    casas = " · ".join(f"{c} {v.split()[0]}" for c, v in st.items() if c not in ("pinnacle", "fanduel", "stake.jp"))
+    casas = " · ".join(f"{c} {v.split()[0]}" for c, v in st.items() if c not in ("pinnacle", "fanduel"))
     return (cab + f"✅ <b>Tudo certo para os jogos.</b> O primeiro é em cerca de {momento}.\n"
             f"Referências: Pinnacle {st['pinnacle'].split()[0]} · FanDuel {st['fanduel'].split()[0]} odds\nCasas: {casas} odds\n"
             f"Site no ar e igual ao Telegram\nAlertas enviados hoje: {len(hoje)}")
