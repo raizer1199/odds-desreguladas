@@ -655,6 +655,25 @@ def oddspapi_parse(resp, catalogo, slug="stake"):
     return out
 
 
+def diag_oddspapi(resp, cat, slug):  # TEMPORARIO
+    for j in resp:
+        bk = (j.get("bookmakerOdds") or {}).get(slug) or {}
+        n, ids, ex = 0, {}, []
+        for mid, m in (bk.get("markets") or {}).items():
+            i = cat.get(str(mid))
+            if not i:
+                continue
+            for oid, o in (m.get("outcomes") or {}).items():
+                for pid, p in (o.get("players") or {}).items():
+                    n += 1
+                    k = f"{pid}={p.get('playerName')}"
+                    ids[k] = ids.get(k, 0) + 1
+                    ex.append([i["tipo"][13:], i["linha"], i["outs"].get(str(oid)), pid, p.get("playerName"), p.get("price"), p.get("active"), p.get("bookmakerOutcomeId"), p.get("mainLine"), p.get("bookmakerHandicap"), m.get("bookmakerMarketId")])
+        log("DIAG", j.get("fixtureId"), j.get("startTime"), bk.get("bookmakerIsActive"), bk.get("suspended"), n, len(ids), json.dumps(sorted(ids.items(), key=lambda x: -x[1])[:25], ensure_ascii=False))
+        for x in ex[:6] + ex[len(ex) // 2:len(ex) // 2 + 6]:
+            log("DIAG2", json.dumps(x, ensure_ascii=False))
+
+
 def ler_conta(conta, slug):
     """Resposta de /account: o plano fica dentro de "subscriptions" (a ativa)."""
     subs = conta.get("subscriptions") or [conta]
@@ -710,10 +729,13 @@ def oddspapi_stake(cfg_casa, est, chave):
         if not nba:
             raise RuntimeError("NBA não encontrada em /tournaments")
         op["nba_id"] = nba[0]["tournamentId"]
+    if op.get("diag") != 1:  # TEMPORARIO
+        op["diag"], op["odds_t"] = 1, 0
     if agora - op.get("odds_t", 0) >= 60 * intervalo:
         op["odds_t"] = agora
         resp = _op_get("odds-by-tournaments", chave, bookmaker=slug, tournamentIds=op["nba_id"], oddsFormat="decimal")
         op["ofertas"] = oddspapi_parse(resp, op["catalogo"], slug)
+        diag_oddspapi(resp, op["catalogo"], slug)
         op["jogos_lidos"] = len(resp) if isinstance(resp, list) else 1
         op["lido_t"] = agora
         c["usadas"] = (c.get("usadas") or 0) + 1
@@ -729,6 +751,8 @@ def oddspapi_stake(cfg_casa, est, chave):
         log("oddspapi: jogadores sem referência:", ", ".join(f"{k} ({v})" for k, v in sorted(sem_ref.items()))[:1500], "| link:", (op.get("ofertas") or [{}])[0].get("link"))
     STAKE_CTX["nota"] = (f"OddsPapi: {len(op.get('ofertas', []))} props em {op.get('jogos_lidos', 0)} jogos, lido há {idade:.0f} min,"
                          f" próxima em {max(0, intervalo - (agora - op['odds_t']) / 60):.0f} min")
+    if op.get("diag") == 1:  # TEMPORARIO: fora da comparação até conferir os nomes
+        return []
     if idade > float(cfg_casa.get("validade_fornecedor_min", 15)):  # odd velha não vira alerta: espera a próxima leitura
         return []
     return [{**o, "origem": f"{o['origem']}, lida há {idade:.0f} min"} for o in op.get("ofertas", [])]
