@@ -625,8 +625,9 @@ def oddspapi_parse(resp, catalogo, slug="stake"):
         bk = (j.get("bookmakerOdds") or {}).get(slug)
         if not bk or bk.get("suspended") is True or bk.get("bookmakerIsActive") is False or j.get("statusId", 0) != 0:
             continue
-        caminho = re.search(r"/sports/[\w\-/]+", str(bk.get("fixturePath") or ""))  # vem como endereço completo da Stake
-        link = ("https://stake.jp/pt" + caminho.group()) if caminho else STAKE_LINK
+        # o fornecedor manda ".../sports/e/e/e-e/46805816-times"; o fim (código e times) é igual ao da stake.jp
+        caminho = re.search(r"/(\d+-[\w\-]+)", str(bk.get("fixturePath") or ""))
+        link = f"{STAKE_LINK}/{caminho.group(1)}/markets/player-props" if caminho else STAKE_LINK
         for mid, m in (bk.get("markets") or {}).items():
             info = catalogo.get(str(mid))
             if not info or m.get("marketActive") is False or str(info.get("periodo", "result")).lower() not in ("result", "fulltime", ""):
@@ -857,6 +858,10 @@ LISTA_ALT = {"Cestas de 3": "3pt conseguidos", "Pts+Reb": "Pontos-Rebotes", "Pts
              "Pts+Reb+Ast": "Pontos - Rebotes- Assistências", "Reb+Ast": "Rebotes-Assistências"}
 
 
+LISTA_STAKE = {"Cestas de 3": "Três Convertidos", "Pts+Reb": "Pontos + Rebotes", "Pts+Ast": "Pontos + Assistências",
+               "Pts+Reb+Ast": "Pontos + Assistências + Rebotes", "Reb+Ast": "Assistências + Rebotes"}
+
+
 def onde_clicar(x):
     """Caminho na casa até a odd (as casas não aceitam link que já coloca a odd no cupom)."""
     ln = f'{x["linha"]:g}'.replace(".", ",")
@@ -870,7 +875,7 @@ def onde_clicar(x):
         return f'aba "Apostas em jogadores" → "Apostas especiais em jogador. {x["stat"]}" → {x["jogador"]} {lado} {ln}'
     if "stake" in str(x.get("casa", "")).lower():
         lado = "Acima" if x["lado"] == "Mais de" else "Abaixo"
-        return f'jogo → aba "Aposta ao Jogador" → {x["jogador"]} → {x["stat"]} {ln} → {lado}'
+        return f'Mercados → aba "Aposta ao Jogador" → {x["jogador"]} → "{LISTA_STAKE.get(x["stat"], x["stat"])}" → escolha a linha {ln} na setinha → {lado}'
     return f'mercados de jogador → {x["stat"]} → {x["jogador"]} → {x["lado"]} {ln}'
 
 
