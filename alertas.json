@@ -1,0 +1,23 @@
+{
+  "atualizado": 1798292104.9440231,
+  "alertas": [
+    {
+      "id": "1ee3c540d7",
+      "t": 1798291898.3810081,
+      "jogador": "Kevin Huerter",
+      "stat": "Assistências",
+      "lado": "Menos de",
+      "linha": 3.5,
+      "casa": "br365",
+      "odd": 1.8696,
+      "odd_min": 1.81,
+      "ev": 0.1362556776556776,
+      "justa": 1.6454043194374688,
+      "inicio": "2026-12-27T01:10:00.000Z",
+      "jogo": "Detroit Pistons x Chicago Bulls",
+      "link": "https://br365.io/sports#/sport/67/event/18349051",
+      "antes": null,
+      "agora": 1.87
+    }
+  ]
+}
