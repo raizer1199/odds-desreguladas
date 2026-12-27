@@ -200,6 +200,18 @@ class Partida:
             s += max(0.0, min(b, t1) - max(a, t0))
         return s
 
+    def depois(self, i, t):
+        """O que o jogador fez depois do instante t: estava em quadra? quando saiu (None: ficou até o fim)? voltou? quantos minutos jogou?"""
+        tr = []
+        for a, b in sorted((a, self.fim if b is None else b) for a, b in self.trechos.get(i, ())):
+            if tr and a - tr[-1][1] < 1:                      # saiu e entrou na mesma bola morta: não conta como saída
+                tr[-1][1] = max(b, tr[-1][1])
+            else:
+                tr.append([a, b])
+        tr = [x for x in tr if x[1] > t]
+        dentro = bool(tr) and tr[0][0] <= t
+        return {"estava": dentro, "saiu": round(tr[0][1]) if dentro and tr[0][1] < self.fim - 1 else None, "voltou": len(tr) > int(dentro), "jogou": round(self.jogado(i, t, self.fim) / 60, 1)}
+
     @staticmethod
     def _soma(lst, t):
         return sum(v for q, v in lst if q <= t)

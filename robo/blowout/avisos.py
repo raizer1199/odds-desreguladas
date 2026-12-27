@@ -91,6 +91,15 @@ def caiu(texto, s):
     return f"⛔ <b>NÃO VALE MAIS</b> (às {h}: {esc(s['motivo_queda'])})\n" + texto.replace("Mercado: 🟢 Disponível", f"Mercado: {ic}")
 
 
+def depois(d, previsto, quando=""):
+    """Em uma frase, o que aconteceu com o jogador depois do aviso. d: Partida.depois(); quando: relógio da saída."""
+    if d["estava"]:
+        t = f"saiu ({quando}) e {'voltou' if d['voltou'] else 'não voltou'}" if d["saiu"] is not None else "ficou em quadra até o fim"
+    else:
+        t = "voltou do banco" if d["voltou"] else "não saiu mais do banco"
+    return f"{t}; jogou mais {num(d['jogou'])} min (previsto {num(previsto)})"
+
+
 def resultado(linhas, exp, cfg):
     L = [f"{CAB} · Resultado da partida", ""] + linhas + ["", f"Dia: individuais {num(exp['individuais']['lucro'], 2)}u ({exp['individuais']['ganhou']}✅ {exp['individuais']['perdeu']}❌) · múltiplas {num(exp['multiplas']['lucro'], 2)}u ({exp['multiplas']['ganhou']}✅ {exp['multiplas']['perdeu']}❌)"]
     return "\n".join(L) + modo(cfg)

@@ -111,7 +111,7 @@ def motivos(a, j, jogo):
     if j["blj"] <= -0.05:
         m.append("Em blowouts anteriores ele jogou menos que a média da liga")
     if j["tec"] <= -0.03:
-        m.append("O treinador costuma tirar os principais mais cedo")
+        m.append("Contexto, fora da conta: o treinador costuma tirar os principais mais cedo")
     if jogo["fase"] == "banco em quadra":
         m.append("Os dois times já estão com o banco em quadra")
     return m
@@ -133,7 +133,7 @@ def riscos(a, j, jogo):
     if j["blj"] >= 0.05:
         r.append("Em blowouts anteriores ele ficou mais tempo que a média")
     if j["tec"] >= 0.03:
-        r.append("O treinador costuma segurar os principais em quadra")
+        r.append("Contexto, fora da conta: o treinador costuma segurar os principais em quadra")
     return r
 
 
@@ -237,7 +237,7 @@ class Livro:
         return {"ev_id": ev, "id": a["id"], "casa": casa, "n": n, "estado": "ativo", "t": round(agora), "mudou": round(agora), "nome": j["nome"], "time": j["time"], "lado": j["lado"], "papel": j["papel"],
                 "stats": a["stats"], "mercado": NOME_STAT[a["stats"]], "linha": a["linha"], "odd": a["odd"], "p": round(a["p"], 3), "ev": round(a["ev"], 3), "p_casa": round(a["p_casa"], 3), "odd_justa": round(a["odd_justa"], 2), "p_parelho": round(a["p_parelho"], 3),
                 "feito": a["feito"], "projecao": round(a["projecao"], 1), "classe": a["classe"], "min": j["min"], "resta": j["resta"], "resta_normal": j["resta_normal"], "queda": j["queda"], "em_quadra": j["em_quadra"], "sai": j.get("sai"),
-                "sai_em": j.get("sai_em"), "volta": j.get("volta"), "fica_fora": j["fica_fora"], "dif": jogo["dif"], "quando": jogo["quando"], "placar": jogo["placar"], "fase": jogo["fase"], "segura": jogo["chances"]["segue_10"],
+                "sai_em": j.get("sai_em"), "volta": j.get("volta"), "fica_fora": j["fica_fora"], "dif": jogo["dif"], "quando": jogo["quando"], "placar": jogo["placar"], "fase": jogo["fase"], "segura": jogo["chances"]["segue_10"], "inst": round(2880 - 60 * jogo["resta"]) if "resta" in jogo else None,
                 "motivos": motivos(a, j, jogo), "riscos": riscos(a, j, jogo), "linha_agora": a["linha"], "odd_agora": a["odd"], "p_agora": round(a["p"], 3), "ev_agora": round(a["ev"], 3), "visto": round(agora), "historico": [[round(agora), a["linha"], a["odd"], round(a["p"], 3)]]}
 
     @staticmethod

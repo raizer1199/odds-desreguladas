@@ -402,6 +402,7 @@ class Motor:
             d["oficial"] = {}
         self.livro.liquidar(j.id, d["oficial"], self.agora())
         por = {f"{s['ev_id']}|{s['id']}|{s['casa']}|{s['n']}": s for s in self.livro.s.values()}
+        self.seguir(j, d)
         linhas, sua = [], lambda e: " · <b>sua</b>" if e["estado"] == "confirmada" else ""
         for e in self.entradas:
             if e.get("res") or j.id not in e["jogos"]:
@@ -410,6 +411,9 @@ class Motor:
                 e["final"], e["res"] = self._resultado(d["oficial"], e["ids"][0], e["stats"], e["linha"]); e["fim"] = round(self.agora())
                 if e["estado"] == "preparada":
                     e.update({"estado": "expirada", "motivo": "fim de jogo"})
+                s = por.get(e["id"]) or {}
+                if s.get("depois"):
+                    e["depois"] = avisos.depois(s["depois"], s["resta"], analise.relogio_txt(s["depois"]["saiu"]) if s["depois"]["saiu"] is not None else "")
                 linhas.append(f"{ {'ganhou': '✅', 'perdeu': '❌'}.get(e['res'], '➖') } {avisos.esc(e['jogador'])} menos de {avisos.num(e['linha'])} {avisos.esc(e['mercado'])}: fez {avisos.num(e['final']) if e['final'] is not None else 'sem dados'}{sua(e)}")
                 self.contar("resultado", e)
             else:
@@ -427,7 +431,7 @@ class Motor:
                     self.contar("resultado", e)
         self.conferir(j, d["oficial"])
         if j.reg or any(s["ev_id"] == j.id for s in self.livro.s.values()) or d["oficial"] and j.id in self.partes:
-            sn = [{"chave": k, **{c: s.get(c) for c in ("id", "nome", "stats", "linha", "odd", "p", "p_casa", "ev", "classe", "t", "dif", "quando", "final", "res")}} for k, s in self.livro.s.items() if s["ev_id"] == j.id]
+            sn = [{"chave": k, **{c: s.get(c) for c in ("id", "nome", "stats", "linha", "odd", "p", "p_casa", "ev", "classe", "t", "dif", "quando", "final", "res", "inst", "resta", "depois")}} for k, s in self.livro.s.items() if s["ev_id"] == j.id]
             self.regs.append({"jogo": j.id, "nome": j.nome(), "dia": self.hoje(), "inicio": j.a["inicio"], "oficial": d["oficial"], "sinais": sn, "minutos": j.reg, "hist": j.hist})
         if linhas and self.tg and self.cfg["telegram"]:
             c, f = j.a["times"]
@@ -435,6 +439,18 @@ class Motor:
         j.fechado = True; self.fechados = (self.fechados + [j.id])[-60:]; self.pendentes.pop(j.id, None); self.mudou = True
         log("encerrada", j.curto(), len(linhas), "entradas")
         return True
+
+    def seguir(self, j, d):
+        """O que cada jogador avisado fez depois do aviso (saiu? voltou? quantos minutos jogou?), pelo lance a lance final."""
+        if not d["oficial"] or not d.get("pl") or len(d.get("box") or ()) != 2:
+            return
+        try:
+            P = Partida(d["pl"], d["box"], next(t["id"] for t in j.a["times"] if t["casa"]))
+            for s in self.livro.s.values():
+                if s["ev_id"] == j.id and s.get("inst") is not None and s["id"] in P.time_de:
+                    s["depois"] = P.depois(s["id"], s["inst"])
+        except (KeyError, IndexError, StopIteration, TypeError, ValueError) as x:      # é só histórico: nunca segura o resultado da partida
+            self.erro("depois do aviso", x)
 
     @staticmethod
     def _resultado(of, i, stats, linha):
@@ -561,6 +577,8 @@ class Motor:
         for j in sorted(self.jogos.values(), key=lambda j: (j.a["situacao"] != "in", j.a["inicio"])):
             x = {"id": j.id, "inicio": j.a["inicio"], "situacao": j.a["situacao"], "detalhe": j.a["detalhe"], "periodo": j.a["periodo"], "relogio": j.a["relogio"], "nome": j.nome(), "curto": j.curto(), "times": j.a["times"], "lido": round(j.lido), "erro": j.erro, "segura": j.segura if j.vivo() else "",
                  "casas": [{"casa": c, "link": self.link(c, k["ev"]) if k["ev"] else "", **{q: k.get(q) for q in ("n", "abertas", "situacao", "dados")}, "lido": round(k["lido"])} for c, k in j.casas.items()]}
+            if j.vivo() and j.pre:
+                x["treinadores"] = [{"ab": t["ab"], "nome": z["tecnico"], **{k: round(v, 3) for k, v in z["tec"].items()}} for t in j.a["times"] for z in [j.pre["_times"].get(t["id"])] if z]
             if j.vivo() and j.jogo:
                 x["leitura"] = j.jogo
                 x["jogadores"] = [{"id": i, **{k: v for k, v in q.items() if k[0] != "_"}, "at": j.d["oficial"].get(i, {}).get("fal")} for i, q in sorted(j.js.items(), key=lambda z: (z[1]["time"], -z[1]["media"]))]
