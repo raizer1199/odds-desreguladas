@@ -22,6 +22,7 @@ VERSAO = "1.0"
 INICIO_MODELO = 1440                                          # o modelo foi treinado do intervalo em diante
 ORDEM = {"Média": 0, "Alta": 1, "Muito alta": 2}
 TRAVADO = 420                                                 # segundos sem uma volta do laço: algo prendeu o motor
+PARADO_EV = 45                                                # minutos: o robô das odds grava a cada poucos minutos, com ou sem jogo
 MARCOS = (1500, 1800, 2160, 2340, 2520)                       # instantes em que a previsão é guardada para conferir depois
 
 
@@ -121,6 +122,8 @@ class Motor:
         self.noite_estudo = e.get("noite_estudo", "")         # última noite em que o estudo noturno foi chamado
         self.visto = e.get("t", 0)                            # último sinal de vida do turno anterior
         self.treino = e.get("treino", 0)                      # última vez que chamou o treino automático (semanal)
+        self.religou = e.get("religou", 0)                    # última vez que precisou religar o robô das odds
+        self.vig, self.t_vig = None, 0.0
         self.pulso = time.time()                              # última volta do laço (relógio do computador), para o cão de guarda
         self.partes = e.get("partes", [])                     # partidas que já tiveram um pedaço gravado (troca de turno)
         self.estudo, self.t_est = None, 0.0                   # resultado do estudo noturno, com odds reais
@@ -529,6 +532,17 @@ class Motor:
             if self.agora() - self.treino > 6.5 * 86400 and self.g.disparar("blowout-treino.yml"):    # semanal: ele mesmo conta se já há jogos novos suficientes
                 self.treino = round(self.agora()); log("treino automático: chamado")
 
+    def vigiar_robo(self, r):
+        """O robô das odds (EV+) é outro trabalhador e nada dele muda aqui. Se ele parar, o motor o religa: os agendamentos do GitHub demoram horas."""
+        fora = (self.agora() - r[0]) / 60 if r else 0
+        if fora < PARADO_EV or self.agora() - self.religou < 3600:
+            return
+        if self.g.disparar("robo.yml"):
+            self.religou = round(self.agora()); self.mudou = True
+            log(f"robô das odds sem gravar há {fora:.0f} min: religado")
+            if self.tg:
+                self.tg.por(f"robo|{r[0]:.0f}", avisos.robo_parado(fora, r[1]), silencio=True)       # um aviso por parada
+
     # ------------------------------------------------------------------ painel -> motor
     def ler_recados(self):
         for r in self.g.recados():
@@ -613,7 +627,7 @@ class Motor:
         self.livro.s = {k: s for k, s in self.livro.s.items() if s["t"] > lim or s["estado"] == "ativo"}
         self.textos = {k: v for k, v in self.textos.items() if v[2] > time.time() - 86400}
         self.entradas = self.entradas[-4000:]; self.aids = dict(list(self.aids.items())[-300:])
-        return {"v": VERSAO, "t": round(self.agora()), "treino": self.treino, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "partes": self.partes[-40:], "ola": self.ola,
+        return {"v": VERSAO, "t": round(self.agora()), "treino": self.treino, "religou": self.religou, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "partes": self.partes[-40:], "ola": self.ola,
                 "lido": self.g.lido, "regs": self.regs, "fila": self.tg.fila if self.tg else [], "ids": self.tg.ids if self.tg else {}, "aids": self.aids, "fila_wh": self.wh.fila}
 
     def publicar(self, ja=False):
@@ -722,6 +736,10 @@ class Motor:
                 self.ler_estudo()
             except (OSError, ValueError, KeyError, TypeError) as x:
                 self.erro("estudo", x)
+        if self.vig and self.vig.done():                      # a consulta corre em paralelo: nunca segura a leitura das partidas
+            self.vigiar_robo(self.vig.result()); self.vig = None
+        elif not self.vig and ag - self.t_vig >= 600:
+            self.t_vig = ag; self.vig = self.ex.submit(self.g.robo_ev)
         if ag - self.t_rec >= r["recados"]:
             self.t_rec = ag
             try:

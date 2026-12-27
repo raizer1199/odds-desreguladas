@@ -186,6 +186,17 @@ class Guarda:
         except OSError:
             return False
 
+    def robo_ev(self):
+        """O robô das odds (EV+) está vivo? (instante da última gravação dele, há execução em andamento?). None: não deu para saber."""
+        if not self.no_github:
+            return None
+        try:
+            c = http(f"{API}/repos/{self.repo}/commits/dados", self.tok)["commit"]["committer"]["date"]
+            r = http(f"{API}/repos/{self.repo}/actions/workflows/robo.yml/runs?per_page=10", self.tok)["workflow_runs"]
+            return _epoca(c), any(x["status"] == "in_progress" for x in r)
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
     # -------------------------------------------------------------- caixa de recados (painel -> motor)
     def recados(self, api=API):
         """Mudanças feitas no painel (configuração, entradas confirmadas ou descartadas), em ordem. Só lê; quem escreve é o site."""

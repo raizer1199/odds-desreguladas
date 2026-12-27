@@ -78,6 +78,12 @@ def voltou(minutos):
     return f"{CAB} · 🛡️ De volta\nO motor ficou {t} fora do ar e já voltou sozinho, do ponto em que parou."
 
 
+def robo_parado(minutos, rodando):
+    """O motor também olha o robô das odds (EV+), que é outro trabalhador."""
+    t = f"🛡️ <b>Vigia</b> · Robô das odds\nEle estava há {minutos:.0f} minutos sem gravar nada. "
+    return t + ("A execução dele ainda aparece ligada, então deixei outra na fila. Se ele não voltar em 1 hora, me chame no Claude." if rodando else "Já religuei; volta em até 3 minutos.")
+
+
 def ligado(cfg):
     return "\n".join([f"{CAB} · Ligado", "", "O motor está na nuvem e acompanha todas as partidas da NBA sozinho, mesmo com o PC desligado.",
                       "Ele só manda mensagem quando um under passa em todos os critérios. Em muitas noites não vai aparecer nenhum.",
