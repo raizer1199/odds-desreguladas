@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-0c+xOraZjPDuRKetVyLy1lo2qxyok6hnDWhR7TslGhw='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-P6qzKgcClgRWa4HMFZexFW4gj0Y777BgX2rC/N9M3k8='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -860,7 +860,7 @@ const ha=t=>{const s=Math.max(0,Math.round(agora()-t));return s<90?s+' s':s<5400
 const cor=v=>v>0?'pos':v<0?'neg':'';
 const horaT=t=>new Date(t*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const NOME={pts:'Pontos',reb:'Rebotes',ast:'Assistências',tri:'Cestas de 3','pts+reb':'Pontos + Rebotes','pts+ast':'Pontos + Assistências','reb+ast':'Rebotes + Assistências','pts+reb+ast':'Pontos + Rebotes + Assistências'};
-const CURTO={pts:'Pontos',reb:'Rebotes',ast:'Assist.',tri:'3 pontos','pts+reb':'Pts+Reb','pts+ast':'Pts+Ast','reb+ast':'Reb+Ast','pts+reb+ast':'Pts+Reb+Ast'};
+const CURTO={pts:'Pontos',reb:'Rebotes',ast:'Assist.',tri:'Cestas de 3','pts+reb':'Pts+Reb','pts+ast':'Pts+Ast','reb+ast':'Reb+Ast','pts+reb+ast':'Pts+Reb+Ast'};
 const FAIXAS=['menos de 10','10 a 14','15 a 19','20 a 24','25 a 29','30 ou mais'];
 const faixa=d=>FAIXAS[d<10?0:d<15?1:d<20?2:d<25?3:d<30?4:5];
 const CLASSES=['Muito alta','Alta','Média'];
@@ -955,7 +955,7 @@ function cardMul(e){const viva=e.estado==='preparada'&&!e.res;
    ${e.estado==='expirada'?`<div class="hint">${e.res?'':'Não vale mais: '}${esc(e.motivo||'')}</div>`:''}${porque(e)}${acoes(e)}</div>`;}
 const cardE=e=>e.tipo==='multipla'?cardMul(e):cardInd(e);
 function linhaE(e,meu){const r=resDe(e,meu),l=lucro(e,meu),rs=reais(l,1);
-  return `<div class="apc ${r||''}"><div class="apc-l bl-fx"><div class="apc-t"><b>${e.tipo==='multipla'?`Múltipla de ${e.lista.length}`:esc(e.jogador)}</b> <span>${e.tipo==='multipla'?esc(e.lista.map(x=>x.jogador).join(' + ')):`Menos de ${ln(meu&&e.minha_linha!=null?e.minha_linha:e.linha)} ${esc(e.mercado)}`}</span>${e.final!=null?` <span class="fez">fez ${e.final}</span>`:''}
+  return `<div class="apc ${r||''}"><div class="apc-l bl-fx"><div class="apc-t"><b>${e.tipo==='multipla'?`Múltipla de ${e.lista.length}`:esc(e.jogador)}</b> <span>${e.tipo==='multipla'?esc(e.lista.map(x=>x.jogador).join(' + ')):`Menos de ${ln(meu&&e.minha_linha!=null?e.minha_linha:e.linha)} ${esc(e.mercado)}`}</span>${e.final!=null?` <span class="fez">${e.tipo==='multipla'?`${e.final} de ${e.lista.length} bateram`:'fez '+e.final}</span>`:''}
     <div class="gm">${esc(e.partida)} · ${esc(e.casa)} @${od(oddDe(e,meu))} · ${un(unDe(e,meu))}${e.estado==='confirmada'?' · confirmada':''}</div></div>
     <div class="apc-r"><span class="res ${r||'pendente'}">${r||'em andamento'}</span><div class="mono ${!r?'mut':l>=0?'pos':'neg'}">${r?un(l,1)+(rs?' · '+rs:''):'retorno '+un(unDe(e,meu)*(oddDe(e,meu)-1),1)}</div></div></div>${e.tipo==='individual'&&e.quando&&e.t?`<div class="gm bl-dp">Avisada às ${horaT(e.t)} (${esc(e.quando)}; ${e.dif} de diferença)${e.depois?`. Depois ${esc(e.depois)}.`:''}</div>`:''}</div>`;}
 function abaEntradas(p){const L=p.entradas.slice().sort((a,b)=>b.t-a.t),rev=L.filter(e=>e.estado==='preparada'&&!e.res),conf=L.filter(e=>e.estado==='confirmada'&&!e.res),caiu=L.filter(e=>(e.estado==='expirada'||e.estado==='descartada')&&!e.res),fim=L.filter(e=>e.res);
