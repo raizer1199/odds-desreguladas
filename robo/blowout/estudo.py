@@ -15,11 +15,12 @@ CREATE TABLE IF NOT EXISTS partidas(jogo TEXT PRIMARY KEY, nome TEXT, dia TEXT, 
 CREATE TABLE IF NOT EXISTS resultados(jogo TEXT, jogador TEXT, pts INTEGER, reb INTEGER, ast INTEGER, tri INTEGER, min REAL, PRIMARY KEY(jogo, jogador)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS momentos(jogo TEXT, q INTEGER, hora INTEGER, pc INTEGER, pf INTEGER, segue10 REAL, fase TEXT, segura TEXT, lida INTEGER, PRIMARY KEY(jogo, q)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS jogadores(jogo TEXT, q INTEGER, jogador TEXT, resta REAL, normal REAL, fica_fora REAL, sai3 REAL, em_quadra INTEGER, jogou REAL, faltas INTEGER, PRIMARY KEY(jogo, q, jogador)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS linhas(jogo TEXT, q INTEGER, casa TEXT, jogador TEXT, stats TEXT, linha REAL, odd REAL, p REAL, p_casa REAL, situacao TEXT, feito REAL, bb INTEGER, PRIMARY KEY(jogo, q, casa, jogador, stats)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS linhas(jogo TEXT, q INTEGER, casa TEXT, jogador TEXT, stats TEXT, linha REAL, odd REAL, p REAL, p_casa REAL, situacao TEXT, feito REAL, bb INTEGER, p_parelho REAL, PRIMARY KEY(jogo, q, casa, jogador, stats)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS referencia(jogo TEXT, q INTEGER, jogador TEXT, stats TEXT, linha REAL, odd REAL, PRIMARY KEY(jogo, q, jogador, stats)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS sinais(jogo TEXT, chave TEXT, jogador TEXT, nome TEXT, stats TEXT, linha REAL, odd REAL, p REAL, p_casa REAL, ev REAL, classe TEXT, hora INTEGER, dif INTEGER, quando TEXT, final REAL, res TEXT, PRIMARY KEY(jogo, chave)) WITHOUT ROWID;
 """
 PESOS = [k / 10 for k in range(11)]
+CEDO = 15                                                     # diferença no intervalo que faz a casa se preparar para o blowout
 MIN_PARTIDAS_PESO = 30                                        # abaixo disso o sorteio por partida (bootstrap) não é confiável
 META = {"partidas": 40, "sinais": 100}                        # régua escrita ANTES de haver resultado; só informa, não bloqueia nada
 TEMPOS = (("3º quarto", 1440, 2160), ("4º, 12 a 9 min", 2160, 2340), ("4º, 9 a 6 min", 2340, 2520), ("4º, 6 a 3 min", 2520, 2700), ("4º, 3 min finais", 2700, 2881))
@@ -36,6 +37,8 @@ def abrir(caminho):
     con.executescript(ESQUEMA)
     if "lida" not in [c[1] for c in con.execute("PRAGMA table_info(momentos)")]:      # banco feito antes desta coluna
         con.execute("ALTER TABLE momentos ADD COLUMN lida INTEGER")
+    if "p_parelho" not in [c[1] for c in con.execute("PRAGMA table_info(linhas)")]:
+        con.execute("ALTER TABLE linhas ADD COLUMN p_parelho REAL")
     return con
 
 
@@ -53,7 +56,7 @@ def guardar(con, nome, L):
         q = m["q"]
         w("INSERT OR REPLACE INTO momentos VALUES(?,?,?,?,?,?,?,?,?)", (g, q, m["h"], *m["pl"], m.get("seg"), m.get("fase"), m.get("segura"), m.get("lida")))     # lida: a casa respondeu naquele minuto?
         con.executemany("INSERT OR REPLACE INTO jogadores VALUES(?,?,?,?,?,?,?,?,?,?)", [(g, q, i, *v[:7]) for i, v in m["j"].items()])
-        con.executemany("INSERT OR REPLACE INTO linhas VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", [(g, q, a[9] if len(a) > 9 else "betrebels", *a[:7], a[7] if len(a) > 7 else None, a[8] if len(a) > 8 else None) for a in m["l"]])
+        con.executemany("INSERT OR REPLACE INTO linhas VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", [(g, q, a[9] if len(a) > 9 else "betrebels", *a[:7], a[7] if len(a) > 7 else None, a[8] if len(a) > 8 else None, a[10] if len(a) > 10 else None) for a in m["l"]])
         con.executemany("INSERT OR REPLACE INTO referencia VALUES(?,?,?,?,?,?)", [(g, q, *r[:4]) for r in m.get("ref") or []])
     w("INSERT OR REPLACE INTO arquivos VALUES(?,?)", (nome, int(time.time())))
 
@@ -200,6 +203,14 @@ def abertos(con):
     return out
 
 
+def aperto(con):
+    """A casa aperta mais quando a vantagem abre cedo? Com 15+ agora, separa pela diferença no intervalo. Uma média por jogador-mercado.
+    aperto = chance que a casa dá ao under menos a chance que ele teria em jogo parelho (0 = linha normal)."""
+    S = "SELECT l.jogo g, l.p_casa pc, l.p_parelho pp, abs((SELECT x.pc-x.pf FROM momentos x WHERE x.jogo=l.jogo AND x.q<1560 ORDER BY x.q LIMIT 1)) meio, l.casa||l.jogador||l.stats k FROM linhas l JOIN momentos m ON m.jogo=l.jogo AND m.q=l.q WHERE l.p_parelho IS NOT NULL AND l.situacao!='a linha já foi batida' AND abs(m.pc-m.pf)>=?"
+    r = {n: con.execute(f"SELECT count(*), count(DISTINCT g), avg(a) FROM (SELECT g, avg(pc-pp) a FROM ({S}) WHERE {c} GROUP BY g, k)", (CEDO, CEDO)).fetchone() for n, c in (("cedo", "meio>=?"), ("depois", "meio<?"))}
+    return {n: {"mercados": v[0], "partidas": v[1], "aperto": round(v[2], 3)} for n, v in r.items() if v[0]}
+
+
 def medir(con, cfg):
     n = lambda q, *a: con.execute(q, a).fetchone()[0] or 0
     metodo = lambda x: x["dif"] >= dif_exigida((2880 - x["q"]) / 60, cfg) and x["seg"] >= cfg["segura_min"] and x["queda"] >= cfg["queda_min"]
@@ -210,7 +221,7 @@ def medir(con, cfg):
     falta = {"partidas": max(0, META["partidas"] - z["partidas"]), "sinais": max(0, META["sinais"] - s["n"])}
     return {"t": int(time.time()), "noites": n("SELECT count(DISTINCT dia) FROM partidas WHERE fechada=1"), "partidas": n("SELECT count(*) FROM partidas WHERE fechada=1"), "linhas": n("SELECT count(*) FROM linhas"),
             "mercados": n("SELECT count(*) FROM (SELECT DISTINCT jogo, casa, jogador, stats FROM linhas)"), "ultima": ult, "zonas": {"parelho": resumo_zona(leituras(con, lambda x: x["dif"] < 10)), "aberto": resumo_zona(leituras(con, lambda x: x["dif"] >= 10)), "metodo": z},
-            "calibracao": calibracao(Z), "peso": peso(Z, cfg.get("peso_casa") or 0.0), "sinais": s, "minutos": minutos(con), "abertos": abertos(con), "meta": META, "falta": falta,
+            "calibracao": calibracao(Z), "peso": peso(Z, cfg.get("peso_casa") or 0.0), "sinais": s, "minutos": minutos(con), "abertos": abertos(con), "aperto": aperto(con), "meta": META, "falta": falta,
             "provado": not any(falta.values()) and bool(s.get("ic")) and s["ic"][0] > 0}
 
 

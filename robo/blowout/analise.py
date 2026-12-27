@@ -101,7 +101,7 @@ def analisar(P, t, pre, mod, minimo=1.0, extra=None, poupa=None):
     tit = gl["tit_q"] + gl["tit_adv"]
     jogo = {"placar": [c, f], "dif": abs(c - f), "lider": lider, "resta": round(gl["resta"], 2), "quando": relogio_txt(t), "faixa": FAIXA_TXT[faixa(c - f)], "fase": fase_blowout(gl["abs_m"], segura, tit, gl["resta"]),
             "chances": {"segue_10": round(segura, 3), "menos5": round(pl["menos5"], 3), "virada": round(pl["virada"], 3), **{f"{k}{h}": round(v, 3) for h in ("3", "6") if h in pl for k, v in pl[h].items()}},
-            "titulares": {lider: gl["tit_q"], (P.fora if lider == P.casa else P.casa): gl["tit_adv"]}, "ritmo": round(gl["ritmo"] * 48 / 2, 1), "tendencia": tendencia(P, t, lider), "pausas": pausas(P, t)}
+            "titulares": {lider: gl["tit_q"], (P.fora if lider == P.casa else P.casa): gl["tit_adv"]}, "ritmo": round(gl["ritmo"] * 48 / 2, 1), "tendencia": tendencia(P, t, lider), "pausas": pausas(P, t), "intervalo": abs(P.margem(1440.0)[0] - P.margem(1440.0)[1]) if t >= 1440 else None}
     out = {}
     for i, x in js.items():
         if x["mpg"] < minimo and x["min_j"] < 1:
@@ -123,6 +123,6 @@ def analisar(P, t, pre, mod, minimo=1.0, extra=None, poupa=None):
             if extra[i] in SAIU_DE_VEZ:
                 p, m = [1.0] + [0.0] * (len(p) - 1), m
                 j.update({"resta": 0.0, "fica_fora": 1.0, "volta": 0.0})
-        j["_x"], j["_p"], j["_m"], j["_pn"] = x, p, m, pn
+        j["_x"], j["_p"], j["_m"], j["_pn"], j["_mn"] = x, p, m, pn, mn
         out[i] = j
     return jogo, out

@@ -283,7 +283,7 @@ class Motor:
             j.ult_reg = j.t
             j.reg.append({"h": round(self.agora()), "q": round(j.t), "pl": j.jogo["placar"], "seg": j.jogo["chances"]["segue_10"], "fase": j.jogo["fase"], "segura": j.segura, "lida": int(any(self.agora() - k["lido"] < 90 for k in j.casas.values())),
                           "j": {i: [x["resta"], x["resta_normal"], x["fica_fora"], (x.get("sai") or {}).get("3"), int(x["em_quadra"]), x["min"], x["faltas"]] for i, x in j.js.items()},
-                          "l": [[a["id"], a["stats"], a["linha"], a["odd"], round(a["p_modelo"], 3), round(a["p_casa"], 3), a["fora"] or "sinal", a["feito"], int(a["bb"]), casa[id(a)]] for a in av], "bb": sum(a["bb"] for a in av),
+                          "l": [[a["id"], a["stats"], a["linha"], a["odd"], round(a["p_modelo"], 3), round(a["p_casa"], 3), a["fora"] or "sinal", a["feito"], int(a["bb"]), casa[id(a)], round(a["p_parelho"], 3)] for a in av], "bb": sum(a["bb"] for a in av),
                           "ref": [[i, s, l, o] for (i, s), (l, o, *_) in j.ref.items()] if self.agora() - j.lido_ref < 90 else []})
         for m in MARCOS:
             if m <= j.t < m + 90 and str(m) not in j.marcos and j.jogo["dif"] >= 10:

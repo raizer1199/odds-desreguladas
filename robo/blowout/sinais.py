@@ -5,7 +5,7 @@ do que jogaria em jogo parelho, e a linha da casa ainda não reflete isso."""
 import re, time, unicodedata
 
 from .analise import SAIU_DE_VEZ, relogio_txt
-from .estudo import dif_exigida, misturar
+from .estudo import CEDO, dif_exigida, misturar
 from .fontes import NOME_STAT
 
 CLASSES = ("Muito alta", "Alta", "Média")
@@ -55,7 +55,7 @@ def avaliar(j, stats, linha, odd, mod, mais=None, peso=0.0):
     """Contas de uma linha: j é o jogador vindo de analise.analisar. peso: quanto a opinião da casa entra na chance (config.json; o estudo noturno troca quando provar outro melhor)."""
     if "_prod" not in j:
         j["_prod"] = mod.producao(j["_x"], j["_p"], j["_m"])
-        j["_prodn"] = mod.producao(j["_x"], j["_pn"], j["_m"])
+        j["_prodn"] = mod.producao(j["_x"], j["_pn"], j.get("_mn", j["_m"]))
     feito = sum(j["feito"][s] for s in stats)
     folga = linha - feito
     p, emp = mod.under(j["_prod"], stats, folga)
@@ -64,7 +64,7 @@ def avaliar(j, stats, linha, odd, mod, mais=None, peso=0.0):
     puro, pc = p, justa(odd, mais)
     if peso and 0 < p < 1 - emp:
         p = misturar(p / (1 - emp), pc, peso) * (1 - emp)
-    return {"feito": feito, "folga": folga, "p": p, "p_modelo": puro, "empate": emp, "p_parelho": pn, "ev": p * odd + emp - 1, "odd_justa": 1 / p if p > 0 else None, "p_casa": pc, "projecao": esp}
+    return {"feito": feito, "folga": folga, "p": p, "p_modelo": puro, "empate": emp, "p_parelho": pn, "aperto": pc - pn, "ev": p * odd + emp - 1, "odd_justa": 1 / p if p > 0 else None, "p_casa": pc, "projecao": esp}
 
 
 def classe(a, j, jogo, cfg):
@@ -74,6 +74,9 @@ def classe(a, j, jogo, cfg):
     if a["p"] >= cfg["p_muito_alta"]:
         return "Muito alta"
     return "Alta" if a["p"] >= cfg["p_alta"] else "Média"
+
+
+APERTO = 0.08                                                 # a linha está 8 pontos de chance abaixo do que seria em jogo parelho
 
 
 def motivo_fora(a, j, jogo, odd, cfg):
@@ -127,6 +130,10 @@ def riscos(a, j, jogo):
     r = [f"Se o jogo apertar ele volta: {pc(1 - jogo['chances']['segue_10'])} de chance de a diferença cair para menos de 10"]
     if a["p_parelho"] < 0.5:
         r.append(f"Se ele jogar o tempo normal, a chance de under cai para {pc(a['p_parelho'])}")
+    if a.get("aperto", 0) >= APERTO:
+        r.append("A casa já apertou esta linha à espera do blowout" + (f": a diferença era de {jogo['intervalo']} no intervalo" if (jogo.get("intervalo") or 0) >= CEDO else ""))
+    elif (jogo.get("intervalo") or 0) >= CEDO:
+        r.append(f"A vantagem abriu cedo ({jogo['intervalo']} no intervalo): a casa teve tempo de se preparar")
     if j["papel"] in ("reserva", "fim de banco"):
         r.append("É reserva: em blowout pode ganhar minutos")
     if j["em_quadra"] and j["feito"]["pts"] and j["min"] >= 8 and j["_x"]["h_pts"] > 1.35 * j["_x"]["r_pts"]:
