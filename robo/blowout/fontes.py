@@ -257,6 +257,22 @@ def vivo_ps(f, marca, chave, ev=None):
     return [evento_ps(e) for e in l if e]
 
 
+def sondar_ps(marcas, chave):
+    """Uma consulta por casa: quais trazem under de jogador ao vivo? Devolve {casa: [jogos da NBA, unders, abertos, jogadores] ou o erro}."""
+    out = {}
+    for m in marcas:
+        try:
+            ev = [e for e in vivo_ps(Fonte(m), m, chave) if any(t.split()[-1:] and t.split()[-1].lower() in NBA for t in e["times"])]
+            l = [x for e in ev for x in e["linhas"]]
+            out[m] = [len(ev), len(l), sum(x["aberto"] for x in l), len({x["jogador"] for x in l}), sorted({"+".join(x["stats"]) for x in l})]
+        except Exception as x:  # noqa: BLE001
+            out[m] = str(x)[:80]
+    return out
+
+
+NBA = set("hawks celtics nets hornets bulls cavaliers mavericks nuggets pistons warriors rockets pacers clippers lakers grizzlies heat bucks timberwolves pelicans knicks thunder magic 76ers suns blazers kings spurs raptors jazz wizards".split())
+
+
 def formato_ps(f, marca, chave):
     """Prova única de que a chave funciona e os nomes são lidos, com as linhas de antes do jogo."""
     d = f.json(PS + marca + "/basketball/leagues/NBA/events?limit=5", limite=20, cab={"X-Secret": chave})

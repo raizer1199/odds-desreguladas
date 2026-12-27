@@ -71,6 +71,9 @@ class Rede:
     def formato(self):
         return fontes.formato_ps(self.seg, self.marca2, self.chave2)
 
+    def sondar(self, marcas):
+        return fontes.sondar_ps(marcas, self.chave2)
+
     def eventos_ref(self):
         return fontes.eventos_fanduel(self.fd) if self.fd else []
 
@@ -678,7 +681,7 @@ class Motor:
                     self.regs.append({"jogo": j.id, "nome": j.nome(), "dia": self.hoje(), "inicio": j.a["inicio"], "parte": round(ag), "minutos": j.reg, "hist": j.hist})
                     j.reg = []
                     self.partes = [i for i in self.partes if i != j.id] + [j.id]
-        publico = {"segunda": {"ligada": bool(getattr(self.rede, "seg", None)), "consultas": self.conta2.get("n", 0), "ultima": self.conta2.get("ult"), "diag": self.conta2.get("diag"), "prova": (self.conta2.get("formato") or {}).get("linhas")}, "atualizado": round(ag), "versao": VERSAO, "vivos": sum(j.vivo() for j in self.jogos.values()), "partidas": len(self.jogos), "fontes_fora": [f["nome"] for f in self.rede.saude() if f["situacao"] == "pausada"], "erros_recentes": sum(1 for t, _ in self.erros if ag - t < 600),
+        publico = {"segunda": {"ligada": bool(getattr(self.rede, "seg", None)), "consultas": self.conta2.get("n", 0), "ultima": self.conta2.get("ult"), "sonda": self.conta2.get("sonda"), "prova": (self.conta2.get("formato") or {}).get("linhas")}, "atualizado": round(ag), "versao": VERSAO, "vivos": sum(j.vivo() for j in self.jogos.values()), "partidas": len(self.jogos), "fontes_fora": [f["nome"] for f in self.rede.saude() if f["situacao"] == "pausada"], "erros_recentes": sum(1 for t, _ in self.erros if ag - t < 600),
                    "telegram": {"entregues": self.tg.n, "fila": len(self.tg.fila), "erro": self.tg.erro} if self.tg else None}
         hist = self.historico() if ja or ag - self.t_hist > 900 or not vivos else None
         if hist:
@@ -826,6 +829,8 @@ class Motor:
                 r = f.result()
             except fontes.Fora as x:
                 self.erro(nome, x); return
+            if prova == "sonda":
+                c["sonda"] = r; log("sonda de casas:", r); return
             if prova:
                 c["formato"] = {k: r[k] for k in ("jogos", "linhas", "jogadores", "link")}; self.mudou = True
                 log(nome, "formato:", r); return
@@ -843,6 +848,7 @@ class Motor:
                 for tipo, x in self.ler_mercado(j, nome, e):
                     self.acontecer(tipo, x, j)
                 if e["tipos"] and not e["linhas"]:
+                    k["vazio"] = k.get("vazio", 0) + 1; k["situacao"] = "sem mercados individuais"
                     c["diag"] = [round(ag), j.curto(), e["placar"], e["atualizado"], e["tipos"]]
                 c["ult"] = [round(ag), k["n"], k["abertas"], len({a["id"] for a in j.av.get(nome, [])})]      # hora, unders, abertos, jogadores reconhecidos
                 log(nome, j.curto(), k["n"], "unders,", k["abertas"], "abertos,", len(j.av.get(nome, [])), "com jogador reconhecido | consultas no mês", c["n"])
@@ -850,6 +856,9 @@ class Motor:
         if not self.rede.seg.livre():
             return
         js = [j for j in vivos if self.alvo2(j)]
+        if js and s.get("sondar") and "sonda" not in c and hasattr(self.rede, "sondar"):
+            c["sonda"] = {}; self.f2 = (self.ex.submit(self.rede.sondar, s["sondar"]), [], "sonda"); return
+        js = [j for j in js if j.casas.get(nome, {}).get("vazio", 0) < 2]      # o fornecedor não trouxe jogador nesta partida: não gasta mais
         if not js:
             if not (c.get("formato") or {}).get("linhas") and c.get("provou") != self.hoje() and any(j.a["situacao"] == "pre" and _epoca(j.a["inicio"]) - ag < 5 * 3600 for j in self.jogos.values()) and self.cota2() > 0:
                 c["provou"] = self.hoje(); self.gastar2(self.ex.submit(self.rede.formato), [], True)
