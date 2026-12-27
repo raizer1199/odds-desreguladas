@@ -178,11 +178,11 @@ class Livro:
     def exportar(self):
         return {"s": self.s, "vistos": self.vistos}
 
-    def atualizar(self, ev, casa, avaliadas, js, jogo, cfg, agora=None, lido=True):
-        """Uma leitura do mercado. Devolve os acontecimentos: [('novo'|'melhorou'|'caiu', sinal)]"""
+    def atualizar(self, ev, casa, avaliadas, js, jogo, cfg, agora=None, lido=True, novos=True):
+        """Uma leitura do mercado. Devolve os acontecimentos: [('novo'|'melhorou'|'caiu', sinal)]. novos=False: só cuida dos que já existem."""
         agora = agora or time.time()
         out, presentes = [], {}
-        bons = {a["id"]: a for a in melhor_por_jogador(avaliadas)}
+        bons = {a["id"]: a for a in melhor_por_jogador(avaliadas)} if novos else {}
         todos = {(a["id"], a["stats"]): a for a in sorted(avaliadas, key=lambda a: a["ev"])}
         for i, a in bons.items():
             ch = f"{ev}|{i}|{casa}"
@@ -228,7 +228,7 @@ class Livro:
             s.update({"linha_agora": a["linha"], "odd_agora": a["odd"], "p_agora": round(a["p"], 3), "ev_agora": round(a["ev"], 3), "visto": round(agora)})
             if a["p"] < cfg["p_min"] - 0.05 or a["ev"] < -0.02:
                 out.append(self._cair(s, "a casa baixou a linha" if a["linha"] < s["linha"] else "a odd caiu" if a["odd"] < s["odd"] - 0.05 else "a projeção mudou: o jogo ou os minutos dele viraram", agora))
-            elif a["linha"] >= s["linha"] + 1 and a["ev"] >= s["ev"] + 0.03 and agora - s["mudou"] >= cfg["pausa_reaviso"]:
+            elif novos and a["linha"] >= s["linha"] + 1 and a["ev"] >= s["ev"] + 0.03 and agora - s["mudou"] >= cfg["pausa_reaviso"]:
                 s.update({"linha": a["linha"], "odd": a["odd"], "p": round(a["p"], 3), "ev": round(a["ev"], 3), "mudou": round(agora)})
                 out.append(("melhorou", s))
         return out

@@ -83,6 +83,7 @@ class Jogo:
         self.reg, self.ult_reg, self.marcos = [], -99, {}
         self.fechado = False
         self.segura = ""                                      # por que os sinais estão segurados agora ("" = liberados)
+        self.pontos = {}                                      # casa -> [(hora, pontos que ela mostra e a estatística ainda não)]
 
     def vivo(self):
         return self.a["situacao"] == "in" and not self.fechado
@@ -191,7 +192,8 @@ class Motor:
                 if e:
                     if k["ev"] != e["id"]:
                         log("mercado", c, "->", j.curto(), e["id"])
-                    k.update({"ev": e["id"], "placar": e["placar"], "t": e.get("t"), "parado": e["parado"], "dados": e["dados"], "visto": self.agora()})
+                    na_ordem = apelido(e["times"][0]) == apelido(j.a["times"][0]["nome"])
+                    k.update({"ev": e["id"], "placar": e["placar"] if na_ordem or not e["placar"] else e["placar"][::-1], "t": e.get("t"), "parado": e["parado"], "dados": e["dados"], "visto": self.agora()})
                 elif self.agora() - k.get("visto", 0) > 180:
                     k["situacao"] = "não encontrado na casa"
 
@@ -239,6 +241,17 @@ class Motor:
                     return "a estatística está atrás do placar da casa" if d > 0 else "a casa está atrás do placar oficial"
         return ""
 
+    def atrasada(self, j):
+        """A casa já mostra ponto que a estatística ainda não mostrou? Sinal novo nessa hora nasce de conta velha: nas gravações de 26/12/2026 a chance de
+        under do jogador saía 17 pontos acima da verdadeira. Diferença que não some em 150 s não é atraso, é correção de placar: aí vale só a tolerância."""
+        ag, atras = self.agora(), False
+        for c, k in j.casas.items():
+            if k.get("placar") and ag - k.get("visto", 0) < 60:
+                h = j.pontos[c] = [x for x in j.pontos.get(c, []) if ag - x[0] <= 150] + [(ag, sum(max(0, a - b) for a, b in zip(k["placar"], j.jogo["placar"])))]
+                fixa = min(d for _, d in h) if len(h) >= 4 and ag - h[0][0] >= 100 else 0
+                atras = atras or h[-1][1] > fixa
+        return atras
+
     def ler_mercado(self, j, casa, m):
         ag, k = self.agora(), j.casas[casa]
         k.update({"lido": ag, "n": len(m["linhas"]), "abertas": sum(l["aberto"] for l in m["linhas"])})
@@ -255,7 +268,9 @@ class Motor:
         j.segura = self.confiavel(j)
         if j.segura:
             return []
-        return self.livro.atualizar(j.id, casa, av, j.js, j.jogo, self.cfg, agora=ag)
+        if self.atrasada(j):
+            j.segura = "a estatística ainda não mostrou os últimos pontos"
+        return self.livro.atualizar(j.id, casa, av, j.js, j.jogo, self.cfg, agora=ag, novos=not j.segura)
 
     def anotar(self, j):
         """Guarda a situação minuto a minuto (com e sem oportunidade) e as previsões que serão conferidas no fim."""
@@ -334,7 +349,7 @@ class Motor:
     def montar_multiplas(self):
         if self.cfg["unidade_mult"] <= 0:
             return
-        at = {f"{s['ev_id']}|{s['id']}|{s['casa']}|{s['n']}": s for s in self.livro.s.values() if s["estado"] == "ativo" and s["ev_id"] in self.jogos and self.agora() - s["visto"] < 60}
+        at = {f"{s['ev_id']}|{s['id']}|{s['casa']}|{s['n']}": s for s in self.livro.s.values() if s["estado"] == "ativo" and s["ev_id"] in self.jogos and not self.jogos[s["ev_id"]].segura and self.agora() - s["visto"] < 60}
         if len(at) < 2:
             return
         dia = self.hoje()
