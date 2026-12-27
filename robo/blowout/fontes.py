@@ -3,9 +3,10 @@
 - ESPN (pública, sem chave): agenda, placar, estatísticas, quem está em quadra e jogada a jogada.
 - Altenar (betrebels e outras marcas da mesma plataforma): mercados individuais ao vivo. É a leitura que o próprio site da casa faz no navegador
   e a mesma que o robô EV+ já usa; NÃO é uma API documentada nem um contrato. Se um dia fechar, a fonte sai do ar e o painel avisa.
+- PulseScore (chave grátis em PULSESCORE_KEY): fornecedor que entrega a Stake ao vivo. O site da Stake tem barreira contra robôs e não é lido direto.
 - FanDuel: linhas individuais ao vivo, usadas só como referência (não gera entrada).
 """
-import json, socket, ssl, time, urllib.parse, urllib.request, zlib, gzip, threading
+import calendar, json, re, socket, ssl, time, urllib.parse, urllib.request, zlib, gzip, threading
 
 from .partida import Partida, segundos
 
@@ -185,6 +186,80 @@ def mercados_altenar(f, marca, ev):
                 ja.append({"bb": bb, "simples": not bb, "jogador": m.get("childName") or "", "rotulo": m.get("shortName") or "", "stats": st, "linha": linha, "menos": l["menos"][0], "aberto": l["menos"][1] == 0, "mais": l.get("mais", (None,))[0], "odd_id": l["menos"][2]})
         out += ja
     return {"nome": d.get("name", ""), "tempo": d.get("liveTime"), "placar": d.get("score"), "linhas": out}
+
+
+# ------------------------------------------------------------------ PulseScore (fornecedor com plano grátis; traz a Stake ao vivo)
+PS = "https://api.pulsescore.net/api/"
+PS_ST = {"PLAYER_POINTS": ("pts",), "PLAYER_REBOUNDS": ("reb",), "PLAYER_ASSISTS": ("ast",), "PLAYER_THREES_MADE": ("tri",), "PLAYER_POINTS_REBOUNDS": ("pts", "reb"), "PLAYER_POINTS_ASSISTS": ("pts", "ast"),
+         "PLAYER_REBOUNDS_ASSISTS": ("reb", "ast"), "PLAYER_POINTS_REBOUNDS_ASSISTS": ("pts", "reb", "ast")}
+_RUIDO = re.compile(r"\b(over|under|points?|pts|rebounds?|reb|assists?|ast|threes?|three|pointers?|3-pointers?|3pt|made|total|player|props?|and|incl|including|overtime|ot|line|alternate|o/u|live)\b|[+&\d.,]+(?=\s|$)", re.I)
+
+
+def _nomes_ps(*textos):
+    """pedaços dos rótulos que podem ser o nome do jogador (o contrato não diz em qual campo ele vem)"""
+    out = []
+    for t in textos:
+        for p in re.split(r"\s[-–|:]\s|[()\[\]:|]", str(t or "")):
+            p = re.sub(r"\s+", " ", _RUIDO.sub(" ", p)).strip(" -+&/")
+            if len(p.split()) >= 2 and p not in out:
+                out.append(p)
+    return out
+
+
+def _slug_ps(e):
+    s = str(e.get("slug") or "").strip("/").split("/")
+    achado = next((x for x in s if re.match(r"\d{10,}-", x)), "")
+    if achado:
+        return achado
+    try:
+        ms = calendar.timegm(time.strptime(e["startTime"][:19], "%Y-%m-%dT%H:%M:%S")) * 1000
+    except (KeyError, TypeError, ValueError):
+        return ""
+    return f"{ms}-" + re.sub(r"[^a-z0-9]+", "-", f"{e.get('home', '')} {e.get('away', '')}".lower()).strip("-")
+
+
+def evento_ps(e):
+    """Um evento do PulseScore no formato das outras casas. Só jogo inteiro e só mercado que tem o lado UNDER."""
+    par = {}
+    for m in e.get("markets") or []:
+        st = PS_ST.get(m.get("canonicalMarket"))
+        if not st or re.search(r"QUARTER|HALF|\bQ\d|_Q\d", str(m.get("period") or ""), re.I):
+            continue
+        for s in m.get("selections") or []:
+            lado = {"UNDER": "menos", "OVER": "mais"}.get(str(s.get("canonicalOutcome") or "").upper())
+            linha = s.get("line") if s.get("line") is not None else m.get("line")
+            nomes = _nomes_ps(m.get("player"), m.get("participant"), s.get("player"), s.get("participant"), m.get("rawName"), s.get("rawName"))
+            try:
+                if lado and nomes:
+                    par.setdefault((st, nomes[0], float(linha)), {"nomes": nomes})[lado] = (float(s["odds"]), s.get("isActive") is not False and m.get("isActive") is not False)
+            except (KeyError, TypeError, ValueError):
+                continue
+    pl = e.get("score") or {}
+    try:
+        placar = [int(pl["home"]), int(pl["away"])]
+    except (KeyError, TypeError, ValueError):
+        placar = None
+    return {"id": e.get("eventId"), "times": [str(e.get("home") or ""), str(e.get("away") or "")], "slug": _slug_ps(e), "placar": placar, "atualizado": e.get("updatedAt"),
+            "linhas": [{"jogador": n, "nomes": l["nomes"], "stats": st, "linha": li, "menos": l["menos"][0], "aberto": l["menos"][1], "mais": l["mais"][0] if "mais" in l else None, "bb": False, "simples": True}
+                       for (st, n, li), l in par.items() if "menos" in l and l["menos"][0] > 1]}
+
+
+def vivo_ps(f, marca, chave, ev=None):
+    """Partidas de basquete ao vivo com todos os mercados. Um pedido traz todas; ev = só uma."""
+    d = f.json(PS + marca + (f"/live-events/events/{urllib.parse.quote(str(ev))}" if ev else "/live-events?sport=basketball&limit=30"), limite=20, cab={"X-Secret": chave})
+    l = [d.get("data")] if ev else d.get("events")
+    if not isinstance(l, list):
+        raise Fora(f"{f.nome}: formato mudou")
+    return [evento_ps(e) for e in l if e]
+
+
+def formato_ps(f, marca, chave):
+    """Prova única de que a chave funciona e os nomes são lidos, com as linhas de antes do jogo."""
+    d = f.json(PS + marca + "/basketball/leagues/NBA/events?limit=5", limite=20, cab={"X-Secret": chave})
+    l = d.get("events") if isinstance(d.get("events"), list) else []
+    m = [m for e in l for m in e.get("markets") or [] if str(m.get("canonicalMarket", "")).startswith("PLAYER_")]
+    ev = [evento_ps(e) for e in l]
+    return {"jogos": len(l), "linhas": sum(len(e["linhas"]) for e in ev), "jogadores": sorted({x["jogador"] for e in ev for x in e["linhas"]})[:12], "link": ev[0]["slug"] if ev else "", "amostra": json.dumps(m[0], ensure_ascii=False)[:700] if m else ""}
 
 
 FDQ = f"_ak={FD_AK}&timezone=America%2FNew_York"

@@ -37,6 +37,7 @@ jobs:
           CADERNETA_TOKEN: ${{ secrets.CADERNETA_TOKEN }}
           BLOWOUT_WEBHOOK: ${{ secrets.BLOWOUT_WEBHOOK }}  # opcional: sem o segredo, o webhook fica desligado
           BLOWOUT_WEBHOOK_CHAVE: ${{ secrets.BLOWOUT_WEBHOOK_CHAVE }}
+          PULSESCORE_KEY: ${{ secrets.PULSESCORE_KEY }}  # opcional: sem o segredo, a stake.jp fica desligada no Blowout
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
           MINUTOS: ${{ inputs.minutos || '330' }}

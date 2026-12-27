@@ -4,6 +4,8 @@
  "casas": [
   {"nome": "betrebels", "marca": "betrebels", "ativa": true, "link": "https://www.betrebels.gr/pt/live-betting?page=liveEvent&eventid={id}&sportids=67"}
  ],
+ "segunda": {"nome": "stake.jp", "marca": "stake", "ativa": true, "link": "https://stake.jp/pt/sports/basketball/usa/nba/{id}/markets/player-props",
+  "mes": 480, "calmo": 150, "foco": 60, "resta": [3, 20], "tolerancia": 4},
  "referencia_fanduel": true,
  "ritmo": {"foco": 12, "calmo": 45, "agenda": 20, "parado": 300, "publicar": 25, "publicar_parado": 600, "recados": 40, "fanduel": 30},
  "dado_velho": 75,

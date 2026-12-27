@@ -43,7 +43,10 @@ def apelido(nome):
 class Rede:
     """As fontes de verdade. Nos testes entra outra classe com os mesmos métodos."""
 
-    def __init__(self, cfg):
+    def __init__(self, cfg, chave2=""):
+        s = cfg.get("segunda") or {}
+        self.chave2, self.seg = chave2, fontes.Fonte(s["nome"]) if chave2 and s.get("ativa") else None
+        self.marca2 = s.get("marca")
         self.espn = fontes.Fonte("ESPN", 60)
         self.casas = {c["nome"]: (fontes.Fonte(c["nome"]), c) for c in cfg["casas"] if c["ativa"]}
         self.fd = fontes.Fonte("FanDuel (referência)") if cfg.get("referencia_fanduel") else None
@@ -62,6 +65,12 @@ class Rede:
         f, c = self.casas[casa]
         return fontes.mercados_altenar(f, c["marca"], ev)
 
+    def segunda(self, ev=None):
+        return fontes.vivo_ps(self.seg, self.marca2, self.chave2, ev)
+
+    def formato(self):
+        return fontes.formato_ps(self.seg, self.marca2, self.chave2)
+
     def eventos_ref(self):
         return fontes.eventos_fanduel(self.fd) if self.fd else []
 
@@ -69,7 +78,7 @@ class Rede:
         return fontes.mercados_fanduel(self.fd, ev)
 
     def saude(self):
-        return [f.saude() for f in [self.espn, *(f for f, _ in self.casas.values()), *([self.fd] if self.fd else [])]]
+        return [f.saude() for f in [self.espn, *(f for f, _ in self.casas.values()), *([self.fd] if self.fd else []), *([self.seg] if self.seg else [])]]
 
 
 class Jogo:
@@ -138,6 +147,7 @@ class Motor:
         self.t_agenda = self.t_ev = self.t_pub = self.t_rec = self.t_prox = self.t_hist = 0.0
         self.ex, self.pub = cf.ThreadPoolExecutor(10), cf.ThreadPoolExecutor(1)
         self.publicando = None
+        self.conta2, self.f2, self.t2 = e.get("conta2", {}), None, 0.0      # segunda casa: consultas gastas no mês, pedido em andamento e hora do último
         self.mudou = True
         self.n, self.inicio = 0, self.agora()
         try:
@@ -153,7 +163,7 @@ class Motor:
         self.erros = (self.erros + [[round(self.agora()), m]])[-20:]
 
     def link(self, casa, ev):
-        return next((c["link"].replace("{id}", str(ev)) for c in self.padrao["casas"] if c["nome"] == casa), "")
+        return next((c["link"].replace("{id}", str(ev)) for c in [*self.padrao["casas"], self.padrao.get("segunda") or {"nome": ""}] if c["nome"] == casa), "")
 
     def hoje(self):
         return noite(self.agora())
@@ -303,6 +313,10 @@ class Motor:
         link = self.link(s["casa"], j.casas.get(s["casa"], {}).get("ev"))
         e = next((e for e in self.entradas if e["id"] == eid), None)
         log("sinal", tipo, s["nome"], s["mercado"], s["linha"], "@", s["odd"], f"p={s['p']} ev={s['ev']} {s['classe']}", s.get("motivo_queda", ""))
+        if tipo == "novo":
+            o = next((x for x in self.livro.s.values() if x["estado"] == "ativo" and x["ev_id"] == s["ev_id"] and x["id"] == s["id"] and x["casa"] != s["casa"]), None)
+            if o:
+                s["riscos"].insert(0, f"Já há aviso dele na {o['casa']} ({o['mercado']}, menos de {avisos.num(o['linha_agora'])} a {avisos.num(o['odd_agora'], 2)}): é a mesma aposta, escolha uma casa")
         if tipo in ("novo", "melhorou"):
             if ORDEM[s["classe"]] < ORDEM[self.cfg["classe_min"]]:
                 return
@@ -621,7 +635,7 @@ class Motor:
         ent = [e for e in self.entradas if e["dia"] == dia or not e.get("res")][-120:]
         return {"v": VERSAO, "t": round(ag), "dia": dia, "modo": self.padrao.get("modo"), "peso_casa": self.cfg.get("peso_casa") or 0, "cfg_t": self.minha.get("_t", 0), "cfg": {k: self.cfg.get(k) for k in [*unidades.LIMITES, "telegram", "mult_mesma_partida", "classe_min"]}, "padrao": {k: self.padrao.get(k) for k in [*unidades.LIMITES, "telegram", "mult_mesma_partida", "classe_min"]},
                 "limites": unidades.LIMITES, "jogos": jogos, "linhas": linhas, "sinais": [s for s in self.livro.s.values() if s["ev_id"] in self.jogos][-80:], "entradas": ent, "proximos": self.proximos,
-                "exposicao": {"modelo": unidades.exposicao(self.entradas, dia), "minha": unidades.exposicao(self.minhas(), dia)}, "fontes": self.rede.saude(), "trabalhadores": self.trab, "erros": self.erros[-8:], "inicio": round(self.inicio), "ciclos": self.n, "modelo": self.mod.info,
+                "exposicao": {"modelo": unidades.exposicao(self.entradas, dia), "minha": unidades.exposicao(self.minhas(), dia)}, "fontes": self.rede.saude(), "segunda": {"nome": (self.padrao.get("segunda") or {}).get("nome"), "ligada": bool(getattr(self.rede, "seg", None)), "mes": (self.padrao.get("segunda") or {}).get("mes"), **{k: self.conta2.get(k) for k in ("n", "hoje", "teto", "formato")}}, "trabalhadores": self.trab, "erros": self.erros[-8:], "inicio": round(self.inicio), "ciclos": self.n, "modelo": self.mod.info,
                 "telegram": {"fila": len(self.tg.fila), "erro": self.tg.erro} if self.tg else None, "webhook": {"fila": len(self.wh.fila), "erro": self.wh.erro, "n": self.wh.n} if self.wh.url else None}
 
     def historico(self):
@@ -643,7 +657,7 @@ class Motor:
         self.livro.s = {k: s for k, s in self.livro.s.items() if s["t"] > lim or s["estado"] == "ativo"}
         self.textos = {k: v for k, v in self.textos.items() if v[2] > time.time() - 86400}
         self.entradas = self.entradas[-4000:]; self.aids = dict(list(self.aids.items())[-300:])
-        return {"v": VERSAO, "t": round(self.agora()), "treino": self.treino, "religou": self.religou, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "partes": self.partes[-40:], "ola": self.ola,
+        return {"v": VERSAO, "t": round(self.agora()), "conta2": self.conta2, "treino": self.treino, "religou": self.religou, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "partes": self.partes[-40:], "ola": self.ola,
                 "lido": self.g.lido, "regs": self.regs, "fila": self.tg.fila if self.tg else [], "ids": self.tg.ids if self.tg else {}, "aids": self.aids, "fila_wh": self.wh.fila}
 
     def publicar(self, ja=False):
@@ -703,7 +717,12 @@ class Motor:
         fs = {}
         for j in devem:
             j.prox = ag + (r["foco"] if j.foco() else r["calmo"])
-            fs[j.id] = (self.ex.submit(self.rede.partida, j.id), {c: self.ex.submit(self.rede.mercados, c, k["ev"]) for c, k in j.casas.items() if k["ev"]})
+            fs[j.id] = (self.ex.submit(self.rede.partida, j.id), {c: self.ex.submit(self.rede.mercados, c, k["ev"]) for c, k in j.casas.items() if k["ev"] and c in self.rede.casas})
+        if getattr(self.rede, "seg", None):
+            try:
+                self.segunda(vivos)
+            except Exception as x:  # noqa: BLE001
+                self.erro("segunda casa", x); log(traceback.format_exc()[-600:])
         if any(j.foco() for j in vivos) and self.cfg.get("referencia_fanduel"):
             self.referencia([j for j in vivos if j.foco()])
         for j in devem:
@@ -770,6 +789,77 @@ class Motor:
         except Exception as x:  # noqa: BLE001
             self.erro("publicar", x); log(traceback.format_exc()[-600:])
         return bool(vivos)
+
+    # ------------------------------------------------------------------ segunda casa (stake.jp), por fornecedor com consultas contadas
+    def cota2(self):
+        """quantas consultas ainda cabem hoje: divide o que sobrou do mês pelas noites que faltam, com folga para noite cheia"""
+        c, ag = self.conta2, self.agora() - 10 * 3600
+        d = time.gmtime(ag); mes, dia = time.strftime("%Y%m", d), time.strftime("%Y%m%d", d)
+        if c.get("mes") != mes:
+            c.update({"mes": mes, "n": 0})
+        if c.get("dia") != dia:
+            faltam = (datetime(d.tm_year + d.tm_mon // 12, d.tm_mon % 12 + 1, 1) - datetime(d.tm_year, d.tm_mon, d.tm_mday)).days
+            sobra = max(0, self.padrao["segunda"]["mes"] - c["n"])
+            c.update({"dia": dia, "hoje": 0, "teto": min(sobra, max(20, round(2 * sobra / faltam)))})
+        return min(c["teto"] - c["hoje"], self.padrao["segunda"]["mes"] - c["n"])
+
+    def alvo2(self, j):
+        """vale gastar consulta com esta partida agora? só na situação do método, com titular que deve perder minutos"""
+        s = self.padrao["segunda"]
+        if not j.js or not j.jogo or self.agora() - j.lido > self.cfg["dado_velho"] or not s["resta"][0] <= j.jogo.get("resta", 0) <= s["resta"][1]:
+            return False
+        return j.jogo["dif"] >= sinais.dif_exigida(j.jogo["resta"], self.cfg) and j.jogo["chances"]["segue_10"] >= self.cfg["segura_min"] and any(x["queda"] >= self.cfg["queda_min"] and (x.get("titular", True) or not self.cfg.get("so_titulares")) for x in j.js.values())
+
+    def segunda(self, vivos):
+        s, ag, c = self.padrao["segunda"], self.agora(), self.conta2
+        nome = s["nome"]
+        for j in self.jogos.values():                         # leitura velha não fica na tela nem no registro, e sinal sem leitura perde a validade
+            if nome in j.casas and ag - j.casas[nome]["lido"] > 2 * s["foco"]:
+                j.av.pop(nome, None)
+        for x in [x for x in self.livro.s.values() if x["casa"] == nome and x["estado"] == "ativo" and ag - x["visto"] > 4 * s["foco"] and x["ev_id"] in self.jogos]:
+            self.acontecer(*self.livro._cair(x, f"sem leitura recente da {nome}", ag), self.jogos[x["ev_id"]])
+        if self.f2:
+            if not self.f2[0].done():
+                return
+            f, js, prova = self.f2; self.f2 = None
+            try:
+                r = f.result()
+            except fontes.Fora as x:
+                self.erro(nome, x); return
+            if prova:
+                c["formato"] = {k: r[k] for k in ("jogos", "linhas", "jogadores", "link")}; self.mudou = True
+                log(nome, "formato:", r); return
+            por = {frozenset(apelido(t) for t in e["times"]): e for e in r}
+            for j in js:
+                e = por.get(frozenset(apelido(t["nome"]) for t in j.a["times"]))
+                k = j.casas.setdefault(nome, {"ev": None, "lido": 0, "n": 0, "abertas": 0, "situacao": "procurando"})
+                if not e:
+                    k["situacao"] = "não encontrado na casa"; continue
+                k.update({"ev": e["slug"], "id2": e["id"], "dados": "PulseScore"})
+                if e["placar"] and j.jogo and abs(sum(e["placar"]) - sum(j.jogo["placar"])) > s["tolerancia"]:
+                    k["situacao"] = "leitura atrasada"; log(nome, j.curto(), "placar", e["placar"], "contra", j.jogo["placar"]); continue
+                for l in e["linhas"]:
+                    l["jogador"] = next((n for n in l["nomes"] if j.nomes.achar(n)), l["jogador"])
+                for tipo, x in self.ler_mercado(j, nome, e):
+                    self.acontecer(tipo, x, j)
+                log(nome, j.curto(), k["n"], "unders,", k["abertas"], "abertos,", len(j.av.get(nome, [])), "com jogador reconhecido | consultas no mês", c["n"])
+            return
+        if not self.rede.seg.livre():
+            return
+        js = [j for j in vivos if self.alvo2(j)]
+        if not js:
+            if not (c.get("formato") or {}).get("linhas") and c.get("provou") != self.hoje() and any(j.a["situacao"] == "pre" and _epoca(j.a["inicio"]) - ag < 5 * 3600 for j in self.jogos.values()) and self.cota2() > 0:
+                c["provou"] = self.hoje(); self.gastar2(self.ex.submit(self.rede.formato), [], True)
+            return
+        quente = any(v.endswith(f"|{nome}") for v in self.livro.vistos) or any(x["casa"] == nome and x["estado"] == "ativo" for x in self.livro.s.values())
+        if ag - self.t2 < (s["foco"] if quente else s["calmo"]) or self.cota2() <= 0:
+            return
+        self.t2 = ag
+        so = js[0].casas.get(nome, {}).get("id2") if len(js) == 1 else None
+        self.gastar2(self.ex.submit(self.rede.segunda, so), js, False)
+
+    def gastar2(self, f, js, prova):
+        self.conta2["n"] += 1; self.conta2["hoje"] += 1; self.f2 = (f, js, prova)
 
     def referencia(self, js):
         """FanDuel ao vivo: só mostra no painel e guarda para estudo; não decide nada."""
@@ -851,7 +941,7 @@ def criar(pasta=None):
         with gzip.open(os.path.join(AQUI, "modelos", "perfis.json.gz"), "rt", encoding="utf-8") as f:
             p = json.load(f)
     tg = avisos.Telegram(amb("TELEGRAM_TOKEN"), amb("TELEGRAM_CHAT_ID")) if amb("TELEGRAM_TOKEN") and amb("TELEGRAM_CHAT_ID") else None
-    return Motor(Rede(cfg), g, tg, cfg, Perfis(p), carregar_tecnicos(os.path.join(AQUI, "treinadores.json")), Modelos(mais_novo(*[c for c in (os.path.join(AQUI, "modelos", "modelos.json.gz"), g.baixar_modelo()) if c])), webhook=avisos.Webhook(amb("BLOWOUT_WEBHOOK"), amb("BLOWOUT_WEBHOOK_CHAVE")))
+    return Motor(Rede(cfg, amb("PULSESCORE_KEY")), g, tg, cfg, Perfis(p), carregar_tecnicos(os.path.join(AQUI, "treinadores.json")), Modelos(mais_novo(*[c for c in (os.path.join(AQUI, "modelos", "modelos.json.gz"), g.baixar_modelo()) if c])), webhook=avisos.Webhook(amb("BLOWOUT_WEBHOOK"), amb("BLOWOUT_WEBHOOK_CHAVE")))
 
 
 if __name__ == "__main__":
