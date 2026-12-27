@@ -73,6 +73,11 @@ def multipla(m, jogos, link, cfg):
     return "\n".join(L) + modo(cfg)
 
 
+def voltou(minutos):
+    t = f"{minutos:.0f} minutos" if minutos < 120 else f"{minutos / 60:.0f} horas"
+    return f"{CAB} · 🛡️ De volta\nO motor ficou {t} fora do ar e já voltou sozinho, do ponto em que parou."
+
+
 def ligado(cfg):
     return "\n".join([f"{CAB} · Ligado", "", "O motor está na nuvem e acompanha todas as partidas da NBA sozinho, mesmo com o PC desligado.",
                       "Ele só manda mensagem quando um under passa em todos os critérios. Em muitas noites não vai aparecer nenhum.",

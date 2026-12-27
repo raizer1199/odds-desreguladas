@@ -6,7 +6,7 @@
 NÃO faz aposta: prepara, avisa e acompanha. Quem confirma no painel e aposta no site da casa é a pessoa.
 Rodar:  python -m blowout.motor --minutos 330        (na pasta que tem o cofre.py)
 Sem os segredos do GitHub ele roda em modo local: grava tudo em .blowout/ e não manda Telegram."""
-import argparse, concurrent.futures as cf, gzip, json, math, os, signal, sys, time, traceback
+import argparse, concurrent.futures as cf, gzip, json, math, os, signal, sys, threading, time, traceback
 from datetime import datetime, timedelta, timezone
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +21,7 @@ from blowout.perfis import Perfis, carregar_tecnicos, dia_jogo, resumo  # noqa: 
 VERSAO = "1.0"
 INICIO_MODELO = 1440                                          # o modelo foi treinado do intervalo em diante
 ORDEM = {"Média": 0, "Alta": 1, "Muito alta": 2}
+TRAVADO = 420                                                 # segundos sem uma volta do laço: algo prendeu o motor
 MARCOS = (1500, 1800, 2160, 2340, 2520)                       # instantes em que a previsão é guardada para conferir depois
 
 
@@ -118,6 +119,9 @@ class Motor:
         self.pendentes = e.get("pendentes", {})               # previsões guardadas de partidas em andamento (para conferir no fim)
         self.noite_perfis = e.get("noite_perfis", "")
         self.noite_estudo = e.get("noite_estudo", "")         # última noite em que o estudo noturno foi chamado
+        self.visto = e.get("t", 0)                            # último sinal de vida do turno anterior
+        self.treino = e.get("treino", 0)                      # última vez que chamou o treino automático (semanal)
+        self.pulso = time.time()                              # última volta do laço (relógio do computador), para o cão de guarda
         self.partes = e.get("partes", [])                     # partidas que já tiveram um pedaço gravado (troca de turno)
         self.estudo, self.t_est = None, 0.0                   # resultado do estudo noturno, com odds reais
         self.regs = e.get("regs", [])
@@ -506,6 +510,8 @@ class Motor:
         if self.noite_estudo < self.hoje() and not self.regs and (not self.publicando or self.publicando.done()):
             self.noite_estudo = self.hoje(); self.mudou = True
             log("estudo noturno:", "chamado" if self.g.disparar("blowout-estudo.yml") else "não chamado")
+            if self.agora() - self.treino > 6.5 * 86400 and self.g.disparar("blowout-treino.yml"):    # semanal: ele mesmo conta se já há jogos novos suficientes
+                self.treino = round(self.agora()); log("treino automático: chamado")
 
     # ------------------------------------------------------------------ painel -> motor
     def ler_recados(self):
@@ -589,7 +595,7 @@ class Motor:
         self.livro.s = {k: s for k, s in self.livro.s.items() if s["t"] > lim or s["estado"] == "ativo"}
         self.textos = {k: v for k, v in self.textos.items() if v[2] > time.time() - 86400}
         self.entradas = self.entradas[-4000:]; self.aids = dict(list(self.aids.items())[-300:])
-        return {"v": VERSAO, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "partes": self.partes[-40:], "ola": self.ola,
+        return {"v": VERSAO, "t": round(self.agora()), "treino": self.treino, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "partes": self.partes[-40:], "ola": self.ola,
                 "lido": self.g.lido, "regs": self.regs, "fila": self.tg.fila if self.tg else [], "ids": self.tg.ids if self.tg else {}, "aids": self.aids, "fila_wh": self.wh.fila}
 
     def publicar(self, ja=False):
@@ -732,16 +738,29 @@ class Motor:
         except fontes.Fora:
             pass
 
+    def cao_de_guarda(self, acabou, limite=TRAVADO, sair=os._exit):
+        """Se o laço travar (uma leitura que nunca volta), encerra o processo: o próximo turno já está na fila e assume do último estado salvo."""
+        while not acabou.wait(min(30, limite / 4)):
+            if time.time() - self.pulso > limite:
+                log(f"laço parado há {time.time() - self.pulso:.0f} s: encerrando para o próximo turno assumir")
+                sair(3); return
+
     def rodar(self, minutos):
         fim = time.time() + minutos * 60
+        self.pulso = time.time(); acabou = threading.Event(); threading.Thread(target=self.cao_de_guarda, args=(acabou,), daemon=True).start()
         parar = []
         for s in (signal.SIGTERM, signal.SIGINT):
             signal.signal(s, lambda *_: parar.append(1))
         log(f"BLOWOUT ENGINE {VERSAO} ligado por {minutos:g} min | modelo de {self.mod.info.get('treinado_em')} com {self.mod.info.get('jogos')} jogos | {len(self.entradas)} entradas guardadas")
         if self.tg and self.cfg["telegram"] and not self.ola:
             self.ola = round(self.agora()); self.tg.por("ola", avisos.ligado(self.cfg), silencio=True)
+        fora = (self.agora() - self.visto) / 60 if self.visto else 0
+        if fora > 20:                                         # parado, o motor salva a cada 10 min; a troca de turno leva até 3
+            log(f"voltando depois de {fora:.0f} min parado")
+            if self.tg and self.cfg["telegram"]:
+                self.tg.por(f"volta|{round(self.visto)}", avisos.voltou(fora), silencio=True)
         while time.time() < fim and not parar:
-            t = time.time()
+            t = self.pulso = time.time()
             try:
                 vivo = self.ciclo()
             except Exception as x:  # noqa: BLE001
@@ -751,11 +770,12 @@ class Motor:
             espera = max(0.5, (2.0 if vivo else 10.0) - (time.time() - t))
             while espera > 0 and not parar:
                 time.sleep(min(1, espera)); espera -= 1
-        log("desligando:", "pedido do sistema" if parar else "fim do turno")
+        log("desligando:", "pedido do sistema" if parar else "fim do turno"); self.pulso = time.time()
         try:
             self.publicar(ja=True)
         except Exception as x:  # noqa: BLE001
             log("não consegui publicar no fim:", type(x).__name__, str(x)[:150])
+        acabou.set()
 
 
 def _epoca(iso):
@@ -788,3 +808,4 @@ if __name__ == "__main__":
     ap.add_argument("--pasta")
     a = ap.parse_args()
     criar(a.pasta).rodar(a.minutos)
+    sys.stdout.flush(); os._exit(0)                           # tudo já foi salvo: uma leitura presa não segura a troca de turno
