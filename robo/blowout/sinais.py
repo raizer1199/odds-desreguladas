@@ -52,7 +52,7 @@ def justa(menos, mais):
 
 
 def avaliar(j, stats, linha, odd, mod, mais=None, peso=0.0):
-    """Contas de uma linha: j é o jogador vindo de analise.analisar. peso: quanto a opinião da casa entra na chance (0 até o estudo noturno provar que ajuda)."""
+    """Contas de uma linha: j é o jogador vindo de analise.analisar. peso: quanto a opinião da casa entra na chance (config.json; o estudo noturno troca quando provar outro melhor)."""
     if "_prod" not in j:
         j["_prod"] = mod.producao(j["_x"], j["_p"], j["_m"])
         j["_prodn"] = mod.producao(j["_x"], j["_pn"], j["_m"])
@@ -235,7 +235,7 @@ class Livro:
 
     def _novo(self, ev, casa, a, j, jogo, agora, n):
         return {"ev_id": ev, "id": a["id"], "casa": casa, "n": n, "estado": "ativo", "t": round(agora), "mudou": round(agora), "nome": j["nome"], "time": j["time"], "lado": j["lado"], "papel": j["papel"],
-                "stats": a["stats"], "mercado": NOME_STAT[a["stats"]], "linha": a["linha"], "odd": a["odd"], "p": round(a["p"], 3), "ev": round(a["ev"], 3), "p_casa": round(a["p_casa"], 3), "odd_justa": round(a["odd_justa"], 2), "p_parelho": round(a["p_parelho"], 3),
+                "stats": a["stats"], "mercado": NOME_STAT[a["stats"]], "linha": a["linha"], "odd": a["odd"], "p": round(a["p"], 3), "ev": round(a["ev"], 3), "p_casa": round(a["p_casa"], 3), "p_modelo": round(a.get("p_modelo", a["p"]), 3), "odd_justa": round(a["odd_justa"], 2), "p_parelho": round(a["p_parelho"], 3),
                 "feito": a["feito"], "projecao": round(a["projecao"], 1), "classe": a["classe"], "min": j["min"], "resta": j["resta"], "resta_normal": j["resta_normal"], "queda": j["queda"], "em_quadra": j["em_quadra"], "sai": j.get("sai"),
                 "sai_em": j.get("sai_em"), "volta": j.get("volta"), "fica_fora": j["fica_fora"], "dif": jogo["dif"], "quando": jogo["quando"], "placar": jogo["placar"], "fase": jogo["fase"], "segura": jogo["chances"]["segue_10"], "inst": round(2880 - 60 * jogo["resta"]) if "resta" in jogo else None,
                 "motivos": motivos(a, j, jogo), "riscos": riscos(a, j, jogo), "linha_agora": a["linha"], "odd_agora": a["odd"], "p_agora": round(a["p"], 3), "ev_agora": round(a["ev"], 3), "visto": round(agora), "historico": [[round(agora), a["linha"], a["odd"], round(a["p"], 3)]]}

@@ -54,7 +54,7 @@ def sinal(s, jogo, link, cfg):
         L.append(f"Chance de ser substituído: {pct(s['sai']['3'])} em 3 min · {pct(s['sai']['5'])} em 5 min · não voltar mais: {pct(s['fica_fora'])}")
     else:
         L.append(f"Está no banco · chance de voltar: {pct(s.get('volta') or 0)}")
-    L += [f"Chance estimada de Under: <b>{pct(s['p'])}</b> (a casa paga como se fosse {pct(s['p_casa'])})", f"Vale até a odd <b>{num(s['odd_min'], 2)}</b>", "", "<b>Motivos</b>"]
+    L += [f"Chance estimada de Under: <b>{pct(s['p'])}</b>" + (f" (modelo {pct(s['p_modelo'])}, casa {pct(s['p_casa'])})" if s.get("p_modelo", s["p"]) != s["p"] else f" (a casa paga como se fosse {pct(s['p_casa'])})"), f"Vale até a odd <b>{num(s['odd_min'], 2)}</b>", "", "<b>Motivos</b>"]
     L += ["• " + esc(m) for m in s["motivos"][:4]] + ["<b>Riscos</b>"] + ["• " + esc(m) for m in s["riscos"][:3]]
     L += ["", f"Tipo: individual · {exposto(cfg['unidade_ind'], cfg)}", "Mercado: 🟢 Disponível", f'👉 <a href="{esc(link)}">Abrir a partida na {esc(s["casa"])}</a>', "↳ " + onde(s)]
     return "\n".join(L) + modo(cfg)

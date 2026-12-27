@@ -20,6 +20,7 @@
  "p_min": 0.60,
  "p_alta": 0.70,
  "p_muito_alta": 0.80,
+ "peso_casa": 0.5,
  "classe_min": "Alta",
  "telegram": true,
 

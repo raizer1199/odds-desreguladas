@@ -107,6 +107,7 @@ class Jogo:
 class Motor:
     def __init__(self, rede, guarda, tg, cfg, perfis, tecnicos, modelos, relogio=time.time, webhook=None):
         self.rede, self.g, self.tg, self.padrao, self.perfis, self.tec, self.mod, self.agora = rede, guarda, tg, cfg, perfis, tecnicos, modelos, relogio
+        self.peso0 = cfg.get("peso_casa") or 0.0              # quanto a opinião da casa pesa enquanto o estudo não provar outro número
         e = guarda.ler_estado()
         self.livro = sinais.Livro(e.get("livro"))
         self.entradas = e.get("entradas", [])
@@ -280,7 +281,7 @@ class Motor:
         casa = {id(a): c for c, l in j.av.items() for a in l}
         if j.t - j.ult_reg >= 55 and (j.jogo["dif"] >= 8 or av):
             j.ult_reg = j.t
-            j.reg.append({"h": round(self.agora()), "q": round(j.t), "pl": j.jogo["placar"], "seg": j.jogo["chances"]["segue_10"], "fase": j.jogo["fase"], "segura": j.segura,
+            j.reg.append({"h": round(self.agora()), "q": round(j.t), "pl": j.jogo["placar"], "seg": j.jogo["chances"]["segue_10"], "fase": j.jogo["fase"], "segura": j.segura, "lida": int(any(self.agora() - k["lido"] < 90 for k in j.casas.values())),
                           "j": {i: [x["resta"], x["resta_normal"], x["fica_fora"], (x.get("sai") or {}).get("3"), int(x["em_quadra"]), x["min"], x["faltas"]] for i, x in j.js.items()},
                           "l": [[a["id"], a["stats"], a["linha"], a["odd"], round(a["p_modelo"], 3), round(a["p_casa"], 3), a["fora"] or "sinal", a["feito"], int(a["bb"]), casa[id(a)]] for a in av], "bb": sum(a["bb"] for a in av),
                           "ref": [[i, s, l, o] for (i, s), (l, o, *_) in j.ref.items()] if self.agora() - j.lido_ref < 90 else []})
@@ -529,11 +530,11 @@ class Motor:
         return True
 
     def ler_estudo(self):
-        """Resultado do estudo noturno (outro trabalhador): vai para o painel e, se o peso da casa estiver provado, entra na conta."""
+        """Resultado do estudo noturno (outro trabalhador): vai para o painel e, se ele provar um peso melhor para a opinião da casa, esse peso entra na conta."""
         e = self.g.ler_estudo()
         if not e:
             return
-        novo = float(e["peso"]["valor"]) if (e.get("peso") or {}).get("adotado") else 0.0
+        novo = float(e["peso"]["valor"]) if (e.get("peso") or {}).get("adotado") else self.peso0
         if novo != (self.padrao.get("peso_casa") or 0.0):
             log("peso da casa na conta:", novo)
         self.estudo, self.padrao = e, {**self.padrao, "peso_casa": min(1.0, max(0.0, novo))}
@@ -563,7 +564,7 @@ class Motor:
         for r in self.g.recados():
             try:
                 if r.get("m") == "cfg" and isinstance(r.get("v"), dict):
-                    if r.get("t", 0) >= self.minha.get("_t", 0):
+                    if r.get("t", 0) > self.minha.get("_t", 0):     # a caixa é relida com folga: o mesmo recado não vale duas vezes
                         self.minha = {**self.minha, **{k: v for k, v in r["v"].items() if k in unidades.LIMITES or k in ("telegram", "mult_mesma_partida", "classe_min")}, "_t": r.get("t", 0)}
                         self.cfg = unidades.configurar(self.padrao, self.minha); self.mudou = True
                         log("configuração mudada pelo painel")
@@ -616,9 +617,9 @@ class Motor:
                 for c, l in j.av.items():
                     for a in l:
                         r = j.ref.get((a["id"], a["stats"])) if ag - j.lido_ref < 120 else None
-                        linhas.append({"jogo": j.id, "casa": c, "h": j.hist.get(f"{c}|{a['id']}|{a['stats']}", [])[-8:], **{k: a[k] for k in ("id", "nome", "time", "stats", "linha", "odd", "aberto", "bb", "feito", "folga", "p", "p_casa", "ev", "projecao", "classe", "fora")}, "ref": r[:2] if r else None})
+                        linhas.append({"jogo": j.id, "casa": c, "h": j.hist.get(f"{c}|{a['id']}|{a['stats']}", [])[-8:], **{k: a[k] for k in ("id", "nome", "time", "stats", "linha", "odd", "aberto", "bb", "feito", "folga", "p", "p_modelo", "p_casa", "ev", "projecao", "classe", "fora")}, "ref": r[:2] if r else None})
         ent = [e for e in self.entradas if e["dia"] == dia or not e.get("res")][-120:]
-        return {"v": VERSAO, "t": round(ag), "dia": dia, "modo": self.padrao.get("modo"), "cfg_t": self.minha.get("_t", 0), "cfg": {k: self.cfg.get(k) for k in [*unidades.LIMITES, "telegram", "mult_mesma_partida", "classe_min"]}, "padrao": {k: self.padrao.get(k) for k in [*unidades.LIMITES, "telegram", "mult_mesma_partida", "classe_min"]},
+        return {"v": VERSAO, "t": round(ag), "dia": dia, "modo": self.padrao.get("modo"), "peso_casa": self.cfg.get("peso_casa") or 0, "cfg_t": self.minha.get("_t", 0), "cfg": {k: self.cfg.get(k) for k in [*unidades.LIMITES, "telegram", "mult_mesma_partida", "classe_min"]}, "padrao": {k: self.padrao.get(k) for k in [*unidades.LIMITES, "telegram", "mult_mesma_partida", "classe_min"]},
                 "limites": unidades.LIMITES, "jogos": jogos, "linhas": linhas, "sinais": [s for s in self.livro.s.values() if s["ev_id"] in self.jogos][-80:], "entradas": ent, "proximos": self.proximos,
                 "exposicao": {"modelo": unidades.exposicao(self.entradas, dia), "minha": unidades.exposicao(self.minhas(), dia)}, "fontes": self.rede.saude(), "trabalhadores": self.trab, "erros": self.erros[-8:], "inicio": round(self.inicio), "ciclos": self.n, "modelo": self.mod.info,
                 "telegram": {"fila": len(self.tg.fila), "erro": self.tg.erro} if self.tg else None, "webhook": {"fila": len(self.wh.fila), "erro": self.wh.erro, "n": self.wh.n} if self.wh.url else None}

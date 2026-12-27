@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS meta(chave TEXT PRIMARY KEY, valor TEXT) WITHOUT ROWI
 CREATE TABLE IF NOT EXISTS arquivos(nome TEXT PRIMARY KEY, lido INTEGER) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS partidas(jogo TEXT PRIMARY KEY, nome TEXT, dia TEXT, inicio TEXT, fechada INTEGER DEFAULT 0) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS resultados(jogo TEXT, jogador TEXT, pts INTEGER, reb INTEGER, ast INTEGER, tri INTEGER, min REAL, PRIMARY KEY(jogo, jogador)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS momentos(jogo TEXT, q INTEGER, hora INTEGER, pc INTEGER, pf INTEGER, segue10 REAL, fase TEXT, segura TEXT, PRIMARY KEY(jogo, q)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS momentos(jogo TEXT, q INTEGER, hora INTEGER, pc INTEGER, pf INTEGER, segue10 REAL, fase TEXT, segura TEXT, lida INTEGER, PRIMARY KEY(jogo, q)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS jogadores(jogo TEXT, q INTEGER, jogador TEXT, resta REAL, normal REAL, fica_fora REAL, sai3 REAL, em_quadra INTEGER, jogou REAL, faltas INTEGER, PRIMARY KEY(jogo, q, jogador)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS linhas(jogo TEXT, q INTEGER, casa TEXT, jogador TEXT, stats TEXT, linha REAL, odd REAL, p REAL, p_casa REAL, situacao TEXT, feito REAL, bb INTEGER, PRIMARY KEY(jogo, q, casa, jogador, stats)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS referencia(jogo TEXT, q INTEGER, jogador TEXT, stats TEXT, linha REAL, odd REAL, PRIMARY KEY(jogo, q, jogador, stats)) WITHOUT ROWID;
@@ -29,6 +29,8 @@ FAIXAS = (("menos de 10", 0, 10), ("10 a 14", 10, 15), ("15 a 19", 15, 20), ("20
 def abrir(caminho):
     con = sqlite3.connect(caminho)
     con.executescript(ESQUEMA)
+    if "lida" not in [c[1] for c in con.execute("PRAGMA table_info(momentos)")]:      # banco feito antes desta coluna
+        con.execute("ALTER TABLE momentos ADD COLUMN lida INTEGER")
     return con
 
 
@@ -44,7 +46,7 @@ def guardar(con, nome, L):
         w("INSERT OR REPLACE INTO sinais VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (g, s["chave"], *(s.get(k) for k in ("id", "nome", "stats", "linha", "odd", "p", "p_casa", "ev", "classe", "t", "dif", "quando", "final", "res"))))
     for m in L[1:]:
         q = m["q"]
-        w("INSERT OR REPLACE INTO momentos VALUES(?,?,?,?,?,?,?,?)", (g, q, m["h"], *m["pl"], m.get("seg"), m.get("fase"), m.get("segura")))
+        w("INSERT OR REPLACE INTO momentos VALUES(?,?,?,?,?,?,?,?,?)", (g, q, m["h"], *m["pl"], m.get("seg"), m.get("fase"), m.get("segura"), m.get("lida")))     # lida: a casa respondeu naquele minuto?
         con.executemany("INSERT OR REPLACE INTO jogadores VALUES(?,?,?,?,?,?,?,?,?,?)", [(g, q, i, *v[:7]) for i, v in m["j"].items()])
         con.executemany("INSERT OR REPLACE INTO linhas VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", [(g, q, a[9] if len(a) > 9 else "betrebels", *a[:7], a[7] if len(a) > 7 else None, a[8] if len(a) > 8 else None) for a in m["l"]])
         con.executemany("INSERT OR REPLACE INTO referencia VALUES(?,?,?,?,?,?)", [(g, q, *r[:4]) for r in m.get("ref") or []])
@@ -137,9 +139,10 @@ def calibracao(L):
     return out
 
 
-def peso(L):
-    """Quanto a opinião da casa deve pesar. O peso de cada partida é escolhido SEM ela; só é adotado se o ganho não for acaso."""
-    G = {}
+def peso(L, base=0.0):
+    """Quanto a opinião da casa deve pesar. base é o peso em uso; outro só entra com partidas suficientes e ganho que não seja acaso.
+    O peso que cada partida testa é escolhido SEM ela."""
+    G, b0 = {}, min(range(len(PESOS)), key=lambda n: abs(PESOS[n] - base))
     for x in L:
         G.setdefault(x["k"], []).append(x)
     S = {}
@@ -148,15 +151,15 @@ def peso(L):
         for n, w in enumerate(PESOS):
             s[n] += sum(perda(misturar(x["p"], x["pc"], w), x["bateu"]) for x in l) / len(l)
     if len(S) < 3:
-        return {"partidas": len(S), "minimo": MIN_PARTIDAS_PESO, "adotado": False, "valor": 0.0}
+        return {"partidas": len(S), "minimo": MIN_PARTIDAS_PESO, "adotado": False, "valor": base, "base": base}
     T = [sum(s[n] for s in S.values()) for n in range(len(PESOS))]
     por = {}
     for g, s in S.items():
-        e = min(range(len(PESOS)), key=lambda n: T[n] - s[n]); por[g] = (s[0], s[e])
+        e = min(range(len(PESOS)), key=lambda n: T[n] - s[n]); por[g] = (s[b0], s[e])
     ganho = lambda l: 1 - sum(b for _, b in l) / sum(a for a, _ in l)
     ic = sorteio(por, ganho); m = PESOS[min(range(len(PESOS)), key=lambda n: T[n])]
-    ok = len(S) >= MIN_PARTIDAS_PESO and bool(ic) and ic[0] > 0 and m > 0
-    return {"partidas": len(S), "minimo": MIN_PARTIDAS_PESO, "melhor": m, "ganho": round(ganho(list(por.values())), 4), "ic": ic, "adotado": ok, "valor": m if ok else 0.0}
+    ok = len(S) >= MIN_PARTIDAS_PESO and bool(ic) and ic[0] > 0 and m != PESOS[b0]
+    return {"partidas": len(S), "minimo": MIN_PARTIDAS_PESO, "melhor": m, "ganho": round(ganho(list(por.values())), 4), "ic": ic, "adotado": ok, "valor": m if ok else base, "base": base}
 
 
 def sinais(con, dia=None):
@@ -182,11 +185,11 @@ def minutos(con):
 
 
 def abertos(con):
-    """Até quando a casa deixa linha aberta: média de jogadores com pelo menos um mercado, por momento e diferença."""
+    """Até quando a casa deixa linha aberta: média de jogadores com pelo menos um mercado, por momento e diferença. Minuto em que a casa não foi lida não conta."""
     out = []
     for nt, a, b in TEMPOS:
         for nf, c, d in FAIXAS:
-            r = con.execute("SELECT count(*), sum((SELECT count(DISTINCT l.jogador) FROM linhas l WHERE l.jogo=m.jogo AND l.q=m.q)), count(DISTINCT m.jogo) FROM momentos m WHERE m.q>=? AND m.q<? AND abs(m.pc-m.pf)>=? AND abs(m.pc-m.pf)<?", (a, b, c, d)).fetchone()
+            r = con.execute("SELECT count(*), sum((SELECT count(DISTINCT l.jogador) FROM linhas l WHERE l.jogo=m.jogo AND l.q=m.q)), count(DISTINCT m.jogo) FROM momentos m WHERE m.q>=? AND m.q<? AND abs(m.pc-m.pf)>=? AND abs(m.pc-m.pf)<? AND (m.lida=1 OR EXISTS(SELECT 1 FROM linhas l WHERE l.jogo=m.jogo AND l.q=m.q))", (a, b, c, d)).fetchone()
             if r[0]:
                 out.append([nt, nf, r[0], round((r[1] or 0) / r[0], 1), r[2]])
     return out
@@ -202,7 +205,7 @@ def medir(con, cfg):
     falta = {"partidas": max(0, META["partidas"] - z["partidas"]), "sinais": max(0, META["sinais"] - s["n"])}
     return {"t": int(time.time()), "noites": n("SELECT count(DISTINCT dia) FROM partidas WHERE fechada=1"), "partidas": n("SELECT count(*) FROM partidas WHERE fechada=1"), "linhas": n("SELECT count(*) FROM linhas"),
             "mercados": n("SELECT count(*) FROM (SELECT DISTINCT jogo, casa, jogador, stats FROM linhas)"), "ultima": ult, "zonas": {"parelho": resumo_zona(leituras(con, lambda x: x["dif"] < 10)), "aberto": resumo_zona(leituras(con, lambda x: x["dif"] >= 10)), "metodo": z},
-            "calibracao": calibracao(Z), "peso": peso(Z), "sinais": s, "minutos": minutos(con), "abertos": abertos(con), "meta": META, "falta": falta,
+            "calibracao": calibracao(Z), "peso": peso(Z, cfg.get("peso_casa") or 0.0), "sinais": s, "minutos": minutos(con), "abertos": abertos(con), "meta": META, "falta": falta,
             "provado": not any(falta.values()) and bool(s.get("ic")) and s["ic"][0] > 0}
 
 
