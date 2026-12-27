@@ -186,14 +186,19 @@ class Guarda:
         except OSError:
             return False
 
-    def robo_ev(self):
-        """O robô das odds (EV+) está vivo? (instante da última gravação dele, há execução em andamento?). None: não deu para saber."""
+    def trabalhadores(self):
+        """Como está cada trabalhador da nuvem. Robô das odds: última gravação e se há execução ligada; os outros: a última vez que terminaram.
+        None: não deu para saber."""
         if not self.no_github:
             return None
+        ler = lambda fluxo: http(f"{API}/repos/{self.repo}/actions/workflows/{fluxo}/runs?per_page=10", self.tok)["workflow_runs"]
         try:
             c = http(f"{API}/repos/{self.repo}/commits/dados", self.tok)["commit"]["committer"]["date"]
-            r = http(f"{API}/repos/{self.repo}/actions/workflows/robo.yml/runs?per_page=10", self.tok)["workflow_runs"]
-            return _epoca(c), any(x["status"] == "in_progress" for x in r)
+            out = {"robo": {"t": round(_epoca(c)), "rodando": any(x["status"] == "in_progress" for x in ler("robo.yml"))}}
+            for nome in ("estudo", "treino", "vistoria", "vigia"):
+                x = next((x for x in ler(f"blowout-{nome}.yml") if x["status"] == "completed" and x["conclusion"] != "cancelled"), None)
+                out[nome] = {"t": round(_epoca(x["updated_at"])), "ok": x["conclusion"] == "success"} if x else None
+            return out
         except (OSError, ValueError, KeyError, TypeError):
             return None
 

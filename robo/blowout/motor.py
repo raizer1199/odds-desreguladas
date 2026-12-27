@@ -123,7 +123,7 @@ class Motor:
         self.visto = e.get("t", 0)                            # último sinal de vida do turno anterior
         self.treino = e.get("treino", 0)                      # última vez que chamou o treino automático (semanal)
         self.religou = e.get("religou", 0)                    # última vez que precisou religar o robô das odds
-        self.vig, self.t_vig = None, 0.0
+        self.trab, self.vig, self.t_vig = None, None, 0.0     # situação dos trabalhadores da nuvem
         self.pulso = time.time()                              # última volta do laço (relógio do computador), para o cão de guarda
         self.partes = e.get("partes", [])                     # partidas que já tiveram um pedaço gravado (troca de turno)
         self.estudo, self.t_est = None, 0.0                   # resultado do estudo noturno, com odds reais
@@ -534,14 +534,14 @@ class Motor:
 
     def vigiar_robo(self, r):
         """O robô das odds (EV+) é outro trabalhador e nada dele muda aqui. Se ele parar, o motor o religa: os agendamentos do GitHub demoram horas."""
-        fora = (self.agora() - r[0]) / 60 if r else 0
+        fora = (self.agora() - r["t"]) / 60 if r else 0
         if fora < PARADO_EV or self.agora() - self.religou < 3600:
             return
         if self.g.disparar("robo.yml"):
             self.religou = round(self.agora()); self.mudou = True
             log(f"robô das odds sem gravar há {fora:.0f} min: religado")
             if self.tg:
-                self.tg.por(f"robo|{r[0]:.0f}", avisos.robo_parado(fora, r[1]), silencio=True)       # um aviso por parada
+                self.tg.por(f"robo|{r['t']:.0f}", avisos.robo_parado(fora, r["rodando"]), silencio=True)       # um aviso por parada
 
     # ------------------------------------------------------------------ painel -> motor
     def ler_recados(self):
@@ -605,7 +605,7 @@ class Motor:
         ent = [e for e in self.entradas if e["dia"] == dia or not e.get("res")][-120:]
         return {"v": VERSAO, "t": round(ag), "dia": dia, "modo": self.padrao.get("modo"), "cfg_t": self.minha.get("_t", 0), "cfg": {k: self.cfg.get(k) for k in [*unidades.LIMITES, "telegram", "mult_mesma_partida", "classe_min"]}, "padrao": {k: self.padrao.get(k) for k in [*unidades.LIMITES, "telegram", "mult_mesma_partida", "classe_min"]},
                 "limites": unidades.LIMITES, "jogos": jogos, "linhas": linhas, "sinais": [s for s in self.livro.s.values() if s["ev_id"] in self.jogos][-80:], "entradas": ent, "proximos": self.proximos,
-                "exposicao": {"modelo": unidades.exposicao(self.entradas, dia), "minha": unidades.exposicao(self.minhas(), dia)}, "fontes": self.rede.saude(), "erros": self.erros[-8:], "inicio": round(self.inicio), "ciclos": self.n, "modelo": self.mod.info,
+                "exposicao": {"modelo": unidades.exposicao(self.entradas, dia), "minha": unidades.exposicao(self.minhas(), dia)}, "fontes": self.rede.saude(), "trabalhadores": self.trab, "erros": self.erros[-8:], "inicio": round(self.inicio), "ciclos": self.n, "modelo": self.mod.info,
                 "telegram": {"fila": len(self.tg.fila), "erro": self.tg.erro} if self.tg else None, "webhook": {"fila": len(self.wh.fila), "erro": self.wh.erro, "n": self.wh.n} if self.wh.url else None}
 
     def historico(self):
@@ -737,9 +737,9 @@ class Motor:
             except (OSError, ValueError, KeyError, TypeError) as x:
                 self.erro("estudo", x)
         if self.vig and self.vig.done():                      # a consulta corre em paralelo: nunca segura a leitura das partidas
-            self.vigiar_robo(self.vig.result()); self.vig = None
+            self.trab = self.vig.result() or self.trab; self.vigiar_robo((self.vig.result() or {}).get("robo")); self.vig = None
         elif not self.vig and ag - self.t_vig >= 600:
-            self.t_vig = ag; self.vig = self.ex.submit(self.g.robo_ev)
+            self.t_vig = ag; self.vig = self.ex.submit(self.g.trabalhadores)
         if ag - self.t_rec >= r["recados"]:
             self.t_rec = ag
             try:
