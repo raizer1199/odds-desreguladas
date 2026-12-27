@@ -15,6 +15,7 @@
  "dif_min": 15,
  "dif_min_3q": 20,
  "so_titulares": true,
+ "poupa": {"dif": 15, "tecnico": 0.25, "amanha": -0.02, "ontem": -0.02},
  "segura_min": 0.30,
  "queda_min": 0.15,
  "odd_min": 1.40,

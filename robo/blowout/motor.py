@@ -174,7 +174,7 @@ class Motor:
         if self.agora() - self.t_prox > 3600:
             self.t_prox = self.agora()
             amanha = (datetime.strptime(dia, "%Y%m%d") + timedelta(days=1)).strftime("%Y%m%d")
-            self.proximos = [{"id": a["id"], "inicio": a["inicio"], "nome": f"{a['times'][1]['nome']} x {a['times'][0]['nome']}"} for a in self.rede.agenda(amanha)]
+            self.proximos = [{"id": a["id"], "inicio": a["inicio"], "ids": [t["id"] for t in a["times"]], "nome": f"{a['times'][1]['nome']} x {a['times'][0]['nome']}"} for a in self.rede.agenda(amanha)]
 
     def casar_eventos(self, vivos):
         """liga cada partida da ESPN ao evento da casa pelos dois times"""
@@ -213,7 +213,7 @@ class Motor:
             t = P.fim
         if j.pre is None or any(i not in j.pre for i in P.time_de):
             meta = {"ano": j.a["ano"], "tipo": j.a["tipo"], "nota": j.a["nota"], "times": [{"id": x["id"], "ab": x["ab"]} for x in j.a["times"]]}
-            j.pre = atributos.pre_jogo(P, self.perfis, meta, self.tec, dia_jogo(j.a["inicio"]))
+            j.pre = atributos.pre_jogo(P, self.perfis, meta, self.tec, dia_jogo(j.a["inicio"]), {i for a in self.proximos for i in a.get("ids", ())})
             j.nomes = sinais.Nomes({i: P.nome[i] for i in P.time_de})
         j.d, j.P, j.t, j.lido, j.erro = d, P, t, ag, ""
         fora = dict(d["fora"])
@@ -221,7 +221,7 @@ class Motor:
             if P.stat(i, 1e9)[4] >= 6:
                 fora[i] = "eliminado por faltas"
         if t >= INICIO_MODELO and d["periodo"] <= 4:
-            j.jogo, j.js = analise.analisar(P, t, j.pre, self.mod, extra=fora)
+            j.jogo, j.js = analise.analisar(P, t, j.pre, self.mod, extra=fora, poupa=self.cfg.get("poupa"))
         elif d["periodo"] > 4:
             j.jogo = {**(j.jogo or {}), "quando": "prorrogação", "fase": "normal", "dif": j.dif, "placar": list(P.margem(1e9)), "chances": {"segue_10": 0.0, "menos5": 1.0, "virada": .5}}
             j.js = {}
@@ -608,7 +608,7 @@ class Motor:
             x = {"id": j.id, "inicio": j.a["inicio"], "situacao": j.a["situacao"], "detalhe": j.a["detalhe"], "periodo": j.a["periodo"], "relogio": j.a["relogio"], "nome": j.nome(), "curto": j.curto(), "times": j.a["times"], "lido": round(j.lido), "erro": j.erro, "segura": j.segura if j.vivo() else "",
                  "casas": [{"casa": c, "link": self.link(c, k["ev"]) if k["ev"] else "", **{q: k.get(q) for q in ("n", "abertas", "situacao", "dados")}, "lido": round(k["lido"])} for c, k in j.casas.items()]}
             if j.vivo() and j.pre:
-                x["treinadores"] = [{"ab": t["ab"], "nome": z["tecnico"], **{k: round(v, 3) for k, v in z["tec"].items()}} for t in j.a["times"] for z in [j.pre["_times"].get(t["id"])] if z]
+                x["treinadores"] = [{"ab": t["ab"], "nome": z["tecnico"], "amanha": bool(z.get("prox")), "ontem": bool(z.get("b2b")), **{k: round(v, 3) for k, v in z["tec"].items()}} for t in j.a["times"] for z in [j.pre["_times"].get(t["id"])] if z]
             if j.vivo() and j.jogo:
                 x["leitura"] = j.jogo
                 x["jogadores"] = [{"id": i, **{k: v for k, v in q.items() if k[0] != "_"}, "at": j.d["oficial"].get(i, {}).get("fal")} for i, q in sorted(j.js.items(), key=lambda z: (z[1]["time"], -z[1]["media"]))]

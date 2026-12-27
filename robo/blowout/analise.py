@@ -77,8 +77,20 @@ def tendencia(P, t, lider):
     return {"linha": linha, "quartos": quartos, "corrida": [c1 - c0, f1 - f0]}
 
 
-def analisar(P, t, pre, mod, minimo=1.0, extra=None):
-    """Retrato completo no instante t. extra: {id: aviso} (expulso, lesão)."""
+def poupar(x, p, m, c):
+    """Quanto o técnico e o calendário mudam os minutos de um titular em jogo aberto (medido em pesquisa, BLOWOUT.md seção 7.1).
+    Devolve (minutos por classe já corrigidos, mudança em minutos). c: pesos do config.json, em parte do tempo restante."""
+    if not c or not x["titular"] or x["abs_m"] < c["dif"]:
+        return m, 0.0
+    esp = sum(a * b for a, b in zip(p, m))
+    d = (c["tecnico"] * x["tec"] + c["amanha"] * x["prox_b2b"] + c["ontem"] * x["b2b"]) * x["resta"]
+    f = min(1.4, max(0.6, (esp + d) / max(0.05, esp)))
+    novo = [min(v * f, max(v, m[-1])) for v in m]
+    return novo, sum(a * b for a, b in zip(p, novo)) - esp
+
+
+def analisar(P, t, pre, mod, minimo=1.0, extra=None, poupa=None):
+    """Retrato completo no instante t. extra: {id: aviso} (expulso, lesão). poupa: pesos de técnico e calendário."""
     t = min(float(t), REGULAR - 1)
     c, f = P.margem(t)
     lider = P.casa if c >= f else P.fora
@@ -94,12 +106,12 @@ def analisar(P, t, pre, mod, minimo=1.0, extra=None):
     for i, x in js.items():
         if x["mpg"] < minimo and x["min_j"] < 1:
             continue
-        p, m = mod.minutos(x)
+        p, m = mod.minutos(x); m, ajuste = poupar(x, p, m, poupa)
         pn, mn = mod.normal(x)
         esp, nor = sum(a * b for a, b in zip(p, m)), sum(a * b for a, b in zip(pn, mn))
         j = {"nome": P.nome[i], "time": P.time_de[i], "pos": P.posicao.get(i, ""), "papel": papel(x, i, P), "titular": i in P.titular, "em_quadra": bool(x["em_q"]), "min": round(x["min_j"], 1), "media": round(x["mpg"], 1),
              "min5": round(x["m5"], 1), "trecho": round(x["trecho"], 1), "faltas": x["faltas"], "feito": {s: x["at_" + s] for s in A.STATS}, "resta": round(esp, 1), "resta_normal": round(nor, 1),
-             "queda": round(1 - esp / nor, 3) if nor > 0.3 else 0.0, "fica_fora": round(mod.fica_fora(x), 3), "lado": "vencendo" if x["margem"] > 0 else "perdendo", "blj": round(x["blj"], 3), "tec": round(x["tec"], 3), "ret": round(x["ret"], 2)}
+             "queda": round(1 - esp / nor, 3) if nor > 0.3 else 0.0, "fica_fora": round(mod.fica_fora(x), 3), "lado": "vencendo" if x["margem"] > 0 else "perdendo", "blj": round(x["blj"], 3), "tec": round(x["tec"], 3), "ret": round(x["ret"], 2), "ajuste": round(ajuste, 2), "amanha": bool(x["prox_b2b"]), "ontem": bool(x["b2b"])}
         if x["em_q"]:
             ac, med = mod.saida(x)
             j["sai"] = {str(k): round(ac[k], 3) for k in (1, 2, 3, 4, 5)}

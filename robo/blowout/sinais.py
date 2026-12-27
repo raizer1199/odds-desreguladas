@@ -114,7 +114,9 @@ def motivos(a, j, jogo):
     if j["blj"] <= -0.05:
         m.append("Em blowouts anteriores ele jogou menos que a média da liga")
     if j["tec"] <= -0.03:
-        m.append("Contexto, fora da conta: o treinador costuma tirar os principais mais cedo")
+        m.append("O treinador costuma poupar os titulares mais cedo")
+    if j.get("amanha"):
+        m.append("O time joga amanhã, e nessa situação os titulares costumam jogar menos")
     if jogo["fase"] == "banco em quadra":
         m.append("Os dois times já estão com o banco em quadra")
     return m
@@ -136,7 +138,7 @@ def riscos(a, j, jogo):
     if j["blj"] >= 0.05:
         r.append("Em blowouts anteriores ele ficou mais tempo que a média")
     if j["tec"] >= 0.03:
-        r.append("Contexto, fora da conta: o treinador costuma segurar os principais em quadra")
+        r.append("O treinador costuma segurar os titulares em quadra")
     return r
 
 
