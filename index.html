@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-GORlxwwC7O4WAnhPxht++dmMdww9NcEmWELH2GxNL1k='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-RWVrIHCq93db3geJIidy91cTRTkJUU0bDB2Y9euILH8='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -870,7 +870,7 @@ async function baixar(nome){const r=raiz(),c=S.canal();if(!r)throw new Error('lo
 async function abrir(j){if(!j.trancado)return j.painel||null;const g=lsG('od_chave',null);return g&&j.cofre?S.abrirCofre(j.cofre,S.deB64(g)):null;}
 async function ler(){if(lendo||S.fechado())return;lendo=true;tentou=agora();const antes=falha;
   try{const j=await baixar('blowout.json');
-    if(!B||j.atualizado>=B.atualizado){const p=await abrir(j);B=j;if(p){P=p;falha='';limparPend();}else falha=j.cofre?'senha':'fechado';}
+    if(!B||j.atualizado>=B.atualizado){const p=await abrir(j);B=j;if(p){P=p;falha='';limparPend();}else falha=!j.cofre?'fechado':lsG('od_chave',null)?'senha':'entrar';}
     if(ui.aba==='historico'&&agora()-tHist>110)await lerHist();}
   catch(e){falha='rede';}
   lendo=false;enviar();marca();if(aqui()||antes!==falha)S.render(true);}
@@ -1103,7 +1103,7 @@ function resumo(p){const hj=p.entradas.filter(e=>e.dia===P.dia),c=conta(hj,false
   return `<div class="chips">${chip('Para revisar',rev,`${hj.length} preparada${hj.length===1?'':'s'} hoje`)}${chip('Exposição hoje',un(c.u),reais(c.u)||`${un(c.ab)} em aberto`)}${chip('Resultado do motor',`<span class="${cor(c.luc)}">${un(c.luc,1)}</span>`,`${c.g} certas · ${c.r} erradas`)}${chip('Suas confirmadas',`<span class="${cor(m.luc)}">${un(m.luc,1)}</span>`,`${m.n} hoje${reais(m.luc)?' · '+reais(m.luc,1):''}`)}${chip('Ao vivo',vi.length,bl?`${bl} com ${p.cfg.dif_min}+ de diferença`:'nenhum abriu ainda')}</div>`;}
 function pg(){const topo=`<div class="top"><div><h1>Blowout</h1><div class="sub">Unders ao vivo quando o placar abre e os principais devem sair mais cedo.</div></div>${pilula()}</div>`;
   if(!P){if(!lendo&&agora()-tentou>8)setTimeout(ler,0);
-    return topo+`<div class="empty"><b>${falha==='senha'?'O painel está com outra senha':falha==='fechado'?'O motor ainda não recebeu a senha do site':falha==='rede'?'Ainda sem dados do motor':'Carregando…'}</b>${falha==='senha'?'A senha do site mudou depois que o motor ligou. Ele se acerta sozinho no próximo turno.':falha?'Tento de novo a cada 15 segundos.':''}</div>`;}
+    return topo+`<div class="empty"><b>${falha==='entrar'?'Entre com a sua senha':falha==='senha'?'O painel está com outra senha':falha==='fechado'?'O motor ainda não recebeu a senha do site':falha==='rede'?'Ainda sem dados do motor':'Carregando…'}</b>${falha==='entrar'?'O painel do Blowout abre com a mesma senha do site.':falha==='senha'?'A senha do site mudou depois que o motor ligou. Ele se acerta sozinho no próximo turno.':falha?'Tento de novo a cada 15 segundos.':''}</div>`;}
   const p=atual(),ab=ABAS.find(a=>a[0]===ui.aba)||ABAS[0],rev=p.entradas.filter(e=>e.estado==='preparada'&&!e.res).length;
   return topo+(p.modo==='observacao'?'<div class="warnbar">🔬 <b>Modo observação.</b> O método ainda está sendo provado com odds reais. A prova histórica usou preços supostos, então trate os sinais como teste.</div>':'')+(errEnvio?`<div class="warnbar">${esc(errEnvio)}</div>`:'')+resumo(p)
    +`<div class="tabs bl-tabs" role="tablist">${ABAS.map(([k,t])=>`<button data-bl="aba" data-v="${k}" role="tab" aria-selected="${ab[0]===k}" class="${ab[0]===k?'on':''}" type="button">${t}${k==='entradas'&&rev?` (${rev})`:''}</button>`).join('')}</div>`+ab[2](p);}
