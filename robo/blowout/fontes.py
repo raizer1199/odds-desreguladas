@@ -125,23 +125,6 @@ def partida(f, jid):
     return enxugar(f.json(f"{ESPN}summary?event={jid}"))
 
 
-def lesoes(f):
-    """{id do jogador: (situação, texto)} da lista pública de lesões"""
-    out = {}
-    for t in f.json(f"{ESPN}injuries").get("injuries", []):
-        for i in t.get("injuries", []):
-            a = i.get("athlete") or {}
-            jid = str(a.get("id") or "")
-            if not jid:                                       # a lista às vezes só traz o link
-                for l in a.get("links") or []:
-                    p = str(l.get("href", "")).split("/id/")
-                    if len(p) == 2:
-                        jid = p[1].split("/")[0]; break
-            if jid:
-                out[jid] = (i.get("status", ""), (i.get("shortComment") or "")[:140])
-    return out
-
-
 # ------------------------------------------------------------------ mercados
 def q_altenar(marca, **k):
     return urllib.parse.urlencode({"culture": "pt-BR", "timezoneOffset": "180", "integration": marca, "deviceType": "1", "numFormat": "en-GB", "countryCode": "BR", **k})

@@ -31,7 +31,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
           MINUTOS: ${{ inputs.minutos || '330' }}
-        run: python -m blowout.motor --minutos "$MINUTOS"
+        run: exec python -m blowout.motor --minutos "$MINUTOS"  # exec: o pedido de parada chega direto ao motor, que salva tudo antes de sair
       - name: Disparar a próxima execução (mantém o motor ligado sem parar)
         if: ${{ always() && (inputs.minutos == '' || inputs.minutos == null || inputs.minutos == '330') }}
         env:
