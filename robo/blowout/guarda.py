@@ -3,7 +3,7 @@
 - Tudo o que vai para o repositório público sai FECHADO: o painel abre com a senha do site e o estado só abre com a chave do próprio robô.
 - Um commit só por branch (amend + force), como o EV+: o repositório não cresce.
 - registros/: um arquivo por noite, com as linhas lidas e as previsões, para estudar o método depois. Só dados públicos do jogo, nada pessoal."""
-import base64, gzip, json, os, subprocess, time, urllib.error, urllib.request
+import base64, gzip, json, os, subprocess, tempfile, time, urllib.error, urllib.request
 
 import cofre
 
@@ -161,6 +161,20 @@ class Guarda:
             if e.code == 404:                                  # ainda não houve nenhuma noite estudada
                 return None
             raise
+
+    def baixar_modelo(self):
+        """O modelo do último treino automático que passou na prova, ou None. Fica fora da pasta publicada."""
+        if not self.no_github:
+            c = os.path.join(self.pasta, "modelo", "modelos.json.gz")
+            return c if os.path.exists(c) else None
+        try:
+            b = http(f"{API}/repos/{self.repo}/contents/modelo/modelos.json.gz?ref={self.branch}-registros", self.tok, cru=True, limite=60)
+            c = os.path.join(tempfile.mkdtemp(), "modelos.json.gz")
+            with open(c, "wb") as f:
+                f.write(b)
+            return c
+        except OSError:                                        # sem treino novo ainda (404) ou sem rede: vale o do pacote
+            return None
 
     def disparar(self, fluxo):
         """liga outro trabalhador do GitHub Actions"""

@@ -102,6 +102,23 @@ def media_da_linha(linha, p_menos, stats, resto=False):
     return (a + b) / 2
 
 
+def mais_novo(*caminhos):
+    """O arquivo de modelo com o treino mais recente entre os que existem e abrem bem. O primeiro é o do pacote: vale em caso de empate ou de arquivo estragado."""
+    bom = None
+    for c in caminhos:
+        try:
+            m = Modelos(c)                                     # faz uma conta inteira de exemplo: arquivo cortado ou sem alguma parte não passa
+            x = {**{k: 0.0 for a in m.a.values() for k in a.cols}, **{q + s: 10.0 for q in ("r_", "rr_", "h_") for s in STATS}, "resta": 10.0, "margem": 20.0, "abs_m": 20.0, "fundo": 0.0, "fundo_adv": 0.0}
+            p, _ = m.minutos(x); u = m.under(m.producao(x), ("pts", "reb", "ast"), 6.5)[0]; m.normal(x); m.saida(x); m.fica_fora(x); m.d["placar"]["volta"]["menos10"]
+            if abs(sum(p) - 1) > 1e-6 or not 0 < u < 1 or not m.info.get("treinado_em"):
+                continue
+        except (OSError, ValueError, KeyError, IndexError, TypeError, EOFError):
+            continue
+        if bom is None or m.info["treinado_em"] > bom[0]:
+            bom = (m.info["treinado_em"], c)
+    return bom[1] if bom else caminhos[0]
+
+
 class Modelos:
     def __init__(self, caminho):
         with gzip.open(caminho, "rt", encoding="utf-8") as f:

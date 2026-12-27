@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(AQUI))
 
 from blowout import analise, atributos, avisos, fontes, sinais, unidades  # noqa: E402
 from blowout.guarda import Guarda  # noqa: E402
-from blowout.modelo import Modelos  # noqa: E402
+from blowout.modelo import Modelos, mais_novo  # noqa: E402
 from blowout.partida import Partida, instante, REGULAR  # noqa: E402
 from blowout.perfis import Perfis, carregar_tecnicos, dia_jogo, resumo  # noqa: E402
 
@@ -779,7 +779,7 @@ def criar(pasta=None):
         with gzip.open(os.path.join(AQUI, "modelos", "perfis.json.gz"), "rt", encoding="utf-8") as f:
             p = json.load(f)
     tg = avisos.Telegram(amb("TELEGRAM_TOKEN"), amb("TELEGRAM_CHAT_ID")) if amb("TELEGRAM_TOKEN") and amb("TELEGRAM_CHAT_ID") else None
-    return Motor(Rede(cfg), g, tg, cfg, Perfis(p), carregar_tecnicos(os.path.join(AQUI, "treinadores.json")), Modelos(os.path.join(AQUI, "modelos", "modelos.json.gz")), webhook=avisos.Webhook(amb("BLOWOUT_WEBHOOK"), amb("BLOWOUT_WEBHOOK_CHAVE")))
+    return Motor(Rede(cfg), g, tg, cfg, Perfis(p), carregar_tecnicos(os.path.join(AQUI, "treinadores.json")), Modelos(mais_novo(*[c for c in (os.path.join(AQUI, "modelos", "modelos.json.gz"), g.baixar_modelo()) if c])), webhook=avisos.Webhook(amb("BLOWOUT_WEBHOOK"), amb("BLOWOUT_WEBHOOK_CHAVE")))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,54 @@
+name: blowout treino
+# Treino automático: toda semana conta quantos jogos o modelo em uso ainda não viu. Com 300 ou mais, treina um candidato, compara os dois em jogos
+# que nenhum viu e só troca se o novo não errar mais. Qualquer falha deixa o modelo atual como está. Os dados baixados morrem com a máquina.
+on:
+  schedule:
+    - cron: "40 10 * * 2"
+  workflow_dispatch:
+    inputs:
+      ensaio: {description: "Data AAAA-MM-DD: faz de conta que o modelo parou nela e prova o caminho inteiro, sem trocar nada", default: ""}
+permissions:
+  contents: write
+concurrency:
+  group: blowout-treino
+jobs:
+  treino:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with: {ref: blowout-registros, path: registros}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with: {python-version: "3.12"}
+      - name: Já há jogos novos suficientes?
+        id: conta
+        working-directory: robo
+        run: python blowout/pesquisa/atualizar.py precisa blowout/modelos/modelos.json.gz ../registros/modelo/modelos.json.gz
+      - name: Bibliotecas do treino
+        if: ${{ steps.conta.outputs.ir == 'sim' || inputs.ensaio != '' }}
+        run: pip install -q numpy==2.5.5 scipy==1.18.1 scikit-learn==1.10.0 lightgbm==4.7.0
+      - name: Coletar, treinar e provar
+        if: ${{ steps.conta.outputs.ir == 'sim' || inputs.ensaio != '' }}
+        working-directory: robo
+        env:
+          ENSAIO: ${{ inputs.ensaio }}
+          PYTHONUNBUFFERED: "1"
+        run: python blowout/pesquisa/atualizar.py treinar ../dados ../novo blowout/modelos/modelos.json.gz ../registros/modelo/modelos.json.gz ${ENSAIO:+--ensaio "$ENSAIO"}
+      - name: Guardar o modelo aprovado
+        if: ${{ steps.conta.outputs.ir == 'sim' && inputs.ensaio == '' }}
+        run: |
+          cd registros
+          git config user.name odds-bot; git config user.email odds-bot@users.noreply.github.com
+          mkdir -p modelo; cp ../novo/* modelo/
+          git add modelo
+          git diff --cached --quiet && exit 0
+          git commit -qm "modelo"
+          for i in 1 2 3 4 5; do git push -q origin HEAD:blowout-registros && exit 0; sleep $((i*4)); git pull -q --rebase origin blowout-registros; done; exit 1
+      - name: Contar o resultado no Telegram
+        if: ${{ steps.conta.outputs.ir == 'sim' && inputs.ensaio == '' }}
+        working-directory: robo
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python blowout/pesquisa/atualizar.py avisar ../novo
