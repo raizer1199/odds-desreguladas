@@ -1,0 +1,44 @@
+name: blowout vistoria
+# Playwright: um navegador de verdade abre o site publicado e o painel com dados de exemplo, no tamanho do computador e do celular.
+# Roda a cada publicação e a cada 6 horas. Só abre o site do projeto; nunca entra em casa de aposta.
+on:
+  push:
+    branches: [main]
+    paths: ["index.html", "robo/blowout/vistoria.py", "robo/blowout/amostra.json.gz", ".github/workflows/blowout-vistoria.yml"]
+  schedule:
+    - cron: "38 3,9,15,21 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: blowout-vistoria
+  cancel-in-progress: true
+jobs:
+  vistoria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with: {python-version: "3.12"}
+      - name: Playwright
+        run: pip install -q playwright==1.66.1  # usa o Chrome que já vem na máquina do GitHub
+      - name: Vistoriar
+        working-directory: robo
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # só leitura; evita o limite de consultas sem identificação
+          PYTHONUNBUFFERED: "1"
+        run: python blowout/vistoria.py --navegador chrome --pasta ../fotos --esperar ../index.html
+      - name: Avisar no Telegram se quebrou ou se voltou
+        if: ${{ !cancelled() }}
+        working-directory: robo
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python blowout/vistoria.py --pasta ../fotos --avisar
+      - name: Guardar as fotos das telas
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: fotos, path: fotos, retention-days: 7, if-no-files-found: ignore}
