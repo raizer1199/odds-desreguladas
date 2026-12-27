@@ -45,7 +45,7 @@ def _num(v, padrao, lo, hi):
 
 
 LIMITES = {"unidade_ind": (0, 20), "unidade_mult": (0, 20), "valor_unidade": (0, 100000), "max_pernas": (2, 6), "max_multiplas": (0, 20), "mult_p_min": (0.05, 0.95), "mult_ev_min": (-0.5, 2),
-           "p_min": (0.5, 0.95), "p_alta": (0.5, 0.97), "p_muito_alta": (0.5, 0.99), "ev_min": (-0.2, 1), "odd_min": (1.01, 5), "dif_min": (5, 40), "segura_min": (0, 0.99), "queda_min": (0, 0.9)}
+           "p_min": (0.5, 0.95), "p_alta": (0.5, 0.97), "p_muito_alta": (0.5, 0.99), "ev_min": (-0.2, 1), "odd_min": (1.01, 5), "dif_min": (5, 40), "dif_min_3q": (5, 40), "segura_min": (0, 0.99), "queda_min": (0, 0.9)}
 
 
 def configurar(padrao, minha):

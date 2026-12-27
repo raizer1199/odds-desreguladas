@@ -26,6 +26,11 @@ TEMPOS = (("3º quarto", 1440, 2160), ("4º, 12 a 9 min", 2160, 2340), ("4º, 9 
 FAIXAS = (("menos de 10", 0, 10), ("10 a 14", 10, 15), ("15 a 19", 15, 20), ("20 ou mais", 20, 999))
 
 
+def dif_exigida(resta, cfg):
+    """Quanto menos tempo, menor a diferença que decide o jogo: uma régua até o fim do 3º quarto e outra no 4º. resta em minutos."""
+    return cfg.get("dif_min_3q", cfg["dif_min"]) if resta > 12 else cfg["dif_min"]
+
+
 def abrir(caminho):
     con = sqlite3.connect(caminho)
     con.executescript(ESQUEMA)
@@ -197,7 +202,7 @@ def abertos(con):
 
 def medir(con, cfg):
     n = lambda q, *a: con.execute(q, a).fetchone()[0] or 0
-    metodo = lambda x: x["dif"] >= cfg["dif_min"] and x["seg"] >= cfg["segura_min"] and x["queda"] >= cfg["queda_min"]
+    metodo = lambda x: x["dif"] >= dif_exigida((2880 - x["q"]) / 60, cfg) and x["seg"] >= cfg["segura_min"] and x["queda"] >= cfg["queda_min"]
     Z = leituras(con, metodo)
     s = sinais(con); z = resumo_zona(Z); u = con.execute("SELECT max(dia) FROM partidas WHERE fechada=1").fetchone()[0]
     ult = {"dia": u, "partidas": n("SELECT count(*) FROM partidas WHERE dia=? AND fechada=1", u), "abertas": n("SELECT count(DISTINCT m.jogo) FROM momentos m JOIN partidas t ON t.jogo=m.jogo WHERE t.dia=? AND t.fechada=1 AND abs(m.pc-m.pf)>=?", u, cfg["dif_min"]),

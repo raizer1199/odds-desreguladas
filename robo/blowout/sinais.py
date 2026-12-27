@@ -5,7 +5,7 @@ do que jogaria em jogo parelho, e a linha da casa ainda não reflete isso."""
 import re, time, unicodedata
 
 from .analise import SAIU_DE_VEZ, relogio_txt
-from .estudo import misturar
+from .estudo import dif_exigida, misturar
 from .fontes import NOME_STAT
 
 CLASSES = ("Muito alta", "Alta", "Média")
@@ -82,8 +82,11 @@ def motivo_fora(a, j, jogo, odd, cfg):
         return "a linha já foi batida"
     if j.get("aviso") in SAIU_DE_VEZ:
         return "jogador fora da partida"
-    if jogo["dif"] < cfg["dif_min"]:
-        return f"diferença abaixo de {cfg['dif_min']}"
+    d = dif_exigida(jogo.get("resta", 0), cfg)
+    if jogo["dif"] < d:
+        return f"diferença abaixo de {d}"
+    if cfg.get("so_titulares") and not j.get("titular", True):
+        return "não é titular: em blowout o reserva pode ganhar minutos"
     if jogo["chances"]["segue_10"] < cfg["segura_min"]:
         return "o jogo ainda tem boa chance de voltar"
     if j["queda"] < cfg["queda_min"]:
