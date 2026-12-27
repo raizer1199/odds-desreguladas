@@ -678,7 +678,7 @@ class Motor:
                     self.regs.append({"jogo": j.id, "nome": j.nome(), "dia": self.hoje(), "inicio": j.a["inicio"], "parte": round(ag), "minutos": j.reg, "hist": j.hist})
                     j.reg = []
                     self.partes = [i for i in self.partes if i != j.id] + [j.id]
-        publico = {"atualizado": round(ag), "versao": VERSAO, "vivos": sum(j.vivo() for j in self.jogos.values()), "partidas": len(self.jogos), "fontes_fora": [f["nome"] for f in self.rede.saude() if f["situacao"] == "pausada"], "erros_recentes": sum(1 for t, _ in self.erros if ag - t < 600),
+        publico = {"segunda": {"ligada": bool(getattr(self.rede, "seg", None)), "consultas": self.conta2.get("n", 0), "ultima": self.conta2.get("ult"), "prova": (self.conta2.get("formato") or {}).get("linhas")}, "atualizado": round(ag), "versao": VERSAO, "vivos": sum(j.vivo() for j in self.jogos.values()), "partidas": len(self.jogos), "fontes_fora": [f["nome"] for f in self.rede.saude() if f["situacao"] == "pausada"], "erros_recentes": sum(1 for t, _ in self.erros if ag - t < 600),
                    "telegram": {"entregues": self.tg.n, "fila": len(self.tg.fila), "erro": self.tg.erro} if self.tg else None}
         hist = self.historico() if ja or ag - self.t_hist > 900 or not vivos else None
         if hist:
@@ -842,6 +842,7 @@ class Motor:
                     l["jogador"] = next((n for n in l["nomes"] if j.nomes.achar(n)), l["jogador"])
                 for tipo, x in self.ler_mercado(j, nome, e):
                     self.acontecer(tipo, x, j)
+                c["ult"] = [round(ag), k["n"], k["abertas"], len({a["id"] for a in j.av.get(nome, [])})]      # hora, unders, abertos, jogadores reconhecidos
                 log(nome, j.curto(), k["n"], "unders,", k["abertas"], "abertos,", len(j.av.get(nome, [])), "com jogador reconhecido | consultas no mês", c["n"])
             return
         if not self.rede.seg.livre():
