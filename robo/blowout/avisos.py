@@ -54,7 +54,7 @@ def sinal(s, jogo, link, cfg):
         L.append(f"Chance de ser substituído: {pct(s['sai']['3'])} em 3 min · {pct(s['sai']['5'])} em 5 min · não voltar mais: {pct(s['fica_fora'])}")
     else:
         L.append(f"Está no banco · chance de voltar: {pct(s.get('volta') or 0)}")
-    L += [f"Chance estimada de Under: <b>{pct(s['p'])}</b>" + (f" (modelo {pct(s['p_modelo'])}, casa {pct(s['p_casa'])})" if s.get("p_modelo", s["p"]) != s["p"] else f" (a casa paga como se fosse {pct(s['p_casa'])})"), f"Vale até a odd <b>{num(s['odd_min'], 2)}</b>", "", "<b>Motivos</b>"]
+    L += [f"Chance estimada de Under: <b>{pct(s['p'])}</b>" + (f" (modelo {pct(s['p_modelo'])}, casa {pct(s['p_casa'])})" if s.get("p_modelo", s["p"]) != s["p"] else f" (a casa paga como se fosse {pct(s['p_casa'])})"), "", "<b>Motivos</b>"]
     L += ["• " + esc(m) for m in s["motivos"][:4]] + ["<b>Riscos</b>"] + ["• " + esc(m) for m in s["riscos"][:3]]
     L += ["", f"Tipo: individual · {exposto(cfg['unidade_ind'], cfg)}", "Mercado: 🟢 Disponível", f'👉 <a href="{esc(link)}">Abrir a partida na {esc(s["casa"])}</a>', "↳ " + onde(s)]
     return "\n".join(L) + modo(cfg)
@@ -66,9 +66,9 @@ def multipla(m, jogos, link, cfg):
         L.append(f"• <b>{esc(s['jogador'])}</b> menos de {num(s['linha'])} {esc(s['mercado'])} @ {num(s['odd'], 2)} <i>({esc(jogos[s['jogo']]['nome'])})</i>")
     L += ["", f"Chance conjunta estimada: <b>{pct(m['p'])}</b> (já conta que dependem do mesmo blowout)" if m["mesma"] else f"Chance conjunta estimada: <b>{pct(m['p'])}</b>"]
     if m["mesma"]:
-        L += [f"Mesma partida: monte em <b>Criar Aposta</b>. A casa calcula a odd (o produto simples daria {num(m['odd_produto'], 2)}).", f"Só vale com odd <b>{num(m['odd_min'], 2)} ou mais</b>"]
+        L += [f"Mesma partida: monte em <b>Criar Aposta</b>. A casa calcula a odd (o produto simples daria {num(m['odd_produto'], 2)})."]
     else:
-        L.append(f"Odd combinada: <b>{num(m['odd'], 2)}</b> · só vale com <b>{num(m['odd_min'], 2)} ou mais</b>")
+        L.append(f"Odd combinada: <b>{num(m['odd'], 2)}</b>")
     L += [f"Tipo: múltipla · {exposto(cfg['unidade_mult'], cfg)}", f'👉 <a href="{esc(link)}">Abrir na {esc(m["casa"])}</a>']
     return "\n".join(L) + modo(cfg)
 

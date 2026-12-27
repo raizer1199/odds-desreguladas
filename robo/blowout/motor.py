@@ -124,6 +124,7 @@ class Motor:
         self.livro = sinais.Livro(e.get("livro"))
         self.entradas = e.get("entradas", [])
         self.minha = e.get("minha", {})
+        self.funil = e.get("funil", {})                       # partida -> maior diferença com o blowout confirmado
         self.textos = e.get("textos", {})                     # aviso -> texto enviado (para editar quando perder a validade)
         self.aids = e.get("aids", {})                         # entrada -> último aviso dela no Telegram (para trocar os botões)
         self.wh = webhook or avisos.Webhook()
@@ -619,6 +620,13 @@ class Motor:
             out.append({**e, "odd": e["minha_odd"], "unidades": e["minhas_unidades"], "res": r})
         return out
 
+    def no_funil(self, j):
+        """blowout confirmado: a diferença que o momento pede e chance suficiente de o jogo não voltar"""
+        ok = bool(j.jogo) and j.jogo["dif"] >= sinais.dif_exigida(j.jogo["resta"], self.cfg) and j.jogo["chances"]["segue_10"] >= self.cfg["segura_min"]
+        if ok and j.jogo["dif"] > self.funil.get(j.id, {}).get("dif", 0):
+            self.funil[j.id] = {"dif": j.jogo["dif"], "quando": j.jogo["quando"], "t": round(self.agora())}       # a maior diferença com o jogo no funil
+        return ok
+
     def painel(self):
         ag = self.agora(); dia = self.hoje(); jogos, linhas = [], []
         for j in sorted(self.jogos.values(), key=lambda j: (j.a["situacao"] != "in", j.a["inicio"])):
@@ -626,6 +634,7 @@ class Motor:
                  "casas": [{"casa": c, "link": self.link(c, k["ev"]) if k["ev"] else "", **{q: k.get(q) for q in ("n", "abertas", "situacao", "dados")}, "lido": round(k["lido"])} for c, k in j.casas.items()]}
             if j.vivo() and j.pre:
                 x["treinadores"] = [{"ab": t["ab"], "nome": z["tecnico"], "amanha": bool(z.get("prox")), "ontem": bool(z.get("b2b")), **{k: round(v, 3) for k, v in z["tec"].items()}} for t in j.a["times"] for z in [j.pre["_times"].get(t["id"])] if z]
+            x["funil"] = {"agora": j.vivo() and self.no_funil(j), "pede": sinais.dif_exigida(j.jogo["resta"], self.cfg) if j.jogo else None, "desde": self.funil.get(j.id)}
             if j.vivo() and j.jogo:
                 x["leitura"] = j.jogo
                 x["jogadores"] = [{"id": i, **{k: v for k, v in q.items() if k[0] != "_"}, "at": j.d["oficial"].get(i, {}).get("fal")} for i, q in sorted(j.js.items(), key=lambda z: (z[1]["time"], -z[1]["media"]))]
@@ -660,7 +669,7 @@ class Motor:
         self.livro.s = {k: s for k, s in self.livro.s.items() if s["t"] > lim or s["estado"] == "ativo"}
         self.textos = {k: v for k, v in self.textos.items() if v[2] > time.time() - 86400}
         self.entradas = self.entradas[-4000:]; self.aids = dict(list(self.aids.items())[-300:])
-        return {"v": VERSAO, "t": round(self.agora()), "conta2": self.conta2, "treino": self.treino, "religou": self.religou, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "partes": self.partes[-40:], "ola": self.ola,
+        return {"v": VERSAO, "t": round(self.agora()), "conta2": self.conta2, "funil": dict(list(self.funil.items())[-60:]), "treino": self.treino, "religou": self.religou, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "partes": self.partes[-40:], "ola": self.ola,
                 "lido": self.g.lido, "regs": self.regs, "fila": self.tg.fila if self.tg else [], "ids": self.tg.ids if self.tg else {}, "aids": self.aids, "fila_wh": self.wh.fila}
 
     def publicar(self, ja=False):
@@ -811,7 +820,7 @@ class Motor:
         s = self.padrao["segunda"]
         if not j.js or not j.jogo or self.agora() - j.lido > self.cfg["dado_velho"] or not s["resta"][0] <= j.jogo.get("resta", 0) <= s["resta"][1]:
             return False
-        return j.jogo["dif"] >= sinais.dif_exigida(j.jogo["resta"], self.cfg) and j.jogo["chances"]["segue_10"] >= self.cfg["segura_min"] and any(x["queda"] >= self.cfg["queda_min"] and (x.get("titular", True) or not self.cfg.get("so_titulares")) for x in j.js.values())
+        return self.no_funil(j) and any(x["queda"] >= self.cfg["queda_min"] and (x.get("titular", True) or not self.cfg.get("so_titulares")) for x in j.js.values())
 
     def segunda(self, vivos):
         s, ag, c = self.padrao["segunda"], self.agora(), self.conta2
@@ -830,7 +839,7 @@ class Motor:
             except fontes.Fora as x:
                 self.erro(nome, x); return
             if prova == "sonda":
-                c["sonda"] = r; log("sonda de casas:", r); return
+                c["sonda"] = {"dia": self.hoje(), "resta": max((j.jogo or {}).get("resta", 0) for j in self.jogos.values()), "casas": r}; log("sonda de casas:", r); return
             if prova:
                 c["formato"] = {k: r[k] for k in ("jogos", "linhas", "jogadores", "link")}; self.mudou = True
                 log(nome, "formato:", r); return
@@ -856,8 +865,8 @@ class Motor:
         if not self.rede.seg.livre():
             return
         js = [j for j in vivos if self.alvo2(j)]
-        if js and s.get("sondar") and "sonda" not in c and hasattr(self.rede, "sondar"):
-            c["sonda"] = {}; self.f2 = (self.ex.submit(self.rede.sondar, s["sondar"]), [], "sonda"); return
+        if s.get("sondar") and not c.get("sonda2") and any(j.jogo["resta"] > 12 for j in js) and hasattr(self.rede, "sondar"):      # uma vez só, num blowout ainda no 3º quarto
+            c["sonda2"] = self.hoje(); c["n"] = c.get("n", 0) + len(s["sondar"]) + 19; self.f2 = (self.ex.submit(self.rede.sondar, s["sondar"]), [], "sonda"); return
         js = [j for j in js if j.casas.get(nome, {}).get("vazio", 0) < 2]      # o fornecedor não trouxe jogador nesta partida: não gasta mais
         if not js:
             if not (c.get("formato") or {}).get("linhas") and c.get("provou") != self.hoje() and any(j.a["situacao"] == "pre" and _epoca(j.a["inicio"]) - ag < 5 * 3600 for j in self.jogos.values()) and self.cota2() > 0:

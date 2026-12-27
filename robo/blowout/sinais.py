@@ -236,7 +236,7 @@ class Livro:
             if mud != (s["linha_agora"], s["odd_agora"]):
                 s["historico"] = (s["historico"] + [[round(agora), a["linha"], a["odd"], round(a["p"], 3)]])[-40:]
             s.update({"linha_agora": a["linha"], "odd_agora": a["odd"], "p_agora": round(a["p"], 3), "ev_agora": round(a["ev"], 3), "visto": round(agora)})
-            if a["p"] < cfg["p_min"] - 0.05 or a["ev"] < -0.02:
+            if a["p"] < cfg["p_min"] - 0.05 or a["ev"] < cfg["ev_min"] - 0.05:
                 out.append(self._cair(s, "a casa baixou a linha" if a["linha"] < s["linha"] else "a odd caiu" if a["odd"] < s["odd"] - 0.05 else "a projeção mudou: o jogo ou os minutos dele viraram", agora))
             elif novos and a["linha"] >= s["linha"] + 1 and a["ev"] >= s["ev"] + 0.03 and agora - s["mudou"] >= cfg["pausa_reaviso"]:
                 s.update({"linha": a["linha"], "odd": a["odd"], "p": round(a["p"], 3), "ev": round(a["ev"], 3), "mudou": round(agora)})
