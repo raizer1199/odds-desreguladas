@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-IhPaeH7IbistrAImeRtRLe1Gn3l+dSTCdPH2v8Km92I='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-FXW9Yfdpw3K+BTgAF97+wZPjAbTzYF0EYX2KwjJjlHk='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1006,7 +1006,7 @@ function abaJogos(){const L=P.jogos.filter(j=>passa({jogos:[j.id],times:j.times.
    ${P.proximos.length?dobra('prox',`Amanhã (${P.proximos.length})`,`<ul class="bl-ul">${P.proximos.map(x=>`<li>${S.hora(x.inicio)} · ${esc(x.nome)}</li>`).join('')}</ul>`,'fold'):''}${saude()}`;}
 function saude(){const T=(P.fontes||[]).map(f=>`<tr><td>${esc(f.nome)}</td><td>${f.situacao==='ok'?'<span class="pos">funcionando</span>':`<span class="neg">${esc(f.situacao)}</span> ${esc(f.motivo||'')}`}</td><td class="n">${f.ultimo?'há '+ha(f.ultimo):'—'}</td><td class="n">${String(f.demora).replace('.',',')} s</td><td class="n">${f.ok}</td><td class="n">${f.erros}</td></tr>`).join('');
   return dobra('saude','Saúde do motor e das fontes',`<div class="bl-w"><table><tr><th>Fonte</th><th>Situação</th><th class="n">Última leitura</th><th class="n">Resposta</th><th class="n">Leituras</th><th class="n">Falhas</th></tr>${T}</table></div>
-   <p class="mut" style="font-size:12.5px">Turno iniciado às ${horaT(P.inicio)} · ${P.ciclos} ciclos · modelo treinado com ${(P.modelo||{}).jogos||'—'} jogos em ${esc((P.modelo||{}).treinado_em||'—')}${P.telegram?` · Telegram ${P.telegram.erro?'com erro: '+esc(P.telegram.erro):P.telegram.fila?P.telegram.fila+' aviso na fila':'em dia'}`:''}</p>
+   <p class="mut" style="font-size:12.5px">Turno iniciado às ${horaT(P.inicio)} · ${P.ciclos} ciclos · modelo treinado com ${(P.modelo||{}).jogos||'—'} jogos em ${esc((P.modelo||{}).treinado_em||'—')}${P.telegram?` · Telegram ${P.telegram.erro?'com erro: '+esc(P.telegram.erro):P.telegram.fila?P.telegram.fila+' aviso na fila':'em dia'}`:''}${H&&H.real&&H.real.t?` · último estudo automático em ${new Date(H.real.t*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:''}${P.webhook?` · webhook ${P.webhook.erro?'com erro: '+esc(P.webhook.erro):P.webhook.n+' avisos entregues'}`:''}</p>
    ${(P.erros||[]).length?`<ul class="bl-ul">${P.erros.map(e=>`<li>${esc(typeof e==='string'?e:e.join?e.join(' · '):JSON.stringify(e))}</li>`).join('')}</ul>`:''}`,'fold');}
 
 // ------------------------------------------------------------------ aba: Jogadores
