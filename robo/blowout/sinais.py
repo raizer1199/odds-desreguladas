@@ -94,8 +94,6 @@ def motivo_fora(a, j, jogo, odd, cfg):
         return "o jogo ainda tem boa chance de voltar"
     if j["queda"] < cfg["queda_min"]:
         return "não deve perder minutos"
-    if odd < cfg["odd_min"]:
-        return "odd baixa demais"
     if a["p"] < cfg["p_min"]:
         return "chance de under abaixo do mínimo"
     if a["ev"] < cfg["ev_min"]:

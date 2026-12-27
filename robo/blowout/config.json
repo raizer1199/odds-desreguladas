@@ -20,7 +20,6 @@
  "poupa": {"dif": 15, "tecnico": 0.25, "amanha": -0.02, "ontem": -0.02},
  "segura_min": 0.30,
  "queda_min": 0.15,
- "odd_min": 1.40,
  "ev_min": 0.05,
  "p_min": 0.60,
  "p_alta": 0.70,
