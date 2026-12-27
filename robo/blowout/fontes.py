@@ -140,9 +140,11 @@ def eventos_altenar(f, marca):
         if ch.get(e.get("champId")) != "nba":
             continue
         tm, pl = e.get("timer") or {}, e.get("score") or []
-        ext = str(e.get("extId") or "")
-        out.append({"id": e["id"], "nome": e.get("name", ""), "times": [comp.get(i, "") for i in e.get("competitorIds", [])], "tempo": e.get("liveTime"), "parte": e.get("ls"),
-                    "placar": [int(x) for x in pl[:2]] if len(pl) == 2 and all(str(x).isdigit() for x in pl) else None, "relogio": round((tm.get("playtime") or 0) / 1000) if tm.get("isTimerCountDown") else None,
+        ext, ls = str(e.get("extId") or ""), str(e.get("ls") or "")
+        rel = round((tm.get("playtime") or 0) / 1000) if tm.get("isTimerCountDown") else None
+        q = int(ls[0]) if ls[:1] in ("1", "2", "3", "4") and "parte" in ls else 0
+        out.append({"id": e["id"], "nome": e.get("name", ""), "times": [comp.get(i, "") for i in e.get("competitorIds", [])], "t": q * 720 - rel if q and rel is not None and 0 <= rel <= 720 else None,
+                    "placar": [int(x) for x in pl[:2]] if len(pl) == 2 and all(str(x).isdigit() for x in pl) else None,
                     "parado": bool(tm.get("isPaused")), "n_mercados": e.get("mc") or 0, "dados": "Sportradar" if "_sr:" in ext else "Betgenius" if "_bg:" in ext else ""})
     return out
 

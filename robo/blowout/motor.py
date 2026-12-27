@@ -178,7 +178,7 @@ class Motor:
                 if e:
                     if k["ev"] != e["id"]:
                         log("mercado", c, "->", j.curto(), e["id"])
-                    k.update({"ev": e["id"], "placar": e["placar"], "parado": e["parado"], "dados": e["dados"], "visto": self.agora()})
+                    k.update({"ev": e["id"], "placar": e["placar"], "t": e.get("t"), "parado": e["parado"], "dados": e["dados"], "visto": self.agora()})
                 elif self.agora() - k.get("visto", 0) > 180:
                     k["situacao"] = "não encontrado na casa"
 
@@ -218,6 +218,8 @@ class Motor:
         if ag - j.lido > self.cfg["dado_velho"]:
             return f"estatística parada há {int(ag - j.lido)} s"
         for c, k in j.casas.items():
+            if k.get("t") and ag - k.get("visto", 0) < 60 and k["t"] - j.t > self.cfg["dado_velho"]:
+                return "a estatística está atrás do relógio da casa"
             if k.get("placar") and ag - k.get("visto", 0) < 60:
                 d = sum(k["placar"]) - sum(j.jogo["placar"])
                 if abs(d) > self.cfg["tolerancia_placar"]:
