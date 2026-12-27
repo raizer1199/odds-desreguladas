@@ -234,12 +234,16 @@ def evento_ps(e):
                     par.setdefault((st, nomes[0], float(linha)), {"nomes": nomes})[lado] = (float(s["odds"]), s.get("isActive") is not False and m.get("isActive") is not False)
             except (KeyError, TypeError, ValueError):
                 continue
+    tipos = {}
+    for m in e.get("markets") or []:                          # retrato do que veio, para descobrir mudança de formato
+        t = tipos.setdefault(f"{m.get('canonicalMarket')}|{m.get('period')}", [0, str(m.get("rawName"))[:60], json.dumps((m.get("selections") or [None])[0], ensure_ascii=False)[:160]])
+        t[0] += 1
     pl = e.get("score") or {}
     try:
         placar = [int(pl["home"]), int(pl["away"])]
     except (KeyError, TypeError, ValueError):
         placar = None
-    return {"id": e.get("eventId"), "times": [str(e.get("home") or ""), str(e.get("away") or "")], "slug": _slug_ps(e), "placar": placar, "atualizado": e.get("updatedAt"),
+    return {"id": e.get("eventId"), "times": [str(e.get("home") or ""), str(e.get("away") or "")], "slug": _slug_ps(e), "placar": placar, "tipos": tipos, "atualizado": e.get("updatedAt"),
             "linhas": [{"jogador": n, "nomes": l["nomes"], "stats": st, "linha": li, "menos": l["menos"][0], "aberto": l["menos"][1], "mais": l["mais"][0] if "mais" in l else None, "bb": False, "simples": True}
                        for (st, n, li), l in par.items() if "menos" in l and l["menos"][0] > 1]}
 
