@@ -51,6 +51,9 @@ def pausas(P, t):
     return out
 
 
+SAIU_DE_VEZ = ("expulso", "eliminado por faltas")            # não volta mais: nada a projetar
+
+
 def papel(x, i, P):
     if x["rank"] <= 5 and x["mpg"] >= 26:
         return "principal"
@@ -105,7 +108,7 @@ def analisar(P, t, pre, mod, minimo=1.0, extra=None):
             j["volta"] = round(1 - p[0], 3)
         if extra and i in extra:
             j["aviso"] = extra[i]
-            if extra[i] == "expulso":
+            if extra[i] in SAIU_DE_VEZ:
                 p, m = [1.0] + [0.0] * (len(p) - 1), m
                 j.update({"resta": 0.0, "fica_fora": 1.0, "volta": 0.0})
         j["_x"], j["_p"], j["_m"], j["_pn"] = x, p, m, pn

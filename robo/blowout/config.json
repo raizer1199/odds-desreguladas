@@ -33,5 +33,5 @@
  "mult_mesma_partida": true,
  "desconto_mesma_partida": 0.12,
  "rho_time": 0.30,
- "rho_jogo": 0.20
+ "rho_jogo": 0.30
 }

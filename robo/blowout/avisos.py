@@ -57,10 +57,10 @@ def sinal(s, jogo, link, cfg):
     return "\n".join(L) + modo(cfg)
 
 
-def multipla(m, pernas, jogos, link, cfg):
+def multipla(m, jogos, link, cfg):
     L = [f"{CAB} · Múltipla complementar", ""]
-    for s in pernas:
-        L.append(f"• <b>{esc(s['nome'])}</b> menos de {num(s['linha_agora'])} {esc(s['mercado'])} @ {num(s['odd_agora'], 2)} <i>({esc(jogos[s['ev_id']]['nome'])})</i>")
+    for s in m["sel"]:
+        L.append(f"• <b>{esc(s['jogador'])}</b> menos de {num(s['linha'])} {esc(s['mercado'])} @ {num(s['odd'], 2)} <i>({esc(jogos[s['jogo']]['nome'])})</i>")
     L += ["", f"Chance conjunta estimada: <b>{pct(m['p'])}</b> (já conta que dependem do mesmo blowout)" if m["mesma"] else f"Chance conjunta estimada: <b>{pct(m['p'])}</b>"]
     if m["mesma"]:
         L += [f"Mesma partida: monte em <b>Criar Aposta</b>. A casa calcula a odd (o produto simples daria {num(m['odd_produto'], 2)}).", f"Só vale com odd <b>{num(m['odd_min'], 2)} ou mais</b>"]
@@ -68,6 +68,12 @@ def multipla(m, pernas, jogos, link, cfg):
         L.append(f"Odd combinada: <b>{num(m['odd'], 2)}</b> · só vale com <b>{num(m['odd_min'], 2)} ou mais</b>")
     L += [f"Tipo: múltipla · {exposto(cfg['unidade_mult'], cfg)}", f'👉 <a href="{esc(link)}">Abrir na {esc(m["casa"])}</a>']
     return "\n".join(L) + modo(cfg)
+
+
+def ligado(cfg):
+    return "\n".join([f"{CAB} · Ligado", "", "O motor está na nuvem e acompanha todas as partidas da NBA sozinho, mesmo com o PC desligado.",
+                      "Ele só manda mensagem quando um under passa em todos os critérios. Em muitas noites não vai aparecer nenhum.",
+                      "As entradas prontas ficam na aba Blowout do site. A aposta é sempre você quem faz."]) + modo(cfg)
 
 
 def caiu(texto, s):
@@ -87,7 +93,7 @@ class Telegram:
         self.token, self.chat, self.api = token, chat, api
         self.fila = fila if fila is not None else []          # [{id, metodo, dados, tent, depois}]
         self.ids = {}                                          # id do aviso -> message_id
-        self.erro = ""
+        self.erro, self.n = "", 0                              # n: entregues desde que ligou
 
     def por(self, aid, texto, botao=None, editar=None, silencio=False):
         """Coloca na fila. editar: id de um aviso já enviado, para alterar o texto em vez de mandar outro."""
@@ -126,7 +132,7 @@ class Telegram:
                 r = self._chamar("editMessageText" if f["editar"] else "sendMessage", f["dados"])
                 if not f["editar"]:
                     self.ids[f["id"]] = r["result"]["message_id"]
-                self.fila.remove(f); n += 1; self.erro = ""
+                self.fila.remove(f); n += 1; self.n += 1; self.erro = ""
             except urllib.error.HTTPError as e:
                 corpo = {}
                 try:

@@ -4,7 +4,7 @@ Independente do método EV+: não usa Pinnacle, força, EV mínimo nem filtros d
 do que jogaria em jogo parelho, e a linha da casa ainda não reflete isso."""
 import re, time, unicodedata
 
-from .analise import relogio_txt
+from .analise import SAIU_DE_VEZ, relogio_txt
 from .fontes import NOME_STAT
 
 CLASSES = ("Muito alta", "Alta", "Média")
@@ -76,7 +76,7 @@ def motivo_fora(a, j, jogo, odd, cfg):
     """Por que esta linha NÃO vira sinal (None = vira). Vai para o painel, para nada ficar escondido."""
     if a["folga"] < 0:
         return "a linha já foi batida"
-    if j.get("aviso") == "expulso":
+    if j.get("aviso") in SAIU_DE_VEZ:
         return "jogador fora da partida"
     if jogo["dif"] < cfg["dif_min"]:
         return f"diferença abaixo de {cfg['dif_min']}"
@@ -146,8 +146,8 @@ def ler_linhas(linhas, nomes, js, jogo, mod, cfg):
         if not j:
             continue
         a = avaliar(j, l["stats"], l["linha"], l["menos"], mod, l.get("mais"))
-        fora = motivo_fora(a, j, jogo, l["menos"], cfg) if l["aberto"] else "mercado suspenso"
-        out.append({"id": i, "nome": j["nome"], "time": j["time"], "stats": chave_stat(l["stats"]), "linha": l["linha"], "odd": round(l["menos"], 3), "aberto": l["aberto"], **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in a.items()},
+        fora = "mercado suspenso" if not l["aberto"] else "a casa só aceita em Criar Aposta" if not l.get("simples", True) else motivo_fora(a, j, jogo, l["menos"], cfg)
+        out.append({"id": i, "nome": j["nome"], "time": j["time"], "stats": chave_stat(l["stats"]), "linha": l["linha"], "odd": round(l["menos"], 3), "aberto": l["aberto"], "bb": bool(l.get("bb")), **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in a.items()},
                     "classe": classe(a, j, jogo, cfg) if not fora else None, "fora": fora})
     return out
 

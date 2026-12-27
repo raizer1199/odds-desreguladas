@@ -64,8 +64,16 @@ def configurar(padrao, minha):
     return c
 
 
+def perna(s, mesma):
+    """A seleção que entra na múltipla. Em partidas diferentes é a própria do sinal. Na mesma partida a casa só junta o que está em "Criar Aposta":
+    se o mercado do sinal não serve (os combos não entram), vale o melhor mercado compatível do mesmo jogador, se houver."""
+    if not mesma or s.get("bb", True):
+        return {"id": s["id"], "ch": s["ch"], "jogador": s.get("nome", ""), "jogo": s["ev_id"], "stats": s.get("stats"), "mercado": s.get("mercado"), "linha": s.get("linha_agora"), "odd": s["odd_agora"], "p": s["p_agora"], "trocada": False}
+    return {"id": s["id"], "ch": s["ch"], "jogador": s.get("nome", ""), "jogo": s["ev_id"], **s["alt"], "trocada": True} if s.get("alt") else None
+
+
 def multiplas(sinais, cfg, ja=()):
-    """Monta as múltiplas complementares com os sinais ATIVOS agora. Não força: sem pernas de qualidade, não há múltipla.
+    """Monta as múltiplas complementares com os sinais ATIVOS agora. Não força: sem pernas de qualidade e compatíveis, não há múltipla.
     ja: conjuntos de jogadores que já estão em outra múltipla da noite."""
     ordem = {"Muito alta": 2, "Alta": 1, "Média": 0}
     bons = [s for s in sinais if s["estado"] == "ativo" and ordem.get(s["classe"], 0) >= 1 and not s.get("sumiu")]
@@ -77,17 +85,20 @@ def multiplas(sinais, cfg, ja=()):
             for c in itertools.combinations(L, k):
                 if len({s["id"] for s in c}) < k:
                     continue
-                jogos = [s["ev_id"] for s in c]
-                mesma = len(set(jogos)) < k
-                if mesma and not cfg["mult_mesma_partida"]:
+                n = len({s["ev_id"] for s in c})
+                mesma = n == 1
+                if 1 < n < k or (mesma and not cfg["mult_mesma_partida"]):  # ou tudo da mesma partida (Criar Aposta), ou uma perna por partida (cupom comum)
                     continue
-                p = conjunta([(s["p_agora"], s["ev_id"], s["time"]) for s in c], cfg["rho_time"], cfg["rho_jogo"])
-                prod = math.prod(s["odd_agora"] for s in c)
+                sel = [perna(s, mesma) for s in c]
+                if not all(sel):
+                    continue
+                p = conjunta([(x["p"], s["ev_id"], s["time"]) for x, s in zip(sel, c)], cfg["rho_time"], cfg["rho_jogo"])
+                prod = math.prod(x["odd"] for x in sel)
                 odd = prod * (1 - cfg["desconto_mesma_partida"]) if mesma else prod      # na mesma partida a casa paga menos que o produto: estimativa conservadora
                 ev = p * odd - 1
                 if p < cfg["mult_p_min"] or ev < cfg["mult_ev_min"]:
                     continue
-                out.append({"pernas": [s["ch"] for s in c], "ids": sorted(s["id"] for s in c), "casa": casa, "mesma": mesma, "p": round(p, 4), "odd_produto": round(prod, 2), "odd": round(odd, 2), "odd_min": round((1 + cfg["mult_ev_min"]) / p, 2), "ev": round(ev, 4)})
+                out.append({"pernas": [s["ch"] for s in c], "sel": sel, "ids": sorted(s["id"] for s in c), "casa": casa, "mesma": mesma, "p": round(p, 4), "odd_produto": round(prod, 2), "odd": round(odd, 2), "odd_min": max(1.01, round((1 + cfg["mult_ev_min"]) / p, 2)), "ev": round(ev, 4)})
     out.sort(key=lambda m: -(m["p"] * m["ev"]))
     esc, usados = [], [set(x) for x in ja]
     for m in out:

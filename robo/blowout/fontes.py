@@ -170,11 +170,18 @@ def mercados_altenar(f, marca, ev):
     if "markets" not in d and "childMarkets" not in d:
         raise Fora(f"{f.nome}: formato mudou")
     odds = {o["id"]: o for o in d.get("odds", [])}
-    out = []
+    out, vistos = [], {}
     for m in d.get("childMarkets", []):
         st = TIPOS.get(m.get("typeId"))
         if not st:
             continue
+        # o mesmo mercado pode vir duas vezes: a versão normal e a que entra em "Criar Aposta" (múltipla da mesma partida)
+        bb, ja = bool(m.get("isBB")), vistos.get(m.get("id"))
+        if ja is not None:
+            for l in ja:
+                l["bb"], l["simples"] = l["bb"] or bb, l["simples"] or not bb
+            continue
+        ja = vistos[m.get("id")] = []
         par = {}
         for g in m.get("desktopOddIds") or m.get("oddIds") or []:
             for i in g if isinstance(g, list) else [g]:
@@ -190,7 +197,8 @@ def mercados_altenar(f, marca, ev):
                     continue
         for linha, l in par.items():
             if "menos" in l and l["menos"][0] > 1:
-                out.append({"jogador": m.get("childName") or "", "rotulo": m.get("shortName") or "", "stats": st, "linha": linha, "menos": l["menos"][0], "aberto": l["menos"][1] == 0, "mais": l.get("mais", (None,))[0], "odd_id": l["menos"][2]})
+                ja.append({"bb": bb, "simples": not bb, "jogador": m.get("childName") or "", "rotulo": m.get("shortName") or "", "stats": st, "linha": linha, "menos": l["menos"][0], "aberto": l["menos"][1] == 0, "mais": l.get("mais", (None,))[0], "odd_id": l["menos"][2]})
+        out += ja
     return {"nome": d.get("name", ""), "tempo": d.get("liveTime"), "placar": d.get("score"), "linhas": out}
 
 
