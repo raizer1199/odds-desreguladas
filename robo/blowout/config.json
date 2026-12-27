@@ -1,0 +1,37 @@
+{
+ "_leia": "Configuração inicial do BLOWOUT ENGINE. O painel do site pode mudar os itens marcados em unidades.LIMITES; o que for mudado lá vale por cima deste arquivo.",
+ "modo": "observacao",
+ "casas": [
+  {"nome": "betrebels", "marca": "betrebels", "ativa": true, "link": "https://www.betrebels.gr/pt/live-betting?page=liveEvent&eventid={id}&sportids=67"}
+ ],
+ "referencia_fanduel": true,
+ "ritmo": {"foco": 12, "calmo": 45, "agenda": 20, "parado": 300, "publicar": 25, "publicar_parado": 600, "recados": 40, "fanduel": 30},
+ "dado_velho": 75,
+ "tolerancia_placar": 3,
+ "leituras": 2,
+ "espera_mercado": 75,
+ "pausa_reaviso": 240,
+
+ "dif_min": 10,
+ "segura_min": 0.30,
+ "queda_min": 0.15,
+ "odd_min": 1.40,
+ "ev_min": 0.05,
+ "p_min": 0.60,
+ "p_alta": 0.70,
+ "p_muito_alta": 0.80,
+ "classe_min": "Alta",
+ "telegram": true,
+
+ "unidade_ind": 1,
+ "unidade_mult": 0.5,
+ "valor_unidade": 0,
+ "max_pernas": 3,
+ "max_multiplas": 0,
+ "mult_p_min": 0.40,
+ "mult_ev_min": 0.10,
+ "mult_mesma_partida": true,
+ "desconto_mesma_partida": 0.12,
+ "rho_time": 0.30,
+ "rho_jogo": 0.20
+}

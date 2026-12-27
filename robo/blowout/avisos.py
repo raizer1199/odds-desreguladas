@@ -1,0 +1,158 @@
+"""BLOWOUT ENGINE - mensagens do Telegram (Telegram Bot API oficial). Só ENVIA: quem lê os botões do robô continua sendo o EV+.
+
+A fila guarda o que ainda não foi entregue: se o Telegram falhar ou o motor cair, a mensagem sai depois e nunca sai duas vezes."""
+import json, time, urllib.error, urllib.request
+
+ABAS = {"pts": "Pontos", "tri": "3 Pontos", "reb": "Rebotes", "ast": "Assistências"}
+
+
+def esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def num(v, c=1):
+    s = f"{v:.{c}f}".replace(".", ",")
+    return s[:-2] if c == 1 and s.endswith(",0") else s
+
+
+def pct(v):
+    return f"{v * 100:.0f}%"
+
+
+def reais(v):
+    return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def onde(s):
+    return f"Especiais de Jogadores → {ABAS.get(s['stats'], 'Combos')} → {esc(s['nome'])} → coluna Menos"
+
+
+def exposto(u, cfg):
+    v = cfg.get("valor_unidade") or 0
+    return f"{num(u, 2).rstrip('0').rstrip(',')} unidade{'s' if u > 1 else ''}" + (f" = {reais(u * v)}" if v else "")
+
+
+CAB = "🧨 <b>BLOWOUT ENGINE</b>"
+
+
+def modo(cfg):
+    return "\n🔬 <i>Modo observação: método ainda em prova com odds reais.</i>" if cfg.get("modo") == "observacao" else ""
+
+
+def sinal(s, jogo, link, cfg):
+    q, r = s["quando"].split(", ") if ", " in s["quando"] else (s["quando"], "")
+    L = [f"{CAB} · Under {s['classe'].lower()}", "",
+         f"<b>{esc(s['nome'])}</b> ({esc(jogo['ab'].get(s['time'], ''))}, {s['lado']})",
+         f"<b>Menos de {num(s['linha'])} {esc(s['mercado'])}</b> @ <b>{num(s['odd'], 2)}</b> · {esc(s['casa'])}", "",
+         f"Jogo: {esc(jogo['nome'])}", f"Placar: {jogo['placar_txt']} (diferença {s['dif']})", f"Quarto: {q}" + (f" · Relógio: {r}" if r else ""),
+         f"Estatística atual: {num(s['feito'])} · Minutos jogados: {num(s['min'])}",
+         f"Minutos restantes projetados: <b>{num(s['resta'])}</b> (jogo parelho: {num(s['resta_normal'])})"]
+    if s["em_quadra"] and s.get("sai"):
+        L.append(f"Chance de ser substituído: {pct(s['sai']['3'])} em 3 min · {pct(s['sai']['5'])} em 5 min · não voltar mais: {pct(s['fica_fora'])}")
+    else:
+        L.append(f"Está no banco · chance de voltar: {pct(s.get('volta') or 0)}")
+    L += [f"Chance estimada de Under: <b>{pct(s['p'])}</b> (a casa paga como se fosse {pct(s['p_casa'])})", f"Vale até a odd <b>{num(s['odd_min'], 2)}</b>", "", "<b>Motivos</b>"]
+    L += ["• " + esc(m) for m in s["motivos"][:4]] + ["<b>Riscos</b>"] + ["• " + esc(m) for m in s["riscos"][:3]]
+    L += ["", f"Tipo: individual · {exposto(cfg['unidade_ind'], cfg)}", "Mercado: 🟢 Disponível", f'👉 <a href="{esc(link)}">Abrir a partida na {esc(s["casa"])}</a>', "↳ " + onde(s)]
+    return "\n".join(L) + modo(cfg)
+
+
+def multipla(m, pernas, jogos, link, cfg):
+    L = [f"{CAB} · Múltipla complementar", ""]
+    for s in pernas:
+        L.append(f"• <b>{esc(s['nome'])}</b> menos de {num(s['linha_agora'])} {esc(s['mercado'])} @ {num(s['odd_agora'], 2)} <i>({esc(jogos[s['ev_id']]['nome'])})</i>")
+    L += ["", f"Chance conjunta estimada: <b>{pct(m['p'])}</b> (já conta que dependem do mesmo blowout)" if m["mesma"] else f"Chance conjunta estimada: <b>{pct(m['p'])}</b>"]
+    if m["mesma"]:
+        L += [f"Mesma partida: monte em <b>Criar Aposta</b>. A casa calcula a odd (o produto simples daria {num(m['odd_produto'], 2)}).", f"Só vale com odd <b>{num(m['odd_min'], 2)} ou mais</b>"]
+    else:
+        L.append(f"Odd combinada: <b>{num(m['odd'], 2)}</b> · só vale com <b>{num(m['odd_min'], 2)} ou mais</b>")
+    L += [f"Tipo: múltipla · {exposto(cfg['unidade_mult'], cfg)}", f'👉 <a href="{esc(link)}">Abrir na {esc(m["casa"])}</a>']
+    return "\n".join(L) + modo(cfg)
+
+
+def caiu(texto, s):
+    """o alerta original ganha um aviso no topo (sem mandar mensagem nova)"""
+    h = time.strftime("%H:%M", time.gmtime(s["caiu"] - 3 * 3600))
+    ic = "🔴 Encerrado" if "encerrado" in s["motivo_queda"] or "batida" in s["motivo_queda"] else "🟡 Suspenso" if "suspenso" in s["motivo_queda"] else "⚪ Perdeu a validade"
+    return f"⛔ <b>NÃO VALE MAIS</b> (às {h}: {esc(s['motivo_queda'])})\n" + texto.replace("Mercado: 🟢 Disponível", f"Mercado: {ic}")
+
+
+def resultado(linhas, exp, cfg):
+    L = [f"{CAB} · Resultado da partida", ""] + linhas + ["", f"Dia: individuais {num(exp['individuais']['lucro'], 2)}u ({exp['individuais']['ganhou']}✅ {exp['individuais']['perdeu']}❌) · múltiplas {num(exp['multiplas']['lucro'], 2)}u ({exp['multiplas']['ganhou']}✅ {exp['multiplas']['perdeu']}❌)"]
+    return "\n".join(L) + modo(cfg)
+
+
+class Telegram:
+    def __init__(self, token, chat, fila=None, api="https://api.telegram.org"):
+        self.token, self.chat, self.api = token, chat, api
+        self.fila = fila if fila is not None else []          # [{id, metodo, dados, tent, depois}]
+        self.ids = {}                                          # id do aviso -> message_id
+        self.erro = ""
+
+    def por(self, aid, texto, botao=None, editar=None, silencio=False):
+        """Coloca na fila. editar: id de um aviso já enviado, para alterar o texto em vez de mandar outro."""
+        if any(f["id"] == aid for f in self.fila) or (not editar and aid in self.ids):
+            return
+        d = {"chat_id": self.chat, "text": texto[:4090], "parse_mode": "HTML", "disable_web_page_preview": True}
+        if silencio:
+            d["disable_notification"] = True
+        if botao:
+            d["reply_markup"] = {"inline_keyboard": [[{"text": t, "url": u}] for t, u in botao]}
+        self.fila.append({"id": aid, "editar": editar, "dados": d, "tent": 0, "depois": 0, "t": time.time()})
+
+    def _chamar(self, metodo, dados):
+        req = urllib.request.Request(f"{self.api}/bot{self.token}/{metodo}", data=json.dumps(dados).encode(), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.loads(r.read().decode("utf-8"))
+
+    def entregar(self, agora=None):
+        """Tenta mandar o que está na fila. Devolve quantas saíram."""
+        agora, n = agora or time.time(), 0
+        for f in list(self.fila):
+            if f["depois"] > agora:
+                continue
+            if not self.token or not self.chat:
+                self.erro = "sem acesso ao Telegram"; return n
+            if f["editar"]:
+                mid = self.ids.get(f["editar"])
+                if not mid:                                    # o original ainda não saiu (ou se perdeu): não há o que editar
+                    if f["tent"] or not any(x["id"] == f["editar"] for x in self.fila):
+                        self.fila.remove(f)
+                    continue
+                f["dados"]["message_id"] = mid
+            if agora - f["t"] > 900:                           # aviso ao vivo com mais de 15 min não serve mais
+                self.fila.remove(f); continue
+            try:
+                r = self._chamar("editMessageText" if f["editar"] else "sendMessage", f["dados"])
+                if not f["editar"]:
+                    self.ids[f["id"]] = r["result"]["message_id"]
+                self.fila.remove(f); n += 1; self.erro = ""
+            except urllib.error.HTTPError as e:
+                corpo = {}
+                try:
+                    corpo = json.loads(e.read().decode("utf-8"))
+                except ValueError:
+                    pass
+                f["tent"] += 1
+                self.erro = f"HTTP {e.code}"
+                if e.code == 429:
+                    f["depois"] = agora + float((corpo.get("parameters") or {}).get("retry_after", 5)) + 1
+                elif e.code == 400:                            # texto recusado: tenta uma vez sem formatação; editar igual ao que já está não é erro
+                    if f["editar"] or f["tent"] > 1:
+                        self.fila.remove(f)
+                    else:
+                        f["dados"].pop("parse_mode", None)
+                        f["dados"]["text"] = _sem_marcas(f["dados"]["text"])
+                else:
+                    f["depois"] = agora + min(120, 5 * 2 ** f["tent"])
+            except (OSError, ValueError, KeyError) as e:
+                f["tent"] += 1; self.erro = type(e).__name__
+                f["depois"] = agora + min(120, 5 * 2 ** f["tent"])
+        if len(self.ids) > 400:
+            self.ids = dict(list(self.ids.items())[-300:])
+        return n
+
+
+def _sem_marcas(t):
+    import re
+    return re.sub(r"<[^>]+>", "", t).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")

@@ -1,0 +1,39 @@
+name: blowout engine
+# Motor do BLOWOUT ENGINE, separado do robô EV+ (outro grupo, outro branch de dados: um não para o outro).
+# Mesma corrente do robô: cada execução dura ~5h30 e dispara a próxima; o agendamento é a reserva.
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+    inputs:
+      minutos: {description: "Quantos minutos rodar", default: "330"}
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: blowout
+  cancel-in-progress: false
+jobs:
+  motor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with: {python-version: "3.12"}
+      - name: Motor
+        working-directory: robo
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SITE_SENHA: ${{ secrets.SITE_SENHA }}
+          CADERNETA_TOKEN: ${{ secrets.CADERNETA_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONUNBUFFERED: "1"
+          MINUTOS: ${{ inputs.minutos || '330' }}
+        run: python -m blowout.motor --minutos "$MINUTOS"
+      - name: Disparar a próxima execução (mantém o motor ligado sem parar)
+        if: ${{ always() && (inputs.minutos == '' || inputs.minutos == null || inputs.minutos == '330') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: for i in 1 2 3 4 5; do gh workflow run blowout.yml -R ${{ github.repository }} && break; sleep 15; done
