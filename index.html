@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-P6qzKgcClgRWa4HMFZexFW4gj0Y777BgX2rC/N9M3k8='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-4aEXIlgKt3fP4Yd1woXb9UCbwRZ3ylC4FGuh+ypyxBQ='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -217,6 +217,7 @@ input,select{background:rgba(6,8,15,.7);border-radius:10px}input:focus,select:fo
 .bl-mt{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:13px;margin-top:12px}.bl-mt .bl-m{grid-column:1/-1}
 .bl-fx{cursor:default!important;user-select:text!important}.bl-d{margin:8px 2px 3px}.bl-dp{padding:0 14px 9px}.bl-e .bl-w table,.bl-ct table{min-width:0}.fold .warnbar{margin:6px 0 12px}
 .bl-n{margin-left:auto;background:var(--ac);color:#fff;font:700 11px Inter,system-ui,sans-serif;border-radius:20px;padding:1px 7px}
+.bl-vd{margin-top:10px}.bl-dm{border:1px solid var(--warn);border-radius:14px;padding:14px 16px;margin-bottom:14px;background:rgba(255,198,92,.08);font-size:13.5px}.bl-dm>div:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--warn)}.bl-dm h3{margin:8px 0 4px;font:700 18px "Space Grotesk"}.bl-dm p{margin:0 0 10px}.bl-dm .bl-bt{justify-content:flex-start}.bl-dm .gm{font-size:12px;color:var(--mut)}.bl-dm p.gm{margin:10px 0 0}
 .bl-ob{margin:-2px 0 12px;font-size:12.5px;color:var(--mut)}.bl-vt{border-top:0;padding-top:0}.bl-vt>summary{padding:10px 14px;border:1px solid var(--ln);border-radius:10px;font-weight:600;font-size:14px;color:var(--tx);background:rgba(140,160,220,.07)}.bl-ch{grid-template-columns:repeat(3,minmax(0,1fr))}
 .bl-se{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid var(--ln);background:rgba(140,160,220,.06);font-size:13.5px;color:var(--mut)}.bl-se b{font:700 16px "Space Grotesk";color:var(--tx)}
 .bl-se.s-b{background:var(--ac);border-color:var(--ac);color:#efeaff}.bl-se.s-b b{color:#fff;font-size:18px}.bl-se.s-a{border-color:rgba(255,198,92,.45)}.bl-se.s-a b{color:var(--warn)}
@@ -875,11 +876,11 @@ async function baixar(nome){const r=raiz(),c=S.canal();if(!r)throw new Error('lo
 async function abrir(j){if(!j.trancado)return j.painel||null;const g=lsG('od_chave',null);return g&&j.cofre?S.abrirCofre(j.cofre,S.deB64(g)):null;}
 async function ler(){if(lendo||S.fechado())return;lendo=true;tentou=agora();const antes=falha;
   try{const j=await baixar('blowout.json');
-    if(!B||j.atualizado>=B.atualizado){const p=await abrir(j);B=j;if(p){P=p;falha='';limparPend();}else falha=!j.cofre?'fechado':lsG('od_chave',null)?'senha':'entrar';}
+    if(!B||j.atualizado>=B.atualizado){const p=await abrir(j);B=j;if(p){falha='';if(G)G.P=p;else{P=p;limparPend();}}else falha=!j.cofre?'fechado':lsG('od_chave',null)?'senha':'entrar';}
     if(ui.aba==='historico'&&agora()-tHist>110)await lerHist();}
   catch(e){falha='rede';}
   lendo=false;enviar();marca();if(aqui()||antes!==falha)S.render(true);}
-async function lerHist(){tHist=agora();try{const p=await abrir(await baixar('historico.json'));if(p)H=p;}catch(e){}}
+async function lerHist(){tHist=agora();try{const p=await abrir(await baixar('historico.json'));if(p){if(G)G.H=p;else H=p;}}catch(e){}}
 const aqui=()=>location.hash==='#blowout'&&!document.hidden;
 let volta=0;
 setInterval(()=>{volta++;if(document.hidden||S.fechado())return;if(aqui()||volta%4===0)ler();},15000);
@@ -890,7 +891,7 @@ setTimeout(ler,3000);
 // ------------------------------------------------------------------ recados para o motor (caixa privada)
 // Ficam guardados neste aparelho até o motor confirmar, então nada se perde se a internet cair no meio.
 const pend=()=>lsG('bl_pend',[]);
-function mandar(m){m.t=Date.now();const l=pend();
+function mandar(m){if(G){treino(m);return;}m.t=Date.now();const l=pend();
   if(m.m==='cfg'){const v=l.filter(x=>x.m==='cfg'&&!x.foi);m.v=Object.assign({},...v.map(x=>x.v),m.v);lsS('bl_pend',[...l.filter(x=>!v.includes(x)),m]);}
   else lsS('bl_pend',[...l.filter(x=>x.id!==m.id),m]);
   enviar();S.render();}
@@ -903,7 +904,7 @@ async function enviar(){const c=S.canal();if(!c||enviando)return;enviando=true;
 function limparPend(){const l=pend();if(!l.length)return;
   lsS('bl_pend',l.filter(m=>{if(Date.now()-m.t>864e5)return false;if(!m.foi)return true;if(m.m==='cfg')return(P.cfg_t||0)<m.t;const e=P.entradas.find(e=>e.id===m.id);return e?(e.rt||0)<m.t:Date.now()-m.t<18e4;}));}
 // o que o motor publicou + o que acabou de ser feito aqui e ele ainda não leu
-function atual(){const l=pend();if(!l.length)return P;const p={...P,cfg:{...P.cfg},entradas:P.entradas.map(e=>({...e}))};
+function atual(){if(G)return P;const l=pend();if(!l.length)return P;const p={...P,cfg:{...P.cfg},entradas:P.entradas.map(e=>({...e}))};
   for(const m of l){if(m.m==='cfg'){Object.assign(p.cfg,m.v);continue;}
     const e=p.entradas.find(e=>e.id===m.id);if(!e||m.t<=(e.rt||0))continue;e.local=1;
     if(m.acao==='confirmar')Object.assign(e,{estado:'confirmada',minha_odd:m.odd,minhas_unidades:m.un,...(m.linha!=null?{minha_linha:m.linha}:{})});
@@ -1098,21 +1099,36 @@ function revisar(id){const e=atual().entradas.find(e=>e.id===id);if(!e)return;co
   const ver=()=>{const o=num($('blOdd').value),u=num($('blUn').value),b=$('blEr');b.innerHTML=!(o>1)||!(u>0)?'<b class="neg">Preencha odd e unidades.</b>':`${reais(u)?`Valor ${reais(u)} · `:''}retorno possível ${un(u*(o-1),1)}${reais(u*(o-1))?' ('+reais(u*(o-1),1)+')':''}`;};
   $('blOdd').oninput=$('blUn').oninput=ver;ver();$('modal').classList.add('on');}
 
+// ------------------------------------------------------------------ demonstração
+// Um jogo real já encerrado, passo a passo. Fica só nesta tela: os dados da pessoa esperam em G e nenhum recado sai para o motor.
+let G=null,D=null,passo=0,errDemo='';
+async function demo(){errDemo='';if(!D){try{const r=raiz();const x=await fetch(`${r.replace('https://api.github.com/repos/','https://raw.githubusercontent.com/')}/main/robo/blowout/demo.json`,{cache:'no-store'});if(!r||!x.ok)throw 0;D=await x.text();}catch(e){D=null;errDemo='Não consegui abrir a demonstração agora. Tente de novo em instantes.';S.render(true);return;}}
+  if(!G)G={P,H,aba:ui.aba,J:JSON.parse(D)};const v=((G.P||{}).cfg||{}).valor_unidade;if(v)G.J.passos.forEach(p=>p.P.cfg.valor_unidade=v);ir(0);}
+function ir(i){passo=Math.max(0,Math.min(G.J.passos.length-1,i));const p=G.J.passos[passo];P=p.P;H=p.H||{entradas:[]};ui.aba=p.aba;S.render(true);window.scrollTo(0,0);}
+function sair(){if(!G)return;P=G.P;H=G.H;ui.aba=G.aba;G=null;S.render(true);window.scrollTo(0,0);}
+function treino(m){for(const {P:p} of G.J.passos){if(m.m==='cfg'){Object.assign(p.cfg,m.v);continue;}const e=p.entradas.find(e=>e.id===m.id);if(!e)continue;
+    if(m.acao==='confirmar')Object.assign(e,{estado:'confirmada',minha_odd:m.odd,minhas_unidades:m.un,...(m.linha!=null?{minha_linha:m.linha}:{})});else if(m.acao==='descartar')e.estado='descartada';else{e.estado=e.caiu||e.res?'expirada':'preparada';delete e.minha_odd;delete e.minhas_unidades;delete e.minha_linha;}}S.render();}
+function faixaDemo(){if(!G)return errDemo?`<div class="warnbar">${errDemo}</div>`:'';const l=G.J.passos,p=l[passo],b=(d,t,c)=>`<button class="btn sm ${c||''}" data-bl="passo" data-v="${d}" type="button">${t}</button>`;
+  return `<div class="bl-dm" role="status"><div><b>Demonstração · ${esc(G.J.jogo)}</b><span class="gm">Passo ${passo+1} de ${l.length}</span></div><h3>${esc(p.titulo)}</h3><p>${esc(p.texto)}</p><div class="bl-bt">${passo?b(passo-1,'Voltar'):''}${passo<l.length-1?b(passo+1,'Próximo passo','pri'):''}<button class="btn sm" data-bl="sair" type="button">Sair da demonstração</button></div><p class="gm">Jogo já encerrado. Nada aqui entra no seu histórico nem vai para o motor.</p></div>`;}
+
 // ------------------------------------------------------------------ página
 const ABAS=[['entradas','Entradas',abaEntradas],['jogos','Jogos',abaJogos],['historico','Histórico',abaHistorico],['unidades','Ajustes',abaUnidades]];
 function resumo(p){const hj=p.entradas.filter(e=>e.dia===P.dia),c=conta(hj,false),m=conta(hj.filter(e=>e.estado==='confirmada'),true),vi=P.jogos.filter(j=>j.situacao==='in'),bl=vi.filter(j=>(j.funil||{}).agora).length;
   const chip=(l,v,s)=>`<div class="chip"><span class="l">${l}</span><b>${v}</b>${s?`<div class="gm">${s}</div>`:''}</div>`;
   return `<div class="chips bl-ch">${chip('Blowouts agora',bl,`${vi.length} jogo${vi.length===1?'':'s'} ao vivo`)}${chip('Resultado do motor hoje',`<span class="${cor(c.luc)}">${un(c.luc,1)}</span>`,`${c.g} certas · ${c.r} erradas`)}${chip('Suas entradas hoje',`<span class="${cor(m.luc)}">${un(m.luc,1)}</span>`,`${m.n} confirmada${m.n===1?'':'s'}${reais(m.luc)?' · '+reais(m.luc,1):''}`)}</div>`;}
-function pg(){const topo=`<div class="top"><div><h1>Blowout</h1><div class="sub">Unders ao vivo quando o placar abre e os principais devem sair mais cedo.</div></div>${pilula()}</div>`;
+function pg(){const topo=`<div class="top"><div><h1>Blowout</h1><div class="sub">Unders ao vivo quando o placar abre e os principais devem sair mais cedo.</div>${G?'':'<button class="btn sm bl-vd" data-bl="demo" type="button">Ver demonstração</button>'}</div>${pilula()}</div>`+faixaDemo();
   if(!P){if(!lendo&&agora()-tentou>8)setTimeout(ler,0);
     return topo+`<div class="empty"><b>${falha==='entrar'?'Entre com a sua senha':falha==='senha'?'O painel está com outra senha':falha==='fechado'?'O motor ainda não recebeu a senha do site':falha==='rede'?'Ainda sem dados do motor':'Carregando…'}</b>${falha==='entrar'?'O painel do Blowout abre com a mesma senha do site.':falha==='senha'?'A senha do site mudou depois que o motor ligou. Ele se acerta sozinho no próximo turno.':falha?'Tento de novo a cada 15 segundos.':''}</div>`;}
   const p=atual(),ab=ABAS.find(a=>a[0]===ui.aba)||ABAS[0],rev=p.entradas.filter(e=>e.estado==='preparada'&&!e.res).length;
   return topo+(p.modo==='observacao'?'<div class="gm bl-ob">🔬 Em observação: o método ainda está sendo provado com odds reais.</div>':'')+(errEnvio?`<div class="warnbar">${esc(errEnvio)}</div>`:'')+resumo(p)
    +`<div class="tabs bl-tabs" role="tablist">${ABAS.map(([k,t])=>`<button data-bl="aba" data-v="${k}" role="tab" aria-selected="${ab[0]===k}" class="${ab[0]===k?'on':''}" type="button">${t}${k==='entradas'&&rev?` (${rev})`:''}</button>`).join('')}</div>`+ab[2](p);}
 function ligar(){desenhar();document.querySelectorAll('[data-rol]').forEach(x=>{x.scrollLeft=ui.rol[x.dataset.rol]||0;x.onscroll=()=>{ui.rol[x.dataset.rol]=x.scrollLeft;};});const t=document.querySelector('.bl-tabs');if(t){const o=t.querySelector('.on');if(o&&ui.vista!==ui.aba){ui.vista=ui.aba;ui.rol._t=Math.max(0,o.getBoundingClientRect().left-t.getBoundingClientRect().left+t.scrollLeft-(t.clientWidth-o.offsetWidth)/2);}t.scrollLeft=ui.rol._t||0;t.onscroll=()=>{ui.rol._t=t.scrollLeft;};}}
-function marca(){const a=document.querySelector('#nav a[data-p="blowout"]');if(!a||!P)return;const n=atual().entradas.filter(e=>e.estado==='preparada'&&!e.res).length;let b=a.querySelector('.bl-n');if(!n){if(b)b.remove();return;}if(!b){b=document.createElement('span');b.className='bl-n';a.appendChild(b);}b.textContent=n;}
+function marca(){const a=document.querySelector('#nav a[data-p="blowout"]');if(!a)return;const p=G?G.P:P&&atual(),n=((p||{}).entradas||[]).filter(e=>e.estado==='preparada'&&!e.res).length;let b=a.querySelector('.bl-n');if(!n){if(b)b.remove();return;}if(!b){b=document.createElement('span');b.className='bl-n';a.appendChild(b);}b.textContent=n;}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bl]');if(!b)return;const a=b.dataset.bl,v=b.dataset.v;
-  if(a==='aba'){ui.aba=v;lsS('bl_aba',v);avisoCfg='';S.render();if(v==='historico')ler();}
+  if(a==='aba'){ui.aba=v;if(!G)lsS('bl_aba',v);avisoCfg='';S.render();if(v==='historico')ler();}
+  else if(a==='demo')demo();
+  else if(a==='passo')ir(+v);
+  else if(a==='sair')sair();
   else if(a==='ver'){ui.ver=v;lsS('bl_ver',v);S.render();}
   else if(a==='revisar')revisar(v);
   else if(a==='descartar')mandar({m:'entrada',id:v,acao:'descartar'});
