@@ -80,6 +80,28 @@ def soma(a, b, n):
     return [sum(a[i] * b[j - i] for i in range(max(0, j - len(b) + 1), min(j, len(a) - 1) + 1)) for j in range(n)]
 
 
+# ------------------------------------------------------------------ o que uma linha de aposta diz sobre a média do jogador
+VAR_MEDIA = {"pts": 2.75, "reb": 1.7, "ast": 1.7, "tri": 1.45}      # variância/média de uma partida inteira (inclui a incerteza dos minutos)
+
+
+def media_da_linha(linha, p_menos, stats, resto=False):
+    """Média esperada que faz a linha ter exatamente essa chance de "menos" (binomial negativa: a média fica acima da mediana)."""
+    fi = 1.2 if resto else sum(VAR_MEDIA[s] for s in stats) / len(stats)
+    alvo, k = min(0.97, max(0.03, p_menos)), max(0, int(math.floor(linha)))
+
+    def ate(m):
+        r, q = m / (fi - 1), 1 - 1 / fi
+        p = t = fi ** -r
+        for j in range(1, k + 1):
+            p *= (r + j - 1) / j * q; t += p
+        return t
+    a, b = 0.02, 95.0
+    for _ in range(36):
+        m = (a + b) / 2
+        a, b = (m, b) if ate(m) > alvo else (a, m)
+    return (a + b) / 2
+
+
 class Modelos:
     def __init__(self, caminho):
         with gzip.open(caminho, "rt", encoding="utf-8") as f:

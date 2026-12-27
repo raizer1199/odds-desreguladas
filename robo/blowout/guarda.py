@@ -150,6 +150,28 @@ class Guarda:
         http(url, self.tok, {"message": nome, "content": base64.b64encode(b).decode(), "branch": ramo, **({"sha": sha} if sha else {})}, "PUT", limite=60)
         return True
 
+    # -------------------------------------------------------------- estudo noturno (outro trabalhador)
+    def ler_estudo(self):
+        """o que o estudo noturno concluiu com as odds reais (só números das partidas)"""
+        if not self.no_github:
+            return self.ler("estudo.json")
+        try:
+            return json.loads(http(f"{API}/repos/{self.repo}/contents/estudo.json?ref={self.branch}-registros", self.tok, cru=True).decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:                                  # ainda não houve nenhuma noite estudada
+                return None
+            raise
+
+    def disparar(self, fluxo):
+        """liga outro trabalhador do GitHub Actions"""
+        if not self.no_github:
+            return False
+        try:
+            http(f"{API}/repos/{self.repo}/actions/workflows/{fluxo}/dispatches", self.tok, {"ref": "main"}, "POST")
+            return True
+        except OSError:
+            return False
+
     # -------------------------------------------------------------- caixa de recados (painel -> motor)
     def recados(self, api=API):
         """Mudanças feitas no painel (configuração, entradas confirmadas ou descartadas), em ordem. Só lê; quem escreve é o site."""

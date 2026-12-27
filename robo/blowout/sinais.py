@@ -5,6 +5,7 @@ do que jogaria em jogo parelho, e a linha da casa ainda não reflete isso."""
 import re, time, unicodedata
 
 from .analise import SAIU_DE_VEZ, relogio_txt
+from .estudo import misturar
 from .fontes import NOME_STAT
 
 CLASSES = ("Muito alta", "Alta", "Média")
@@ -50,8 +51,8 @@ def justa(menos, mais):
     return a / (a + b)
 
 
-def avaliar(j, stats, linha, odd, mod, mais=None):
-    """Contas de uma linha: j é o jogador vindo de analise.analisar."""
+def avaliar(j, stats, linha, odd, mod, mais=None, peso=0.0):
+    """Contas de uma linha: j é o jogador vindo de analise.analisar. peso: quanto a opinião da casa entra na chance (0 até o estudo noturno provar que ajuda)."""
     if "_prod" not in j:
         j["_prod"] = mod.producao(j["_x"], j["_p"], j["_m"])
         j["_prodn"] = mod.producao(j["_x"], j["_pn"], j["_m"])
@@ -60,7 +61,10 @@ def avaliar(j, stats, linha, odd, mod, mais=None):
     p, emp = mod.under(j["_prod"], stats, folga)
     pn, _ = mod.under(j["_prodn"], stats, folga)
     esp = sum(pk * sum(mu[s] for s in stats) for pk, _, mu in j["_prod"] if mu)
-    return {"feito": feito, "folga": folga, "p": p, "empate": emp, "p_parelho": pn, "ev": p * odd + emp - 1, "odd_justa": 1 / p if p > 0 else None, "p_casa": justa(odd, mais), "projecao": esp}
+    puro, pc = p, justa(odd, mais)
+    if peso and 0 < p < 1 - emp:
+        p = misturar(p / (1 - emp), pc, peso) * (1 - emp)
+    return {"feito": feito, "folga": folga, "p": p, "p_modelo": puro, "empate": emp, "p_parelho": pn, "ev": p * odd + emp - 1, "odd_justa": 1 / p if p > 0 else None, "p_casa": pc, "projecao": esp}
 
 
 def classe(a, j, jogo, cfg):
@@ -145,7 +149,7 @@ def ler_linhas(linhas, nomes, js, jogo, mod, cfg):
         j = js.get(i) if i else None
         if not j:
             continue
-        a = avaliar(j, l["stats"], l["linha"], l["menos"], mod, l.get("mais"))
+        a = avaliar(j, l["stats"], l["linha"], l["menos"], mod, l.get("mais"), cfg.get("peso_casa") or 0.0)
         fora = "mercado suspenso" if not l["aberto"] else "a casa só aceita em Criar Aposta" if not l.get("simples", True) else motivo_fora(a, j, jogo, l["menos"], cfg)
         out.append({"id": i, "nome": j["nome"], "time": j["time"], "stats": chave_stat(l["stats"]), "linha": l["linha"], "odd": round(l["menos"], 3), "aberto": l["aberto"], "bb": bool(l.get("bb")), **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in a.items()},
                     "classe": classe(a, j, jogo, cfg) if not fora else None, "fora": fora})

@@ -28,6 +28,8 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SITE_SENHA: ${{ secrets.SITE_SENHA }}
           CADERNETA_TOKEN: ${{ secrets.CADERNETA_TOKEN }}
+          BLOWOUT_WEBHOOK: ${{ secrets.BLOWOUT_WEBHOOK }}  # opcional: sem o segredo, o webhook fica desligado
+          BLOWOUT_WEBHOOK_CHAVE: ${{ secrets.BLOWOUT_WEBHOOK_CHAVE }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
           MINUTOS: ${{ inputs.minutos || '330' }}

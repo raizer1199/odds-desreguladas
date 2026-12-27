@@ -102,18 +102,24 @@ class Jogo:
 
 
 class Motor:
-    def __init__(self, rede, guarda, tg, cfg, perfis, tecnicos, modelos, relogio=time.time):
+    def __init__(self, rede, guarda, tg, cfg, perfis, tecnicos, modelos, relogio=time.time, webhook=None):
         self.rede, self.g, self.tg, self.padrao, self.perfis, self.tec, self.mod, self.agora = rede, guarda, tg, cfg, perfis, tecnicos, modelos, relogio
         e = guarda.ler_estado()
         self.livro = sinais.Livro(e.get("livro"))
         self.entradas = e.get("entradas", [])
         self.minha = e.get("minha", {})
         self.textos = e.get("textos", {})                     # aviso -> texto enviado (para editar quando perder a validade)
+        self.aids = e.get("aids", {})                         # entrada -> último aviso dela no Telegram (para trocar os botões)
+        self.wh = webhook or avisos.Webhook()
+        self.wh.fila = e.get("fila_wh", [])
         self.prova = e.get("prova", {})
         self.fechados = e.get("fechados", [])
         self.ola = e.get("ola", 0)                            # quando avisou, uma única vez, que está ligado
         self.pendentes = e.get("pendentes", {})               # previsões guardadas de partidas em andamento (para conferir no fim)
         self.noite_perfis = e.get("noite_perfis", "")
+        self.noite_estudo = e.get("noite_estudo", "")         # última noite em que o estudo noturno foi chamado
+        self.partes = e.get("partes", [])                     # partidas que já tiveram um pedaço gravado (troca de turno)
+        self.estudo, self.t_est = None, 0.0                   # resultado do estudo noturno, com odds reais
         self.regs = e.get("regs", [])
         guarda.lido = e.get("lido", 0.0)
         if tg:
@@ -249,16 +255,17 @@ class Motor:
         if not j.js or j.t >= REGULAR:
             return
         av = [a for l in j.av.values() for a in l if a["aberto"]]
+        casa = {id(a): c for c, l in j.av.items() for a in l}
         if j.t - j.ult_reg >= 55 and (j.jogo["dif"] >= 8 or av):
             j.ult_reg = j.t
             j.reg.append({"h": round(self.agora()), "q": round(j.t), "pl": j.jogo["placar"], "seg": j.jogo["chances"]["segue_10"], "fase": j.jogo["fase"], "segura": j.segura,
                           "j": {i: [x["resta"], x["resta_normal"], x["fica_fora"], (x.get("sai") or {}).get("3"), int(x["em_quadra"]), x["min"], x["faltas"]] for i, x in j.js.items()},
-                          "l": [[a["id"], a["stats"], a["linha"], a["odd"], round(a["p"], 3), round(a["p_casa"], 3), a["fora"] or "sinal"] for a in av], "bb": sum(a["bb"] for a in av),
+                          "l": [[a["id"], a["stats"], a["linha"], a["odd"], round(a["p_modelo"], 3), round(a["p_casa"], 3), a["fora"] or "sinal", a["feito"], int(a["bb"]), casa[id(a)]] for a in av], "bb": sum(a["bb"] for a in av),
                           "ref": [[i, s, l, o] for (i, s), (l, o, *_) in j.ref.items()] if self.agora() - j.lido_ref < 90 else []})
         for m in MARCOS:
             if m <= j.t < m + 90 and str(m) not in j.marcos and j.jogo["dif"] >= 10:
                 j.marcos[str(m)] = {"t": j.t, "min": {i: [x["min"], x["resta"]] for i, x in j.js.items() if x["media"] >= 12}, "fica": {i: x["fica_fora"] for i, x in j.js.items() if x["em_quadra"] and x["media"] >= 12},
-                                    "u": [[a["id"], a["stats"], a["linha"], round(a["p"], 4), round(a["p_casa"], 4)] for a in av if a["folga"] > 0]}
+                                    "u": [[a["id"], a["stats"], a["linha"], round(a["p_modelo"], 4), round(a["p_casa"], 4)] for a in av if a["folga"] > 0]}
         self.pendentes[j.id] = j.marcos
 
     # ------------------------------------------------------------------ 8 a 14: entradas, unidades e avisos
@@ -289,21 +296,33 @@ class Motor:
                 tx = avisos.sinal(s, self.dados_aviso(j), link, self.cfg)
                 if tipo == "melhorou":
                     tx = "📈 <b>A linha melhorou</b>\n" + tx
-                self.textos[eid] = [aid, tx, time.time()]
-                self.tg.por(aid, tx, [(f"👉 Abrir na {s['casa']}", link)] if link.startswith("https://") else None)
+                self.textos[eid] = [aid, tx, time.time()]; self.aids[eid] = aid
+                self.tg.por(aid, tx, self.teclas(e))
+            self.contar("linha_melhorou" if tipo == "melhorou" else "entrada_preparada", e)
         elif tipo == "caiu":
             if e and e["estado"] == "preparada":
                 e.update({"estado": "expirada", "motivo": s["motivo_queda"], "caiu": s["caiu"]})
+                self.contar("entrada_expirada", e)
             self.avisar_queda(eid, s)
             for m in self.entradas:
                 if m["tipo"] == "multipla" and eid in m["pernas"] and m["estado"] == "preparada":
                     m.update({"estado": "expirada", "motivo": f"{s['nome']}: {s['motivo_queda']}", "caiu": s["caiu"]})
+                    self.contar("entrada_expirada", m)
                     self.avisar_queda(m["id"], {"caiu": s["caiu"], "motivo_queda": m["motivo"]})
+
+    def teclas(self, e):
+        """botões do aviso conforme o que a pessoa já fez com a entrada"""
+        return avisos.teclado(e["id"], e.get("link") or "", e["casa"], e["estado"], f"{avisos.num(e.get('minhas_unidades') or e['unidades'], 2).rstrip('0').rstrip(',')}u a {avisos.num(e.get('minha_odd') or e['odd'], 2)}")
+
+    def contar(self, evento, e):
+        """webhook opcional: a mesma ficha que vai para o Telegram e para o painel"""
+        self.wh.por(evento, {"modo": self.padrao.get("modo"), "entrada": {k: e.get(k) for k in ("id", "tipo", "estado", "casa", "partida", "jogador", "mercado", "linha", "odd", "odd_min", "p", "classe", "unidades", "lista", "quando", "dif", "motivos", "riscos", "link", "motivo", "res", "final") if e.get(k) is not None}})
 
     def avisar_queda(self, eid, s):
         x = self.textos.pop(eid, None)
         if x and self.tg:
-            self.tg.por(f"{x[0]}|caiu", avisos.caiu(x[1], s), editar=x[0])
+            e = next((e for e in self.entradas if e["id"] == eid), None)
+            self.tg.por(f"{x[0]}|caiu", avisos.caiu(x[1], s), self.teclas(e) if e else None, editar=x[0])   # quem apostou antes da queda ainda pode registrar
 
     def montar_multiplas(self):
         if self.cfg["unidade_mult"] <= 0:
@@ -339,8 +358,9 @@ class Motor:
             self.mudou = True
             if self.cfg["telegram"] and self.tg:
                 tx = avisos.multipla(m, {i: {"nome": j.curto()} for i, j in jg.items()}, link, self.cfg)
-                self.textos[mid] = [mid, tx, time.time()]
-                self.tg.por(mid, tx, [(f"👉 Abrir na {m['casa']}", link)] if link.startswith("https://") else None)
+                self.textos[mid] = [mid, tx, time.time()]; self.aids[mid] = mid
+                self.tg.por(mid, tx, self.teclas(self.entradas[-1]))
+            self.contar("entrada_preparada", self.entradas[-1])
 
     def validar_multiplas(self):
         """A múltipla preparada só vale enquanto a casa aceita todas as pernas: a mesma linha ou melhor e, na mesma partida, com o "Criar Aposta" aberto."""
@@ -366,6 +386,7 @@ class Motor:
             m.setdefault("falha", round(ag))
             if ag - m["falha"] >= self.cfg["espera_mercado"]:  # suspensão curta é normal; só cai se durar
                 m.update({"estado": "expirada", "motivo": ruim, "caiu": round(ag)}); self.mudou = True
+                self.contar("entrada_expirada", m)
                 self.avisar_queda(m["id"], {"caiu": round(ag), "motivo_queda": ruim})
 
     # ------------------------------------------------------------------ 15: resultado e aprendizado
@@ -377,7 +398,7 @@ class Motor:
             d["oficial"] = {}
         self.livro.liquidar(j.id, d["oficial"], self.agora())
         por = {f"{s['ev_id']}|{s['id']}|{s['casa']}|{s['n']}": s for s in self.livro.s.values()}
-        linhas = []
+        linhas, sua = [], lambda e: " · <b>sua</b>" if e["estado"] == "confirmada" else ""
         for e in self.entradas:
             if e.get("res") or j.id not in e["jogos"]:
                 continue
@@ -385,7 +406,8 @@ class Motor:
                 e["final"], e["res"] = self._resultado(d["oficial"], e["ids"][0], e["stats"], e["linha"]); e["fim"] = round(self.agora())
                 if e["estado"] == "preparada":
                     e.update({"estado": "expirada", "motivo": "fim de jogo"})
-                linhas.append(f"{ {'ganhou': '✅', 'perdeu': '❌'}.get(e['res'], '➖') } {avisos.esc(e['jogador'])} menos de {avisos.num(e['linha'])} {avisos.esc(e['mercado'])}: fez {avisos.num(e['final']) if e['final'] is not None else 'sem dados'}")
+                linhas.append(f"{ {'ganhou': '✅', 'perdeu': '❌'}.get(e['res'], '➖') } {avisos.esc(e['jogador'])} menos de {avisos.num(e['linha'])} {avisos.esc(e['mercado'])}: fez {avisos.num(e['final']) if e['final'] is not None else 'sem dados'}{sua(e)}")
+                self.contar("resultado", e)
             else:
                 for q in e["lista"]:
                     if q["jogo"] == j.id:
@@ -397,10 +419,12 @@ class Motor:
                         e["odd"] = round(odd, 2)
                     if e["estado"] == "preparada":
                         e.update({"estado": "expirada", "motivo": "fim de jogo"})
-                    linhas.append(f"{ {'ganhou': '✅', 'perdeu': '❌'}.get(res, '➖') } Múltipla: " + " + ".join(avisos.esc(q["jogador"]) for q in e["lista"]))
+                    linhas.append(f"{ {'ganhou': '✅', 'perdeu': '❌'}.get(res, '➖') } Múltipla: " + " + ".join(avisos.esc(q["jogador"]) for q in e["lista"]) + sua(e))
+                    self.contar("resultado", e)
         self.conferir(j, d["oficial"])
-        if j.reg:
-            self.regs.append({"jogo": j.id, "nome": j.nome(), "dia": self.hoje(), "inicio": j.a["inicio"], "oficial": d["oficial"], "minutos": j.reg, "hist": j.hist})
+        if j.reg or any(s["ev_id"] == j.id for s in self.livro.s.values()) or d["oficial"] and j.id in self.partes:
+            sn = [{"chave": k, **{c: s.get(c) for c in ("id", "nome", "stats", "linha", "odd", "p", "p_casa", "ev", "classe", "t", "dif", "quando", "final", "res")}} for k, s in self.livro.s.items() if s["ev_id"] == j.id]
+            self.regs.append({"jogo": j.id, "nome": j.nome(), "dia": self.hoje(), "inicio": j.a["inicio"], "oficial": d["oficial"], "sinais": sn, "minutos": j.reg, "hist": j.hist})
         if linhas and self.tg and self.cfg["telegram"]:
             c, f = j.a["times"]
             self.tg.por(f"fim|{j.id}", avisos.resultado([f"{f['ab']} {f['pts']} x {c['pts']} {c['ab']}", ""] + linhas, unidades.exposicao(self.entradas, self.hoje()), self.cfg), silencio=True)
@@ -466,6 +490,23 @@ class Motor:
             d += timedelta(days=1); self.mudou = True
         return True
 
+    def ler_estudo(self):
+        """Resultado do estudo noturno (outro trabalhador): vai para o painel e, se o peso da casa estiver provado, entra na conta."""
+        e = self.g.ler_estudo()
+        if not e:
+            return
+        novo = float(e["peso"]["valor"]) if (e.get("peso") or {}).get("adotado") else 0.0
+        if novo != (self.padrao.get("peso_casa") or 0.0):
+            log("peso da casa na conta:", novo)
+        self.estudo, self.padrao = e, {**self.padrao, "peso_casa": min(1.0, max(0.0, novo))}
+        self.cfg = unidades.configurar(self.padrao, self.minha)
+
+    def chamar_estudo(self):
+        """Fim da rodada: põe o estudo noturno para trabalhar (uma vez por noite; o agendamento da manhã é a reserva)."""
+        if self.noite_estudo < self.hoje() and not self.regs and (not self.publicando or self.publicando.done()):
+            self.noite_estudo = self.hoje(); self.mudou = True
+            log("estudo noturno:", "chamado" if self.g.disparar("blowout-estudo.yml") else "não chamado")
+
     # ------------------------------------------------------------------ painel -> motor
     def ler_recados(self):
         for r in self.g.recados():
@@ -490,6 +531,8 @@ class Motor:
                         e["estado"] = "expirada" if e.get("caiu") or e.get("res") else "preparada"
                         for k in ("minha_odd", "minhas_unidades", "minha_linha", "confirmada_em"):
                             e.pop(k, None)
+                    if self.tg and e["id"] in self.aids:
+                        self.tg.trocar_botoes(self.aids[e["id"]], self.teclas(e))
                     log("recado do painel aplicado")      # o registro da nuvem é público: nada sobre as entradas da pessoa
             except (KeyError, TypeError, ValueError) as x:
                 self.erro("recado", x)
@@ -525,7 +568,7 @@ class Motor:
         return {"v": VERSAO, "t": round(ag), "dia": dia, "modo": self.padrao.get("modo"), "cfg_t": self.minha.get("_t", 0), "cfg": {k: self.cfg.get(k) for k in [*unidades.LIMITES, "telegram", "mult_mesma_partida", "classe_min"]}, "padrao": {k: self.padrao.get(k) for k in [*unidades.LIMITES, "telegram", "mult_mesma_partida", "classe_min"]},
                 "limites": unidades.LIMITES, "jogos": jogos, "linhas": linhas, "sinais": [s for s in self.livro.s.values() if s["ev_id"] in self.jogos][-80:], "entradas": ent, "proximos": self.proximos,
                 "exposicao": {"modelo": unidades.exposicao(self.entradas, dia), "minha": unidades.exposicao(self.minhas(), dia)}, "fontes": self.rede.saude(), "erros": self.erros[-8:], "inicio": round(self.inicio), "ciclos": self.n, "modelo": self.mod.info,
-                "telegram": {"fila": len(self.tg.fila), "erro": self.tg.erro} if self.tg else None}
+                "telegram": {"fila": len(self.tg.fila), "erro": self.tg.erro} if self.tg else None, "webhook": {"fila": len(self.wh.fila), "erro": self.wh.erro, "n": self.wh.n} if self.wh.url else None}
 
     def historico(self):
         fim = [e for e in self.entradas if e.get("res")]; meu = [e for e in self.minhas() if e.get("res")]
@@ -538,16 +581,16 @@ class Motor:
         ind = [e for e in fim if e["tipo"] == "individual"]
         modos = {n: {**unidades.curva(l), "unidades": round(sum(e["unidades"] for e in l), 2), "n": len(l)} for n, l in (("individuais", ind), ("multiplas", [e for e in fim if e["tipo"] == "multipla"]), ("juntos", fim), ("minhas", meu))}
         return {"t": round(self.agora()), "exposicao": {"modelo": unidades.exposicao(self.entradas), "minha": unidades.exposicao(self.minhas())}, "modos": modos, "por_classe": grupo(ind, lambda e: e["classe"]), "por_mercado": grupo(ind, lambda e: e["mercado"]),
-                "por_dif": grupo(ind, lambda e: analise.FAIXA_TXT[analise.faixa(e["dif"])]), "por_noite": grupo(fim, lambda e: e["dia"]), "prova": self.prova, "backtest": self.backtest,
+                "por_dif": grupo(ind, lambda e: analise.FAIXA_TXT[analise.faixa(e["dif"])]), "por_noite": grupo(fim, lambda e: e["dia"]), "prova": self.prova, "real": self.estudo, "backtest": self.backtest,
                 "entradas": [{k: v for k, v in e.items() if k not in ("motivos", "riscos", "onde", "link", "pernas")} for e in fim[-400:]]}
 
     def estado(self):
         lim = self.agora() - 4 * 86400
         self.livro.s = {k: s for k, s in self.livro.s.items() if s["t"] > lim or s["estado"] == "ativo"}
         self.textos = {k: v for k, v in self.textos.items() if v[2] > time.time() - 86400}
-        self.entradas = self.entradas[-4000:]
-        return {"v": VERSAO, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "ola": self.ola,
-                "lido": self.g.lido, "regs": self.regs, "fila": self.tg.fila if self.tg else [], "ids": self.tg.ids if self.tg else {}}
+        self.entradas = self.entradas[-4000:]; self.aids = dict(list(self.aids.items())[-300:])
+        return {"v": VERSAO, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "partes": self.partes[-40:], "ola": self.ola,
+                "lido": self.g.lido, "regs": self.regs, "fila": self.tg.fila if self.tg else [], "ids": self.tg.ids if self.tg else {}, "aids": self.aids, "fila_wh": self.wh.fila}
 
     def publicar(self, ja=False):
         ag = self.agora(); vivos = any(j.vivo() for j in self.jogos.values())
@@ -566,6 +609,7 @@ class Motor:
                 if j.reg and not j.fechado:
                     self.regs.append({"jogo": j.id, "nome": j.nome(), "dia": self.hoje(), "inicio": j.a["inicio"], "parte": round(ag), "minutos": j.reg, "hist": j.hist})
                     j.reg = []
+                    self.partes = [i for i in self.partes if i != j.id] + [j.id]
         publico = {"atualizado": round(ag), "versao": VERSAO, "vivos": sum(j.vivo() for j in self.jogos.values()), "partidas": len(self.jogos), "fontes_fora": [f["nome"] for f in self.rede.saude() if f["situacao"] == "pausada"], "erros_recentes": sum(1 for t, _ in self.erros if ag - t < 600),
                    "telegram": {"entregues": self.tg.n, "fila": len(self.tg.fila), "erro": self.tg.erro} if self.tg else None}
         hist = self.historico() if ja or ag - self.t_hist > 900 or not vivos else None
@@ -646,6 +690,14 @@ class Motor:
                     self.aprender()
                 except (fontes.Fora, KeyError, ValueError) as x:
                     self.erro("aprender", x)
+            if self.jogos and self.noite_perfis >= self.hoje():
+                self.chamar_estudo()
+        if ag - self.t_est >= 1800:
+            self.t_est = ag
+            try:
+                self.ler_estudo()
+            except (OSError, ValueError, KeyError, TypeError) as x:
+                self.erro("estudo", x)
         if ag - self.t_rec >= r["recados"]:
             self.t_rec = ag
             try:
@@ -654,6 +706,7 @@ class Motor:
                 self.erro("recados", x)
         if self.tg:
             self.tg.entregar()
+        self.wh.entregar()
         try:
             self.publicar()
         except Exception as x:  # noqa: BLE001
@@ -726,7 +779,7 @@ def criar(pasta=None):
         with gzip.open(os.path.join(AQUI, "modelos", "perfis.json.gz"), "rt", encoding="utf-8") as f:
             p = json.load(f)
     tg = avisos.Telegram(amb("TELEGRAM_TOKEN"), amb("TELEGRAM_CHAT_ID")) if amb("TELEGRAM_TOKEN") and amb("TELEGRAM_CHAT_ID") else None
-    return Motor(Rede(cfg), g, tg, cfg, Perfis(p), carregar_tecnicos(os.path.join(AQUI, "treinadores.json")), Modelos(os.path.join(AQUI, "modelos", "modelos.json.gz")))
+    return Motor(Rede(cfg), g, tg, cfg, Perfis(p), carregar_tecnicos(os.path.join(AQUI, "treinadores.json")), Modelos(os.path.join(AQUI, "modelos", "modelos.json.gz")), webhook=avisos.Webhook(amb("BLOWOUT_WEBHOOK"), amb("BLOWOUT_WEBHOOK_CHAVE")))
 
 
 if __name__ == "__main__":

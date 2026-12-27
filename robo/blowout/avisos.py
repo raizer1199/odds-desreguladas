@@ -1,7 +1,10 @@
-"""BLOWOUT ENGINE - mensagens do Telegram (Telegram Bot API oficial). Só ENVIA: quem lê os botões do robô continua sendo o EV+.
+"""BLOWOUT ENGINE - mensagens do Telegram (Telegram Bot API oficial) e webhook opcional.
+
+O motor só ENVIA. O Telegram deixa um único programa ler os botões do bot, e esse programa é o EV+: ele repassa o toque para a caixa de recados
+privada, e o motor registra a entrada e atualiza a mensagem. Botão registra, não aposta: a aposta é sempre a pessoa quem faz no site da casa.
 
 A fila guarda o que ainda não foi entregue: se o Telegram falhar ou o motor cair, a mensagem sai depois e nunca sai duas vezes."""
-import json, time, urllib.error, urllib.request
+import hashlib, hmac, json, time, urllib.error, urllib.request
 
 ABAS = {"pts": "Pontos", "tri": "3 Pontos", "reb": "Rebotes", "ast": "Assistências"}
 
@@ -88,6 +91,22 @@ def resultado(linhas, exp, cfg):
     return "\n".join(L) + modo(cfg)
 
 
+def teclado(eid, link, casa, estado="", texto=""):
+    """Botões de cada aviso, conforme a situação da entrada. O toque volta como bl|c (apostei), bl|d (não vou) ou bl|r (desfazer)."""
+    L = [[(f"👉 Abrir na {casa}", link)]] if link.startswith("https://") else []
+    if estado == "confirmada":
+        L.append([(f"✅ Registrada: {texto}", "ok"), ("↩️ Desfazer", f"bl|r|{eid}")])
+    elif estado == "descartada":
+        L.append([("✖️ Fora", "ok"), ("↩️ Desfazer", f"bl|r|{eid}")])
+    else:
+        L.append([("✅ Já apostei", f"bl|c|{eid}"), ("✖️ Não vou", f"bl|d|{eid}")])
+    return [[b for b in l if len(b[1].encode()) <= 64 or b[1].startswith("https://")] for l in L]      # limite do Telegram
+
+
+def _botoes(linhas):
+    return {"inline_keyboard": [[{"text": t, "url" if u.startswith("https://") else "callback_data": u} for t, u in l] for l in linhas if l]}
+
+
 class Telegram:
     def __init__(self, token, chat, fila=None, api="https://api.telegram.org"):
         self.token, self.chat, self.api = token, chat, api
@@ -103,8 +122,13 @@ class Telegram:
         if silencio:
             d["disable_notification"] = True
         if botao:
-            d["reply_markup"] = {"inline_keyboard": [[{"text": t, "url": u}] for t, u in botao]}
+            d["reply_markup"] = _botoes(botao)
         self.fila.append({"id": aid, "editar": editar, "dados": d, "tent": 0, "depois": 0, "t": time.time()})
+
+    def trocar_botoes(self, editar, linhas):
+        """Muda só os botões de um aviso já enviado (registrada, descartada, desfeita). Vale o último pedido."""
+        self.fila = [f for f in self.fila if f["id"] != f"{editar}|botoes"]
+        self.fila.append({"id": f"{editar}|botoes", "editar": editar, "metodo": "editMessageReplyMarkup", "dados": {"chat_id": self.chat, "reply_markup": _botoes(linhas)}, "tent": 0, "depois": 0, "t": time.time()})
 
     def _chamar(self, metodo, dados):
         req = urllib.request.Request(f"{self.api}/bot{self.token}/{metodo}", data=json.dumps(dados).encode(), headers={"Content-Type": "application/json"})
@@ -129,7 +153,7 @@ class Telegram:
             if agora - f["t"] > 900:                           # aviso ao vivo com mais de 15 min não serve mais
                 self.fila.remove(f); continue
             try:
-                r = self._chamar("editMessageText" if f["editar"] else "sendMessage", f["dados"])
+                r = self._chamar(f.get("metodo") or ("editMessageText" if f["editar"] else "sendMessage"), f["dados"])
                 if not f["editar"]:
                     self.ids[f["id"]] = r["result"]["message_id"]
                 self.fila.remove(f); n += 1; self.n += 1; self.erro = ""
@@ -157,6 +181,35 @@ class Telegram:
         if len(self.ids) > 400:
             self.ids = dict(list(self.ids.items())[-300:])
         return n
+
+
+class Webhook:
+    """Canal opcional: manda cada acontecimento em JSON para um endereço da pessoa (planilha, n8n, Discord...). Desligado enquanto o segredo
+    BLOWOUT_WEBHOOK não existir. Leva as mesmas informações do aviso do Telegram e uma assinatura para quem recebe conferir a origem."""
+
+    def __init__(self, url="", chave="", fila=None):
+        self.url, self.chave = url if url.startswith(("https://", "http://127.0.0.1")) else "", chave
+        self.fila, self.erro, self.n = fila if fila is not None else [], "", 0
+
+    def por(self, evento, dados):
+        if self.url:
+            self.fila = (self.fila + [{"corpo": {"evento": evento, "t": round(time.time()), **dados}, "tent": 0, "depois": 0, "t": time.time()}])[-200:]
+
+    def entregar(self, agora=None):
+        agora = agora or time.time()
+        for f in list(self.fila):
+            if agora - f["t"] > 900 or f["tent"] >= 6:         # informação ao vivo velha não serve mais
+                self.fila.remove(f); continue
+            if f["depois"] > agora:
+                break                                          # mantém a ordem dos acontecimentos
+            b = json.dumps(f["corpo"], ensure_ascii=False).encode("utf-8")
+            cab = {"Content-Type": "application/json", "User-Agent": "blowout-engine", **({"X-Blowout-Assinatura": "sha256=" + hmac.new(self.chave.encode(), b, hashlib.sha256).hexdigest()} if self.chave else {})}
+            try:
+                with urllib.request.urlopen(urllib.request.Request(self.url, data=b, headers=cab), timeout=8):
+                    self.fila.remove(f); self.n += 1; self.erro = ""
+            except (OSError, ValueError) as e:
+                f["tent"] += 1; self.erro = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
+                f["depois"] = agora + min(120, 5 * 2 ** f["tent"]); break
 
 
 def _sem_marcas(t):

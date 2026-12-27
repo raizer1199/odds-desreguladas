@@ -1362,6 +1362,19 @@ def nome_do_bot(cfg, estado):
     return estado.get("bot_nome", "")
 
 
+def toque_blowout(dado, api="https://api.github.com"):
+    """Botão de um aviso do BLOWOUT ENGINE (outro motor). O Telegram só deixa um programa ler os botões, e é este; aqui o toque é apenas
+    repassado para a caixa de recados privada daquele motor. Não toca em nada do EV+ nem da caderneta."""
+    _, q, eid = dado.split("|", 2)
+    acao, resp = {"c": ("confirmar", "Registrada ✅ Se a odd foi outra, ajuste no site."), "d": ("descartar", "Certo, ficou de fora."), "r": ("reabrir", "Desfeito.")}[q]
+    tk = os.environ.get("CADERNETA_TOKEN", "").strip()
+    if not tk:
+        return "Não consigo registrar daqui. Use a aba Blowout do site."
+    http_json(f"{api}/repos/{cofre.REPO_CADERNETA}/issues/2/comments", {"body": json.dumps({"m": "entrada", "id": eid, "acao": acao, "t": int(time.time() * 1000)})},
+              headers={"Accept": "application/vnd.github+json", "Authorization": "Bearer " + tk})
+    return resp
+
+
 def processar_telegram(cfg, estado, espera=0):
     """Lê os toques nos botões (espera até `espera` s por eles) e registra as apostas."""
     try:
@@ -1419,6 +1432,13 @@ def processar_telegram(cfg, estado, espera=0):
         if str((msg.get("chat") or {}).get("id")) != str(cfg.get("telegram_chat_id")):
             log("telegram: toque de outro chat ignorado")  # só o seu chat registra aposta
             continue
+        if dado.startswith("bl|"):
+            try:
+                texto = toque_blowout(dado)
+                log("blowout: toque repassado")  # sem detalhes: este registro é público
+            except Exception as ex:  # noqa: BLE001
+                texto = "Não consegui registrar agora. Tente de novo ou use o site."
+                log("blowout: erro repassando o toque", type(ex).__name__)
         if dado.startswith("ap|"):
             aid = dado[3:]
             x = info.get(aid)
