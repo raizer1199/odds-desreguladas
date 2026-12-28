@@ -4,6 +4,7 @@
  "casas": [
   {"nome": "betrebels", "marca": "betrebels", "ativa": true, "link": "https://www.betrebels.gr/pt/live-betting?page=liveEvent&eventid={id}&sportids=67"}
  ],
+ "abrir_em": "quickwin",
  "espelhos": [
   {"nome": "betovo", "link": "https://betovo.com/br/sports?page=liveEvent&sportId=67&eventId={id}"},
   {"nome": "quickwin", "link": "https://quickwin.com/br/sport?sportRoutingParams=page~liveEvent__sportId~67__eventId~{id}"},
