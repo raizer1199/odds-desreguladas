@@ -69,7 +69,7 @@ def multipla(m, jogos, link, cfg):
         L += [f"Mesma partida: monte em <b>Criar Aposta</b>. A casa calcula a odd (o produto simples daria {num(m['odd_produto'], 2)})."]
     else:
         L.append(f"Odd combinada: <b>{num(m['odd'], 2)}</b>")
-    L += [f"Tipo: múltipla · {exposto(cfg['unidade_mult'], cfg)}", f'👉 <a href="{esc(link)}">Abrir na {esc(m["casa"])}</a>']
+    L += [f"Tipo: múltipla · {exposto(cfg['unidade_mult'], cfg)}", f"Junto: uma individual de cada um, {exposto(cfg['unidade_ind'], cfg)} por jogador", "Se a casa não aceitar todos, tire os últimos da lista (menor chance)", f'👉 <a href="{esc(link)}">Abrir na {esc(m["casa"])}</a>']
     return "\n".join(L) + modo(cfg)
 
 

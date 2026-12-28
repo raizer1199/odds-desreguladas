@@ -2,7 +2,7 @@
 
 Unidade é medida de exposição para análise e acompanhamento. Este módulo PREPARA entradas e calcula resultados; ele não faz aposta nenhuma.
 Tudo o que é número vem da configuração (config.json, que o painel pode alterar), nada fica fixo aqui."""
-import itertools, math, time
+import math, time
 from statistics import NormalDist
 
 N = NormalDist()
@@ -44,7 +44,7 @@ def _num(v, padrao, lo, hi):
         return padrao
 
 
-LIMITES = {"unidade_ind": (0, 20), "unidade_mult": (0, 20), "valor_unidade": (0, 100000), "max_pernas": (2, 6), "max_multiplas": (0, 20), "perna_min": (0.5, 0.95), "mult_p_min": (0.05, 0.95), "mult_ev_min": (-0.5, 2),
+LIMITES = {"unidade_ind": (0, 20), "unidade_mult": (0, 20), "valor_unidade": (0, 100000), "max_pernas": (2, 10), "max_multiplas": (0, 20), "perna_min": (0.5, 0.95), "mult_p_min": (0.05, 0.95), "mult_ev_min": (-0.5, 2),
            "p_min": (0.5, 0.95), "p_alta": (0.5, 0.97), "p_muito_alta": (0.5, 0.99), "ev_min": (-0.2, 1), "dif_min": (5, 40), "dif_min_3q": (5, 40), "segura_min": (0, 0.99), "queda_min": (0, 0.9)}
 
 
@@ -75,40 +75,46 @@ def perna(s, mesma, minimo=0.0):
 
 
 def multiplas(sinais, cfg, ja=()):
-    """Monta as múltiplas complementares com os sinais ATIVOS agora. Não força: sem pernas de qualidade e compatíveis, não há múltipla.
-    ja: conjuntos de jogadores que já estão em outra múltipla da noite."""
+    """Monta a MAIOR múltipla possível com os sinais ATIVOS agora: todos os jogadores bons da mesma partida (Criar Aposta) e, com o que sobrar, uma perna por partida (cupom).
+    Se a conta não fecha com todos, sai a perna mais fraca. Não força: sem duas pernas de qualidade, não há múltipla. ja: conjuntos de jogadores que não podem entrar de novo."""
     pm = cfg.get("perna_min", 0.65)                            # a perna tem a sua própria régua: a individual pode exigir mais
-    bons = [s for s in sinais if s["estado"] == "ativo" and (s["p_agora"] >= pm or s.get("alt")) and not s.get("sumiu")]
+    presos = set().union(*ja) if ja else set()
+    bons = [s for s in sinais if s["estado"] == "ativo" and (s["p_agora"] >= pm or s.get("alt")) and not s.get("sumiu") and s["id"] not in presos]
     bons.sort(key=lambda s: -s["p_agora"])
     out = []
+
+    def tentar(casa, l, mesma):
+        sel, ids = [], set()
+        for s in l:
+            x = perna(s, mesma, pm) if s["id"] not in ids else None
+            if x:
+                sel.append((x, s)); ids.add(s["id"])
+        sel.sort(key=lambda v: -v[0]["p"]); sel = sel[:cfg["max_pernas"]]
+        while len(sel) >= 2:
+            p = conjunta([(x["p"], s["ev_id"], s["time"]) for x, s in sel], cfg["rho_time"], cfg["rho_jogo"])
+            prod = math.prod(x["odd"] for x, _ in sel)
+            odd = prod * (1 - cfg["desconto_mesma_partida"]) if mesma else prod      # na mesma partida a casa paga menos que o produto: estimativa conservadora
+            ev = p * odd - 1
+            if p >= cfg["mult_p_min"] and ev >= cfg["mult_ev_min"]:
+                out.append({"pernas": [s["ch"] for _, s in sel], "sel": [x for x, _ in sel], "ids": sorted(s["id"] for _, s in sel), "casa": casa, "mesma": mesma, "p": round(p, 4), "odd_produto": round(prod, 2), "odd": round(odd, 2), "odd_min": max(1.01, round((1 + cfg["mult_ev_min"]) / p, 2)), "ev": round(ev, 4)})
+                return {s["id"] for _, s in sel}
+            sel.pop()
+        return set()
+
+    usados = set()                                             # cada jogador em uma múltipla só, mesmo com duas casas
     for casa in sorted({s["casa"] for s in bons}):
-        L = [s for s in bons if s["casa"] == casa][:8]
-        for k in range(2, cfg["max_pernas"] + 1):
-            for c in itertools.combinations(L, k):
-                if len({s["id"] for s in c}) < k:
-                    continue
-                n = len({s["ev_id"] for s in c})
-                mesma = n == 1
-                if 1 < n < k or (mesma and not cfg["mult_mesma_partida"]):  # ou tudo da mesma partida (Criar Aposta), ou uma perna por partida (cupom comum)
-                    continue
-                sel = [perna(s, mesma, pm) for s in c]
-                if not all(sel):
-                    continue
-                p = conjunta([(x["p"], s["ev_id"], s["time"]) for x, s in zip(sel, c)], cfg["rho_time"], cfg["rho_jogo"])
-                prod = math.prod(x["odd"] for x in sel)
-                odd = prod * (1 - cfg["desconto_mesma_partida"]) if mesma else prod      # na mesma partida a casa paga menos que o produto: estimativa conservadora
-                ev = p * odd - 1
-                if p < cfg["mult_p_min"] or ev < cfg["mult_ev_min"]:
-                    continue
-                out.append({"pernas": [s["ch"] for s in c], "sel": sel, "ids": sorted(s["id"] for s in c), "casa": casa, "mesma": mesma, "p": round(p, 4), "odd_produto": round(prod, 2), "odd": round(odd, 2), "odd_min": max(1.01, round((1 + cfg["mult_ev_min"]) / p, 2)), "ev": round(ev, 4)})
-    out.sort(key=lambda m: -(m["p"] * m["ev"]))
-    esc, usados = [], [set(x) for x in ja]
-    for m in out:
-        s = set(m["ids"])
-        if any(s & u for u in usados):                         # cada jogador entra em uma múltipla só: a exposição fica menor que a das individuais
-            continue
-        esc.append(m); usados.append(s)
-    return esc
+        L = [s for s in bons if s["casa"] == casa and s["id"] not in usados]
+        if cfg["mult_mesma_partida"]:
+            for g in sorted({s["ev_id"] for s in L}):
+                usados |= tentar(casa, [s for s in L if s["ev_id"] == g], True)
+        com = {s["ev_id"] for s in L if s["id"] in usados}     # partida que já tem a sua múltipla não entra no cupom
+        cupom = {}
+        for s in L:
+            if s["ev_id"] not in com and s["p_agora"] >= pm:
+                cupom.setdefault(s["ev_id"], s)
+        tentar(casa, list(cupom.values()), False)
+    out.sort(key=lambda m: (-len(m["ids"]), -(m["p"] * m["ev"])))
+    return out
 
 
 def retorno(e):

@@ -317,7 +317,7 @@ class Motor:
         p = j.jogo["placar"]
         return {"nome": j.nome(), "ab": {c["id"]: c["ab"], f["id"]: f["ab"]}, "placar_txt": f"{f['ab']} {p[1]} x {p[0]} {c['ab']}"}
 
-    def acontecer(self, tipo, s, j):
+    def acontecer(self, tipo, s, j, perna=False):
         self.mudou = True
         eid = f"{s['ev_id']}|{s['id']}|{s['casa']}|{s['n']}"
         link = self.link(s["casa"], j.casas.get(s["casa"], {}).get("ev"))
@@ -328,7 +328,7 @@ class Motor:
             if o:
                 s["riscos"].insert(0, f"Já há aviso dele na {o['casa']} ({o['mercado']}, menos de {avisos.num(o['linha_agora'])} a {avisos.num(o['odd_agora'], 2)}): é a mesma aposta, escolha uma casa")
         if tipo in ("novo", "melhorou"):
-            if ORDEM[s["classe"]] < ORDEM[self.cfg["classe_min"]]:
+            if ORDEM[s["classe"]] < ORDEM[self.cfg["classe_min"]] and not e and not perna:
                 return
             if not e:
                 e = {"id": eid, "tipo": "individual", "estado": "preparada", "t": round(self.agora()), "dia": self.hoje(), "jogos": [j.id], "partida": j.nome(), "unidades": self.cfg["unidade_ind"],
@@ -378,7 +378,8 @@ class Motor:
         if len(at) < 2:
             return
         dia = self.hoje()
-        ja = [set(m["ids"]) for m in self.entradas if m["tipo"] == "multipla" and m["dia"] == dia]
+        doDia = [m for m in self.entradas if m["tipo"] == "multipla" and m["dia"] == dia]
+        ja = [set(m["ids"]) for m in doDia if m["estado"] not in ("preparada", "expirada") or m.get("res")]      # o que a pessoa já apostou ou recusou não muda
         l = []
         for k, s in at.items():
             av = [a for a in self.jogos[s["ev_id"]].av.get(s["casa"], []) if a["id"] == s["id"] and a["aberto"]]
@@ -386,26 +387,54 @@ class Motor:
             l.append({**s, "ch": k, "bb": any(a["bb"] and a["stats"] == s["stats"] and a["linha"] == s["linha_agora"] for a in av),
                       "alt": alt and {"stats": alt["stats"], "mercado": sinais.NOME_STAT[alt["stats"]], "linha": alt["linha"], "odd": alt["odd"], "p": round(alt["p"], 3)}})
         for m in unidades.multiplas(l, self.cfg, ja):
-            if self.cfg["max_multiplas"] and len(ja) >= self.cfg["max_multiplas"]:
-                break
-            ja.append(set(m["ids"]))
             p = [at[k] for k in m["pernas"]]
             jg = {s["ev_id"]: self.jogos[s["ev_id"]] for s in p}
-            mid = f"M{dia}-{len(ja)}"
+            vivas = [e for e in doDia if e["estado"] in ("preparada", "expirada") and not e.get("res")]
+            e = next((e for e in vivas if e["casa"] == m["casa"] and e["mesma"] == m["mesma"] and (e["jogos"] == sorted(jg) if m["mesma"] else set(e["ids"]) & set(m["ids"]))), None)
+            if e and (self.agora() - e.get("mudou", e["t"]) < 60 or m["ids"] in e.get("tentou", []) or (e["estado"] == "preparada" and len(m["ids"]) <= len(e["ids"]))):
+                continue                                       # a mesma múltipla só muda para crescer, ou para voltar sem a perna que caiu
+            outras = [o for o in vivas if o is not e and o["estado"] == "preparada" and set(o["ids"]) & set(m["ids"])]
+            if outras and (not m["mesma"] or any(o["mesma"] for o in outras)):
+                continue
+            if not e and self.cfg["max_multiplas"] and len(doDia) >= self.cfg["max_multiplas"]:
+                continue
+            for o in outras:                                   # o jogador passou para a múltipla da própria partida
+                o.update({"estado": "expirada", "motivo": "trocada pela múltipla da mesma partida", "caiu": round(self.agora())})
+                self.contar("entrada_expirada", o); self.avisar_queda(o["id"], {"caiu": o["caiu"], "motivo_queda": o["motivo"]})
+            novos = [x["jogador"] for x in m["sel"] if e and x["id"] not in e["ids"]]
+            viva = bool(e and e["estado"] == "preparada")
+            mid = e["id"] if e else f"M{dia}-{len(doDia) + 1}"
             link = self.link(m["casa"], jg[p[0]["ev_id"]].casas.get(m["casa"], {}).get("ev"))
-            self.entradas.append({"id": mid, "tipo": "multipla", "estado": "preparada", "t": round(self.agora()), "dia": dia, "jogos": sorted(jg), "partida": " + ".join(j.curto() for j in jg.values()), "unidades": self.cfg["unidade_mult"], "casa": m["casa"], "abrir": self.abre(m["casa"]), "link": link,
-                                  "times": sorted({t["ab"] for x in p for t in jg[x["ev_id"]].a["times"] if t["id"] == x["time"]}), "dif": max(x["dif"] for x in p),
-                                  "ids": m["ids"], "pernas": m["pernas"], "lista": [{k: x[k] for k in ("jogador", "mercado", "stats", "linha", "odd", "p", "jogo", "id")} for x in m["sel"]],
-                                  "odd": m["odd"], "odd_produto": m["odd_produto"], "odd_min": m["odd_min"], "p": m["p"], "mesma": m["mesma"], "classe": min((s["classe"] for s in p), key=lambda c: ORDEM[c]),
-                                  "motivos": [f"{len(p)} unders de jogadores diferentes, todos com {avisos.pct(self.cfg['perna_min'])} de chance ou mais; chance conjunta de {avisos.pct(m['p'])}" + (", já contando que dependem do mesmo blowout" if m["mesma"] else ", em partidas diferentes")] + [f"{x['jogador']}: {x['mercado']} no lugar do mercado da individual, que a casa não aceita em Criar Aposta" for x in m["sel"] if x["trocada"]],
-                                  "riscos": ["Se a partida apertar, as pernas perdem juntas"] if m["mesma"] else ["Basta uma perna perder"], "onde": "Criar Aposta" if m["mesma"] else "junte as seleções no cupom"})
-            log("múltipla", mid, [s["nome"] for s in p], "odd", m["odd"], "p", m["p"])
+            ficha = {"id": mid, "tipo": "multipla", "estado": "preparada", "t": e["t"] if e else round(self.agora()), "mudou": round(self.agora()), "tentou": [*(e or {}).get("tentou", []), m["ids"]], "dia": dia, "jogos": sorted(jg), "partida": " + ".join(j.curto() for j in jg.values()), "unidades": self.cfg["unidade_mult"], "casa": m["casa"], "abrir": self.abre(m["casa"]), "link": link,
+                     "times": sorted({t["ab"] for x in p for t in jg[x["ev_id"]].a["times"] if t["id"] == x["time"]}), "dif": max(x["dif"] for x in p),
+                     "ids": m["ids"], "pernas": m["pernas"], "lista": [{k: x[k] for k in ("jogador", "mercado", "stats", "linha", "odd", "p", "jogo", "id")} for x in m["sel"]],
+                     "odd": m["odd"], "odd_produto": m["odd_produto"], "odd_min": m["odd_min"], "p": m["p"], "mesma": m["mesma"], "classe": min((s["classe"] for s in p), key=lambda c: ORDEM[c]),
+                     "motivos": [f"{len(p)} unders de jogadores diferentes, todos com {avisos.pct(self.cfg['perna_min'])} de chance ou mais; chance conjunta de {avisos.pct(m['p'])}" + (", já contando que dependem do mesmo blowout" if m["mesma"] else ", em partidas diferentes")] + [f"{x['jogador']}: {x['mercado']} no lugar do mercado da individual, que a casa não aceita em Criar Aposta" for x in m["sel"] if x["trocada"]],
+                     "riscos": ["Se a partida apertar, as pernas perdem juntas"] if m["mesma"] else ["Basta uma perna perder"], "onde": "Criar Aposta" if m["mesma"] else "junte as seleções no cupom"}
+            if e:
+                for k in ("caiu", "motivo", "falha"):
+                    e.pop(k, None)
+                e.update(ficha)
+            else:
+                e = ficha; self.entradas.append(e); doDia.append(e)
+            log("múltipla", mid, "mudou" if len(e["tentou"]) > 1 else "nova", [s["nome"] for s in p], "odd", m["odd"], "p", m["p"])
             self.mudou = True
             if self.cfg["telegram"] and self.tg:
+                n = len(e["tentou"]); aid = mid if n == 1 else f"{mid}|v{n}"
                 tx = avisos.multipla({**m, "casa": self.abre(m["casa"])}, {i: {"nome": j.curto()} for i, j in jg.items()}, link, self.cfg)
-                self.textos[mid] = [mid, tx, time.time()]; self.aids[mid] = mid
-                self.tg.por(mid, tx, self.teclas(self.entradas[-1]))
-            self.contar("entrada_preparada", self.entradas[-1])
+                if viva:
+                    tx = f"➕ <b>A múltipla cresceu: {len(p)} jogadores</b> (entrou {avisos.esc(', '.join(novos))})\n" + tx
+                    x = self.textos.get(mid)
+                    if x:                                      # a mensagem antiga perde os botões: vale a nova
+                        self.tg.por(f"{x[0]}|cresceu", "↪️ <b>Use a mensagem nova</b>: a múltipla ganhou jogador\n" + x[1], None, editar=x[0])
+                elif n > 1:
+                    tx = f"🔁 <b>Múltipla refeita com quem continua valendo</b>\n" + tx
+                self.textos[mid] = [aid, tx, time.time()]; self.aids[mid] = aid
+                self.tg.por(aid, tx, self.teclas(e))
+            self.contar("entrada_preparada", e)
+            for k, s in zip(m["pernas"], p):                   # cada jogador da múltipla também tem a sua individual
+                if not any(x["id"] == k for x in self.entradas):
+                    self.acontecer("novo", s, jg[s["ev_id"]], perna=True)
 
     def validar_multiplas(self):
         """A múltipla preparada só vale enquanto a casa aceita todas as pernas: a mesma linha ou melhor e, na mesma partida, com o "Criar Aposta" aberto."""
@@ -587,7 +616,7 @@ class Motor:
             try:
                 if r.get("m") == "cfg" and isinstance(r.get("v"), dict):
                     if r.get("t", 0) > self.minha.get("_t", 0):     # a caixa é relida com folga: o mesmo recado não vale duas vezes
-                        self.minha = {**self.minha, **{k: v for k, v in r["v"].items() if k in unidades.LIMITES or k in ("telegram", "mult_mesma_partida", "classe_min")}, "_t": r.get("t", 0)}
+                        self.minha = {**self.minha, **{k: v for k, v in r["v"].items() if k in unidades.LIMITES or k in ("telegram", "mult_mesma_partida", "classe_min", "abrir_em")}, "_t": r.get("t", 0)}
                         self.cfg = unidades.configurar(self.padrao, self.minha); self.mudou = True
                         log("configuração mudada pelo painel")
                 elif r.get("m") == "entrada":
