@@ -17,7 +17,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY") or "raizer1199/odds-desreguladas"
 SITE = "https://{}.github.io/{}/".format(*REPO.split("/"))
 API = f"https://api.github.com/repos/{REPO}"
 ROTAS = ["hoje", "caderneta", "desempenho", "linhas", "blowout", "gestao", "ev"]
-ABAS = ["entradas", "jogos", "historico", "unidades"]
+ABAS = ["historico", "unidades"]
 TELAS = {"computador": {"viewport": {"width": 1280, "height": 860}}, "celular": {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}}
 RUIM = re.compile(r"undefined|\bNaN\b|\[object|\bnull\b|\bInfinity\b")
 SENHA_TESTE, SAL_TESTE = "teste123", base64.b64encode(b"sal-de-teste-123").decode()      # só abrem a amostra
@@ -112,10 +112,10 @@ class Vistoria:
             pg.evaluate("location.hash='#caderneta'"); pg.wait_for_selector("#iSenha"); pg.fill("#iSenha", SENHA_TESTE); pg.press("#iSenha", "Enter")
             if not ate(pg, "!!localStorage.getItem('od_chave')", 30):
                 self.falha(f"{tela} · a senha de teste não abriu a amostra"); ctx.close(); continue
-            pg.evaluate("location.hash='#blowout'"); pg.wait_for_selector("[data-bl=aba][data-v=entradas]", timeout=30000)
+            pg.evaluate("location.hash='#blowout'"); pg.wait_for_selector("[data-bl=aba][data-v=historico]", timeout=30000); self.olhar(pg, f"{tela} · exemplo agora", 200)
             for a in ABAS:
-                pg.click(f"[data-bl=aba][data-v={a}]"); pg.wait_for_timeout(700 if a == "historico" else 150); self.olhar(pg, f"{tela} · exemplo {a}", 200)
-            pg.click("[data-bl=aba][data-v=entradas]"); pg.locator("[data-bl=revisar]").first.click(); pg.wait_for_selector("#blOdd")
+                pg.click(f"[data-bl=aba][data-v={a}]"); pg.wait_for_timeout(700 if a == "historico" else 150); self.olhar(pg, f"{tela} · exemplo {a}", 200); pg.click("[data-bl=aba][data-v=agora]")
+            pg.locator(".bl-e:not(:has-text(\"Múltipla\")) [data-bl=revisar]").first.click(); pg.wait_for_selector("#blOdd")
             ficha = pg.inner_text("#mbox")
             for c in ("Plataforma", "Partida", "Jogador", "Mercado", "Linha", "Odd", "Valor configurado", "Tipo"):
                 if c.lower() not in ficha.lower():

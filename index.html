@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-4aEXIlgKt3fP4Yd1woXb9UCbwRZ3ylC4FGuh+ypyxBQ='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-0IPrQLVVYFgFjK05h87Zs6vyD+Npo76ee1R9iiBnPFI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -188,20 +188,15 @@ input,select{background:rgba(6,8,15,.7);border-radius:10px}input:focus,select:fo
 #avisoTopo{position:fixed;z-index:50;top:10px;left:50%;transform:translateX(-50%);width:min(620px,calc(100vw - 20px));background:#141b30;border:1px solid var(--ac);border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px #0009;text-align:right}
 #avisoTopo .av{display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;padding-bottom:10px}
 /* ===== painel BLOWOUT ENGINE (só classes bl-*, não muda nada das outras páginas) ===== */
-.bl-tabs{display:flex;overflow-x:auto;scrollbar-width:none;max-width:100%}.bl-tabs::-webkit-scrollbar{display:none}.bl-tabs button{white-space:nowrap;flex:1 0 auto}
-.bl-c{display:inline-block;font:600 11px Inter,system-ui,sans-serif;padding:2px 9px;border-radius:20px;border:1px solid var(--ln);color:var(--mut);vertical-align:middle;white-space:nowrap}
-.bl-c.c0{background:var(--ac);border-color:var(--ac);color:#fff}.bl-c.c1{border-color:var(--ac);color:#c9bcff;background:rgba(139,108,255,.14)}
 
 .bl-e{margin-bottom:12px}.bl-e.q:before{background:var(--ln)}.bl-e.q .evb{background:none;border-color:var(--ln);color:var(--mut);box-shadow:none}.bl-e .bet{margin:8px 0 10px}
 .bl-e .gm,.apc .gm,.chip .gm,.bl-w .gm,.form .gm,.nums .gm{font-size:12px;color:var(--mut);font-weight:400}.chip .gm{font-size:11px;white-space:nowrap}
-.bl-l{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--mut);margin-top:10px}.bl-l b{color:var(--tx)}.bl-l i{font-style:normal;opacity:.85}
 .bl-p{display:grid;gap:8px;margin:12px 0;font-size:13.5px}.bl-p>div{border-left:2px solid var(--ln);padding-left:10px}
 .bl-ul{margin:6px 0;padding-left:18px;font-size:13px;color:#cdd6e6}.bl-ul li{margin:3px 0}
 .bl-e .sig-a{flex-wrap:wrap}.bl-e .sig-a .btn{flex:1 1 130px}.bl-e .sig-a .btn.sm{padding:6px 10px}.bl-x{color:var(--mut)}
 .bl-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px;align-items:start}.bl-3{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px;margin-bottom:10px}.bl-2>.bl-e,.bl-3>.bl-e{margin:0}
 .bl-pl{display:flex;gap:10px;align-items:baseline;font:700 19px "Space Grotesk"}.bl-pl b{font-size:24px}.bl-r{text-align:right;font-size:12px;flex:none}
 .bl-m{display:block;height:4px;border-radius:4px;background:rgba(139,108,255,.2);margin-top:5px}.bl-m i{display:block;height:4px;border-radius:4px;background:var(--ac)}
-.bl-k{display:block;font-size:12.5px;color:var(--mut);margin-top:10px}.bl-k .dot{display:inline-block;width:7px;height:7px;margin-right:8px;animation:none}
 .bl-w{overflow-x:auto}.bl-w+.bl-w{margin-top:14px}.bl-w table{min-width:520px}.bl-w .kl{margin-bottom:4px}.bl-w td,.bl-w th{padding:7px 9px}
 .bl-tb{font-size:13px}.bl-tb th{white-space:nowrap;letter-spacing:.03em}.bl-tb td.n{white-space:nowrap}.bl-tb td:first-child{min-width:150px}.box.bl-w{padding:10px 12px}
 .bl-2>.bl-w{margin-top:0}.bl-2>.bl-w table{min-width:0}.bl-2>.bl-w th{font-size:10px;letter-spacing:.03em}.bl-2>.bl-w td,.bl-2>.bl-w th{padding:7px 6px}
@@ -217,15 +212,17 @@ input,select{background:rgba(6,8,15,.7);border-radius:10px}input:focus,select:fo
 .bl-mt{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:13px;margin-top:12px}.bl-mt .bl-m{grid-column:1/-1}
 .bl-fx{cursor:default!important;user-select:text!important}.bl-d{margin:8px 2px 3px}.bl-dp{padding:0 14px 9px}.bl-e .bl-w table,.bl-ct table{min-width:0}.fold .warnbar{margin:6px 0 12px}
 .bl-n{margin-left:auto;background:var(--ac);color:#fff;font:700 11px Inter,system-ui,sans-serif;border-radius:20px;padding:1px 7px}
-.bl-vd{margin-top:10px}.bl-dm{border:1px solid var(--warn);border-radius:14px;padding:14px 16px;margin-bottom:14px;background:rgba(255,198,92,.08);font-size:13.5px}.bl-dm>div:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--warn)}.bl-dm h3{margin:8px 0 4px;font:700 18px "Space Grotesk"}.bl-dm p{margin:0 0 10px}.bl-dm .bl-bt{justify-content:flex-start}.bl-dm .gm{font-size:12px;color:var(--mut)}.bl-dm p.gm{margin:10px 0 0}
-.bl-ob{margin:-2px 0 12px;font-size:12.5px;color:var(--mut)}.bl-vt{border-top:0;padding-top:0}.bl-vt>summary{padding:10px 14px;border:1px solid var(--ln);border-radius:10px;font-weight:600;font-size:14px;color:var(--tx);background:rgba(140,160,220,.07)}.bl-ch{grid-template-columns:repeat(3,minmax(0,1fr))}
-.bl-se{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid var(--ln);background:rgba(140,160,220,.06);font-size:13.5px;color:var(--mut)}.bl-se b{font:700 16px "Space Grotesk";color:var(--tx)}
-.bl-se.s-b{background:var(--ac);border-color:var(--ac);color:#efeaff}.bl-se.s-b b{color:#fff;font-size:18px}.bl-se.s-a{border-color:rgba(255,198,92,.45)}.bl-se.s-a b{color:var(--warn)}
-.bl-tm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 20px;margin-top:12px;align-items:start}.bl-tm h3{margin:0 0 8px;font:700 15px "Space Grotesk"}.bl-tm h3 small{font:400 12px Inter,system-ui,sans-serif;color:var(--mut);margin-left:6px}
-.bl-j{padding:11px 13px;border:1px solid var(--ln);border-radius:12px;margin-bottom:8px;background:rgba(140,160,220,.04)}.bl-jt{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:14.5px}
-.bl-st{flex:none;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:20px;border:1px solid var(--ln);color:var(--mut)}.bl-st.in{color:var(--ok);border-color:currentColor}
-.bl-es{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 10px;font-size:13px;margin-top:6px}.bl-es .pos,.bl-es .av{font-weight:600}.bl-es .av{color:var(--warn)}
-.bl-u{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin-top:8px;padding-top:8px;border-top:1px solid var(--ln);font-size:12.5px;color:var(--mut)}.bl-u b{color:var(--tx)}.bl-u.on{border:1px solid var(--ac);border-radius:9px;padding:7px 10px;background:rgba(139,108,255,.14)}
+.bl-dm{border:1px solid var(--warn);border-radius:14px;padding:14px 16px;margin-bottom:14px;background:rgba(255,198,92,.08);font-size:13.5px}.bl-dm>div:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--warn)}.bl-dm h3{margin:8px 0 4px;font:700 18px "Space Grotesk"}.bl-dm p{margin:0 0 10px}.bl-dm .bl-bt{justify-content:flex-start}.bl-dm .gm{font-size:12px;color:var(--mut)}.bl-dm p.gm{margin:10px 0 0}
+.bl-ob{text-align:center;font-size:12px;color:var(--mut)}.bl-vt{border-top:0;padding-top:0}.bl-vt>summary{padding:10px 14px;border:1px solid var(--ln);border-radius:10px;font-weight:600;font-size:14px;color:var(--tx);background:rgba(140,160,220,.07)}
+.bl-bh{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}.bl-bh .pl{font-size:20px}.bl-od{flex:none;text-align:right}.bl-od b{display:block;font:700 28px/1 "Space Grotesk";color:var(--ok)}.bl-od.d b{color:var(--tx)}.bl-od span{font-size:12px;color:var(--mut)}
+.bl-ap{font-size:16px;margin-top:10px}.bl-p .bl-ap{margin:0;font-size:15px}.bl-e .sig-a{margin-top:14px}.bl-e .sig-a .btn{flex:1 1 84px;padding-left:8px;padding-right:8px}.bl-e .sig-a .pri{flex-basis:128px}
+.bl-tg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.bl-tg span{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(140,160,220,.1)}.bl-tg .t-b,.bl-j .t-b,.bl-lj .t-b{color:var(--ok)}.bl-tg .t-p,.bl-j .t-p,.bl-lj .t-p{color:var(--warn)}.bl-tg .t-n,.bl-j .t-n,.bl-lj .t-n{color:var(--mut)}
+.bl-se{display:inline-block;margin-top:10px;font:700 14px "Space Grotesk";padding:5px 12px;border-radius:9px;background:rgba(140,160,220,.1);color:var(--mut)}.bl-se.s-b{background:var(--ac);color:#fff}.bl-se.s-a,.bl-se.s-p{color:var(--warn)}
+.bl-tm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px 26px;margin-top:12px}.bl-tm h3{margin:0 0 4px;font:700 14px "Space Grotesk"}
+.bl-j{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 9px;align-items:center;padding:7px 0;border-top:1px solid var(--ln);font-size:13.5px}.bl-j>span:last-child{grid-column:2/-1;font-size:12px}.bl-mi{font-size:12.5px;color:var(--mut)}.bl-mi.ja{color:var(--ok);font-weight:600}
+.bl-j i,.bl-le i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--mut)}.bl-j i.in,.bl-le i.in{background:var(--ok);border-color:var(--ok)}.bl-le{margin-top:8px}.bl-le i+i,.bl-le i:nth-of-type(2){margin-left:8px}
+.bl-lj{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;font-size:13.5px}.bl-lj+.bl-lj{border-top:1px solid var(--ln)}.bl-lj>span:last-child{text-align:right;font-size:12.5px}.bl-lj .gm{font-size:12.5px;color:var(--mut)}.box.bl-lb{padding:4px 16px}
+.bl-nv{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.bl-nv.f{justify-content:center;margin:26px 0 10px}
 @media (max-width:900px){.nav a{position:relative;font-size:9px}.bl-n{position:absolute;top:2px;right:calc(50% - 20px);padding:0 5px;font-size:10px}.bl-pl{font-size:16px}.bl-pl b{font-size:20px}.bl-e .bet{font-size:15.5px}.bl-tb td:first-child{position:sticky;left:0;background:#10162a;z-index:1;min-width:128px}.box.bl-w{padding:8px}.chip .gm{white-space:normal}}
 @media (max-width:430px){.nav a{font-size:8.4px;letter-spacing:-.01em;padding:6px 0}}
 </style>
@@ -851,7 +848,7 @@ const S=window.SE;delete window.SE;
 if(S&&S.PAG){
 const {esc,brl,od,ln,ts,agora,lsG,lsS,linkOk,nrm}=S,$=S.$;
 let B=null,P=null,H=null,falha='',lendo=false,tentou=0,tHist=0,errEnvio='',enviando=false,avisoCfg='';
-const ui={aba:lsG('bl_aba','entradas'),ver:lsG('bl_ver','todas'),ab:new Set(),visto:new Set(),rasc:null,rol:{}};
+const ui={aba:'agora',ver:lsG('bl_ver','todas'),ab:new Set(),visto:new Set(),rasc:null};
 const n1=v=>v==null||isNaN(v)?'—':(+v).toFixed(1).replace('.',',').replace(/,0$/,'');
 const pct=(v,d=0)=>v==null||isNaN(v)?'—':(v*100).toFixed(d).replace('.',',')+'%';
 const sin=v=>(v>0?'+':'')+pct(v);
@@ -865,7 +862,6 @@ const CURTO={pts:'Pontos',reb:'Rebotes',ast:'Assist.',tri:'Cestas de 3','pts+reb
 const FAIXAS=['menos de 10','10 a 14','15 a 19','20 a 24','25 a 29','30 ou mais'];
 const faixa=d=>FAIXAS[d<10?0:d<15?1:d<20?2:d<25?3:d<30?4:5];
 const CLASSES=['Muito alta','Alta','Média'];
-const tagC=c=>c?`<span class="bl-c c${CLASSES.indexOf(c)}">${esc(c)}</span>`:'';
 
 // ------------------------------------------------------------------ dados
 const raiz=()=>{const a=S.urlApi();return a?a.split('/contents/')[0]:'';};
@@ -929,82 +925,70 @@ function pilula(){const p=(on,t)=>`<span class="pill"><span class="dot${on?'':' 
 const barra=(v,cor)=>`<span class="bl-m" aria-hidden="true"><i style="width:${Math.max(2,Math.min(100,v*100))}%${cor?`;background:${cor}`:''}"></i></span>`;
 const dobra=(id,t,h,cls='det')=>`<details class="${cls}" data-abre="${esc(id)}"${ui.ab.has(id)?' open':''}><summary>${t}</summary>${h}</details>`;
 
-// ------------------------------------------------------------------ aba: Entradas
+// ------------------------------------------------------------------ etiquetas: o que decide a entrada, em poucas palavras
+// cor: b = ajuda o under, p = atrapalha, n = neutro
+const tags=l=>l.length?`<div class="bl-tg">${l.map(([c,t])=>`<span class="t-${c}">${esc(t)}</span>`).join('')}</div>`:'';
+const tecnico=t=>t&&t.ng>=10&&t.np>=10?(t.g+t.p)/2:0;
+function ritmo(j){const l=((j.leitura||{}).tendencia||{}).linha||[],n=l.length-1,k=Math.min(5,n);if(k<3)return[];const d=l[n]-l[n-k];
+  return d>=6?[['b',`Vantagem subindo rápido: +${d} em ${k} min`]]:d<=-6?[['p',`Vantagem caindo: −${-d} em ${k} min`]]:[];}
+const doTime=(t,ab)=>!t?[]:[...(t.amanha?[['b',ab?`${ab} joga amanhã`:'O time joga amanhã']]:[]),...(t.ontem?[['b',ab?`${ab} jogou ontem`:'O time jogou ontem']]:[]),...(tecnico(t)<=-.03?[['b',ab?`Técnico do ${ab} tira cedo`:'Técnico tira os titulares cedo']]:tecnico(t)>=.03?[['p',ab?`Técnico do ${ab} segura os titulares`:'Técnico segura os titulares']]:[])];
+function minutos(q){const r=q.media>=12?q.min/q.media:0,x=`${Math.round(q.min)} de ${Math.round(q.media)} min`;return r>=1?[['b','Já bateu a minutagem: '+x]]:r>=.85?[['b','Perto da minutagem: '+x]]:[];}
+// o que esperar do titular
+function espera(q){if(q.aviso)return ['b',q.aviso];
+  if(!q.em_quadra)return q.fica_fora>=.6?['b','No banco, não deve voltar']:q.fica_fora>=.35?['n','No banco, pode não voltar']:['p','No banco, deve voltar'];
+  return q.fica_fora>=.6?['b',q.sai_em!=null?`Deve sair em ~${Math.max(1,Math.round(q.sai_em))} min`:'Deve sair logo']:q.fica_fora>=.35?['n','Pode sair e não voltar']:['p','Deve seguir em quadra'];}
+const treinoDe=(j,q)=>{const ab=siglaDe(j,q.time);return (j.treinadores||[]).find(t=>t.ab===ab);};
+function porque(id,jid,comJogo){const j=jogoDe(jid),q=j&&j.situacao==='in'&&j.leitura&&(j.jogadores||[]).find(q=>q.id===id);if(!q)return'';return tags([...(comJogo?ritmo(j):[]),...minutos(q),espera(q),...(q.faltas>=5?[['b',`${q.faltas} faltas`]]:[]),...doTime(treinoDe(j,q))].slice(0,comJogo?4:3));}
+
+// ------------------------------------------------------------------ entradas
 function sinalDe(e){return P.sinais.find(s=>`${s.ev_id}|${s.id}|${s.casa}|${s.n}`===e.id);}
 function feitoDe(id,stats,jid){const j=jogoDe(jid),q=j&&(j.jogadores||[]).find(q=>q.id===id);return q?stats.split('+').reduce((a,k)=>a+(q.feito[k]||0),0):null;}
-function andamento(f,linha,fim){if(f==null)return'';const ok=f<linha,p=Math.min(100,f/linha*100);
-  return `<div class="lv-row"><span class="lv-c"><b>${f}</b> <span class="mut">/ ${ln(linha)}</span></span><div class="lv-bar"><i style="width:${p}%;background:${ok?'var(--ok)':'var(--bad)'}"></i></div><span class="lv-s ${ok?'pos':'neg'}">${ok?(fim?'ficou abaixo':Math.ceil(linha-f)>1?`pode fazer mais ${Math.ceil(linha-f)-1}`:'no limite: não pode fazer mais'):'passou da linha'}</span></div>`;}
+function andamento(f,linha,fim){if(f==null)return'';const ok=f<linha,p=Math.min(100,f/linha*100),m=Math.ceil(linha-f)-1;
+  return `<div class="lv-row"><span class="lv-c">Tem <b>${f}</b></span><div class="lv-bar"><i style="width:${p}%;background:${ok?'var(--ok)':'var(--bad)'}"></i></div><span class="lv-s ${ok?'pos':'neg'}">${ok?(fim?'ficou abaixo':m>0?`pode fazer mais ${m}`:'não pode fazer mais'):'passou da linha'}</span></div>`;}
+const lojaDe=e=>e.abrir||e.casa;
 function acoes(e){const viva=e.estado==='preparada'&&!e.res;
-  if(e.estado==='confirmada'||e.estado==='descartada')return e.res?'':`<div class="sig-a">${e.estado==='confirmada'?`<button class="btn sm" data-bl="revisar" data-v="${esc(e.id)}" type="button">Corrigir</button>`:''}<button class="btn sm" data-bl="reabrir" data-v="${esc(e.id)}" type="button">Desfazer</button></div>`;
-  return `<div class="sig-a">${/^https:/.test(e.link||'')?`<a class="btn${viva?' pri':''}" href="${esc(linkOk(e.link))}" target="_blank" rel="noopener">Abrir na ${esc(e.casa)}</a>`:''}<button class="btn" data-bl="revisar" data-v="${esc(e.id)}" type="button">Revisar e confirmar</button>${viva?`<button class="btn bl-x" data-bl="descartar" data-v="${esc(e.id)}" type="button">Descartar</button>`:''}</div>`;}
-const porque=e=>(e.motivos||[]).length||(e.riscos||[]).length?dobra('p'+e.id,'Por que e riscos',`<ul class="bl-ul">${(e.motivos||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${(e.riscos||[]).length?`<b class="mut">Riscos</b><ul class="bl-ul">${e.riscos.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${e.onde?`<div class="onde">Onde clicar: ${esc(e.onde)}</div>`:''}`):'';
-const valorTx=(e,meu)=>{const u=unDe(e,meu),r=reais(u);return `<b class="o">${un(u)}</b><span class="gm">${r||'valor não definido'}</span>`;};
-function cardInd(e){const s=sinalDe(e),j=jogoDe(e.jogos[0]),viva=e.estado==='preparada'&&!e.res,at=s&&s.estado==='ativo',f=e.final!=null?e.final:feitoDe(e.ids[0],e.stats,e.jogos[0]),q=j&&(j.jogadores||[]).find(q=>q.id===e.ids[0]),es=q&&!e.res?espera(q):null;
-  const mudou=at&&(s.linha_agora!==e.linha||s.odd_agora!==e.odd)?`agora ${s.linha_agora!==e.linha?ln(s.linha_agora)+' @ ':''}${od(s.odd_agora)}`:esc(e.casa);
-  return `<div class="sig bl-e${viva?'':' q'}"><div class="sig-h"><div><div class="pl">${esc(e.jogador)} <span class="gm">${esc((e.times||[]).join(''))}</span></div>
-    <div class="gm">${esc(j?j.curto:e.partida)} · ${j&&j.leitura&&j.situacao==='in'?`${esc(j.leitura.quando)} · ${j.leitura.dif} de diferença`:`sinal no ${esc(e.quando)}`}</div></div></div>
-   <div class="bet">Menos de ${ln(e.linha)} ${esc(e.mercado)}</div>
-   <div class="sig-n"><div><span class="l">Odd</span><b class="o big">${od(e.odd)}</b><span class="gm">${mudou}</span></div><div><span class="l">Chance</span><b class="o big">${pct(at?s.p_agora:e.p)}</b><span class="gm">${esc((e.classe||'').toLowerCase())}</span></div><div><span class="l">Entrada</span>${valorTx(e)}</div></div>
-   ${es?`<div class="bl-es" style="margin-top:10px"><span class="bl-st ${q.em_quadra?'in':''}">${q.em_quadra?'Em quadra':'No banco'}</span><span class="${es[0]}">${esc(es[1])}</span></div>`:''}
-   ${andamento(f,e.linha,!!e.res)}
-   ${e.estado==='expirada'?`<div class="hint">${e.res?'':'Não vale mais: '}${esc(e.motivo||'')}${e.caiu?' às '+horaT(e.caiu):''}</div>`:''}
-   ${porque(e)}${acoes(e)}</div>`;}
-function cardMul(e){const viva=e.estado==='preparada'&&!e.res;
-  return `<div class="sig bl-e${viva?'':' q'}"><div class="sig-h"><div><div class="pl">Múltipla de ${e.lista.length}</div><div class="gm">${esc(e.partida)}</div></div></div>
-   <div class="bl-p">${e.lista.map(x=>{const f=feitoDe(x.id,x.stats,x.jogo);return `<div><b>${esc(x.jogador)}</b> menos de ${ln(x.linha)} ${esc(x.mercado)} <span class="mut">@ ${od(x.odd)}</span>${f!=null||x.final!=null?andamento(x.final!=null?x.final:f,x.linha,!!e.res):''}</div>`;}).join('')}</div>
-   <div class="sig-n"><div><span class="l">Odd estimada</span><b class="o big">${od(e.odd)}</b><span class="gm">${esc(e.casa||'')}</span></div><div><span class="l">Chance de todas</span><b class="o big">${pct(e.p)}</b><span class="gm">${e.mesma?'mesma partida':'partidas diferentes'}</span></div><div><span class="l">Entrada</span>${valorTx(e)}</div></div>
-   ${e.estado==='expirada'?`<div class="hint">${e.res?'':'Não vale mais: '}${esc(e.motivo||'')}</div>`:''}${porque(e)}${acoes(e)}</div>`;}
+  if(e.res)return'';
+  if(e.estado==='confirmada'||e.estado==='descartada')return `<div class="sig-a">${e.estado==='confirmada'?`<button class="btn sm" data-bl="revisar" data-v="${esc(e.id)}" type="button">Corrigir</button>`:''}<button class="btn sm" data-bl="reabrir" data-v="${esc(e.id)}" type="button">Desfazer</button></div>`;
+  return `<div class="sig-a">${viva&&/^https:/.test(e.link||'')?`<a class="btn pri" href="${esc(linkOk(e.link))}" target="_blank" rel="noopener">Abrir na ${esc(lojaDe(e))}</a>`:''}<button class="btn" data-bl="revisar" data-v="${esc(e.id)}" type="button">Já apostei</button>${viva?`<button class="btn bl-x" data-bl="descartar" data-v="${esc(e.id)}" type="button">Não vou</button>`:''}</div>`;}
+const fimDe=e=>e.estado==='expirada'&&!e.res?`<div class="hint">Não vale mais: ${esc(e.motivo||'')}</div>`:'';
+const quadro=(e,tit,sub,corpo)=>`<div class="sig bl-e${e.estado==='preparada'&&!e.res?'':' q'}"><div class="bl-bh"><div><div class="pl">${tit}</div><div class="gm">${sub}</div></div><div class="bl-od"><b>${od(oddDe(e,e.estado==='confirmada'))}</b><span>${pct(e.p)} de chance</span></div></div>${corpo}${fimDe(e)}${acoes(e)}</div>`;
+function momento(e){const j=jogoDe(e.jogos[0]),L=j&&j.situacao==='in'&&j.leitura;return e.jogos.length>1?esc(e.partida):`${esc(j?j.curto:e.partida)}${L?` · ${esc(L.quando)} · +${L.dif}`:''}`;}
+const pernaTx=x=>`Menos de <b>${ln(x.linha)}</b> ${esc(String(x.mercado).toLowerCase())}`;
+const cardInd=e=>quadro(e,esc(e.jogador),momento(e),`<div class="bl-ap">${pernaTx(e.estado==='confirmada'&&e.minha_linha!=null?{...e,linha:e.minha_linha}:e)}</div>${porque(e.ids[0],e.jogos[0],1)}${andamento(feitoDe(e.ids[0],e.stats,e.jogos[0]),e.linha)}`);
+const cardMul=e=>quadro(e,`Múltipla de ${e.lista.length}`,momento(e),`${e.jogos.length===1&&jogoDe(e.jogos[0])?tags(ritmo(jogoDe(e.jogos[0]))):''}<div class="bl-p">${e.lista.map(x=>`<div><div class="bl-ap"><b>${esc(x.jogador)}</b> · ${pernaTx(x)} <span class="mut">@ ${od(x.odd)}</span></div>${porque(x.id,x.jogo)}${andamento(feitoDe(x.id,x.stats,x.jogo),x.linha)}</div>`).join('')}</div>${e.mesma&&e.estado==='preparada'?'<div class="gm">Monte em Criar Aposta. A odd final é a que a casa mostrar.</div>':''}`);
 const cardE=e=>e.tipo==='multipla'?cardMul(e):cardInd(e);
-function linhaE(e,meu){const r=resDe(e,meu),l=lucro(e,meu),rs=reais(l,1);
-  return `<div class="apc ${r||''}"><div class="apc-l bl-fx"><div class="apc-t"><b>${e.tipo==='multipla'?`Múltipla de ${e.lista.length}`:esc(e.jogador)}</b> <span>${e.tipo==='multipla'?esc(e.lista.map(x=>x.jogador).join(' + ')):`Menos de ${ln(meu&&e.minha_linha!=null?e.minha_linha:e.linha)} ${esc(e.mercado)}`}</span>${e.final!=null?` <span class="fez">${e.tipo==='multipla'?`${e.final} de ${e.lista.length} bateram`:'fez '+e.final}</span>`:''}
-    <div class="gm">${esc(e.partida)} · ${esc(e.casa)} @${od(oddDe(e,meu))} · ${un(unDe(e,meu))}${e.estado==='confirmada'?' · confirmada':''}</div></div>
-    <div class="apc-r"><span class="res ${r||'pendente'}">${r||'em andamento'}</span><div class="mono ${!r?'mut':l>=0?'pos':'neg'}">${r?un(l,1)+(rs?' · '+rs:''):'retorno '+un(unDe(e,meu)*(oddDe(e,meu)-1),1)}</div></div></div>${e.tipo==='individual'&&e.quando&&e.t?`<div class="gm bl-dp">Avisada às ${horaT(e.t)} (${esc(e.quando)}; ${e.dif} de diferença)${e.depois?`. Depois ${esc(e.depois)}.`:''}</div>`:''}</div>`;}
-function abaEntradas(p){const L=p.entradas.slice().sort((a,b)=>b.t-a.t),rev=L.filter(e=>e.estado==='preparada'&&!e.res),conf=L.filter(e=>e.estado==='confirmada'&&!e.res),caiu=L.filter(e=>(e.estado==='expirada'||e.estado==='descartada')&&!e.res),fim=L.filter(e=>e.res);
-  const vivos=P.jogos.filter(j=>j.situacao==='in'),abre=vivos.filter(j=>(j.funil||{}).agora).length;
-  return `<h2>Para revisar <small>${rev.length||''}</small></h2>
-   ${rev.length?rev.map(cardE).join(''):`<div class="empty"><b>Nenhuma entrada pronta agora</b>${!vivos.length?proximo():abre?`${abre} blowout${abre>1?'s':''} em andamento, mas nenhuma linha compensa neste momento.`:`${vivos.length} jogo${vivos.length>1?'s':''} ao vivo, nenhum blowout confirmado.`}</div>`}
-   ${conf.length?`<h2>Confirmadas por você <small>${conf.length} em andamento</small></h2>${conf.map(cardE).join('')}`:''}
-   ${caiu.length?dobra('caiu',`Perderam a validade ou descartadas (${caiu.length})`,caiu.map(cardE).join(''),'fold'):''}
-   ${fim.length?`<h2>Encerradas hoje <small>${fim.length}</small></h2>${fim.map(e=>linhaE(e,e.estado==='confirmada')).join('')}`:''}`;}
-function proximo(){const l=[...P.jogos.filter(j=>j.situacao==='pre'),...P.proximos].sort((a,b)=>ts(a.inicio)-ts(b.inicio));return l.length?`Próximo jogo: ${esc(l[0].nome)}, ${S.hora(l[0].inicio)}. O motor começa sozinho.`:'Sem jogos na agenda.';}
+function linhaE(e,meu,det){const r=resDe(e,meu),l=lucro(e,meu),rs=reais(l,1);
+  return `<div class="apc ${r||''}"><div class="apc-l bl-fx"><div class="apc-t"><b>${e.tipo==='multipla'?`Múltipla de ${e.lista.length}`:esc(e.jogador)}</b> <span>${e.tipo==='multipla'?esc(e.lista.map(x=>x.jogador).join(' + ')):`menos de ${ln(meu&&e.minha_linha!=null?e.minha_linha:e.linha)} ${esc(e.mercado.toLowerCase())}`}</span>${e.final!=null?` <span class="fez">${e.tipo==='multipla'?`${e.final} de ${e.lista.length} bateram`:'fez '+e.final}</span>`:''}</div>
+    <div class="apc-r"><span class="res ${r||'pendente'}">${r||'em andamento'}</span><div class="mono ${!r?'mut':l>=0?'pos':'neg'}">${r?un(l,1)+(rs?' · '+rs:''):''}</div></div></div>${det?`<div class="gm bl-dp">${esc(e.partida)} · ${od(oddDe(e,meu))}${e.tipo==='individual'&&e.quando&&e.t?` · avisada às ${horaT(e.t)} (${esc(e.quando)}; ${e.dif} de diferença)${e.depois?`. Depois ${esc(e.depois)}.`:''}`:''}</div>`:''}</div>`;}
 
-// ------------------------------------------------------------------ aba: Jogos
+// ------------------------------------------------------------------ jogos
 const quandoJ=j=>{const d=j.detalhe||'',q=+j.periodo||0;return !q?d:/half/i.test(d)?'intervalo':q>4?'prorrogação':/end/i.test(d)?`fim do ${q}º quarto`:`${q}º quarto, ${j.relogio}`;};
-// o selo do jogo: confirmado só quando passa no funil do motor (diferença do momento + chance de continuar aberto)
-function selo(j){const L=j.leitura,f=j.funil||{},[c,v]=j.times,dif=Math.abs(c.pts-v.pts),lid=c.pts>=v.pts?c.ab:v.ab;
-  if(j.situacao==='post')return dif>=15?['b','Foi blowout',`${lid} venceu por ${dif}`]:f.desde?['p','Abriu, mas apertou',`Chegou a ${f.desde.dif} no ${f.desde.quando} e terminou em ${dif}`]:['n','Sem blowout',`Terminou com ${dif} de diferença`];
-  if(j.situacao!=='in')return null;
-  if(!L)return dif>=15?['a','Abriu cedo',`${lid} vence por ${dif}. A leitura começa no intervalo`]:['n','Primeiro tempo','A leitura começa no intervalo'];
-  const seg=`${pct(L.chances.segue_10)} de chance de continuar aberto`;
-  if(f.agora)return ['b','Blowout confirmado',`${lid} vence por ${L.dif} · ${seg}`];
-  if(f.desde&&L.dif<f.pede)return ['p','Saiu do blowout',`Chegou a ${f.desde.dif}, agora está em ${L.dif}`];
-  if(L.dif>=10)return ['a','Pode virar blowout',L.dif<f.pede?`Está em ${L.dif}; confirma com ${f.pede}`:`${L.dif} de diferença, mas ainda dá tempo de o jogo voltar`];
-  return ['n','Jogo parelho',`${L.dif} de diferença`];}
-// o que esperar do titular, em poucas palavras
-function espera(q){if(q.aviso)return ['neg',q.aviso];
-  if(!q.em_quadra)return q.fica_fora>=.6?['pos','Não deve voltar']:q.fica_fora>=.35?['av','Pode não voltar']:['mut','Deve voltar'];
-  return q.fica_fora>=.6?['pos',q.sai_em!=null?`Deve sair em ~${Math.max(1,Math.round(q.sai_em))} min e não voltar`:'Deve sair e não voltar']:q.fica_fora>=.35?['av','Pode sair e não voltar']:['mut','Deve continuar jogando'];}
-function linhaJg(j,q){const l=P.linhas.filter(a=>a.jogo===j.id&&a.id===q.id&&a.aberto&&a.folga>=0),s=l.filter(a=>!a.fora&&a.classe).sort((a,b)=>b.ev*b.p-a.ev*a.p)[0],a=s||l.sort((a,b)=>b.p-a.p)[0];
-  return a?`<div class="bl-u${s?' on':''}"><span>${s?'<b>Sinal</b> ':''}Menos de <b>${ln(a.linha)}</b> ${esc(CURTO[a.stats].toLowerCase())}</span><span>odd <b>${od(a.odd)}</b></span><span>chance <b>${pct(a.p)}</b></span></div>`:'';}
-function cardTit(j,q){const [c,t]=espera(q);return `<div class="bl-j"><div class="bl-jt"><b>${esc(q.nome)}</b><span class="bl-st ${q.em_quadra?'in':''}">${q.em_quadra?'Em quadra':'No banco'}</span></div>
-   <div class="gm">Jogou ${n1(q.min)} min · ${q.feito.pts} pts · ${q.feito.reb} reb · ${q.feito.ast} ast</div><div class="bl-es"><span class="${c}">${esc(t)}</span>${q.aviso?'':`<span class="gm">ainda joga ~${Math.round(q.resta)} min</span>`}</div>${linhaJg(j,q)}</div>`;}
-function titulares(j){const lid=j.leitura.lider,tem=P.linhas.some(a=>a.jogo===j.id&&a.aberto&&a.folga>=0&&j.jogadores.some(q=>q.titular&&q.id===a.id));return `${tem?'':'<div class="gm" style="margin-top:8px">A casa não tem linha aberta para os titulares agora.</div>'}<div class="bl-tm">${j.times.slice().reverse().map(t=>{const l=j.jogadores.filter(q=>q.titular&&q.time===t.id),n=l.filter(q=>q.em_quadra).length;
-  return `<section><h3>${esc(t.nome||t.ab)} <small>${j.leitura.dif?(t.id===lid?'vencendo':'perdendo'):'empatado'} · ${n} de ${l.length} em quadra</small></h3>${l.map(q=>cardTit(j,q)).join('')}</section>`;}).join('')}</div>`;}
-const tecTx=t=>{const v=t.ng>=10&&t.np>=10?(t.g+t.p)/2:null;return `<li><b>${esc(t.ab)}</b> · ${esc(t.nome)}: ${v==null?'pouco histórico':v<=-.03?'costuma tirar os titulares cedo':v>=.03?'costuma segurar os titulares':'na média da liga'}${t.ontem?' · jogou ontem':''}${t.amanha?' · joga amanhã':''}</li>`;};
-function cardJogo(j){const [c,f]=j.times,L=j.leitura,vivo=j.situacao==='in',s=selo(j),pts=vivo||j.situacao==='post',tem=vivo&&L&&(j.jogadores||[]).some(q=>q.titular),pa=(L||{}).pausas||{};
-  const topo=`<div class="sig-h"><div class="bl-pl"><span>${esc(f.ab)} <b>${pts?f.pts:''}</b></span><span class="mut">x</span><span><b>${pts?c.pts:''}</b> ${esc(c.ab)}</span></div><div class="bl-r">${vivo?`<span class="lv-tag">● AO VIVO</span><div class="gm">${esc(L?L.quando:quandoJ(j))}</div>`:j.situacao==='post'?'<span class="gm">encerrado</span>':`<span class="gm">${S.hora(j.inicio)}</span>`}</div></div>`;
-  const faixaS=s?`<div class="bl-se s-${s[0]}"><b>${s[1]}</b><span>${esc(s[2])}</span></div>`:'';
-  if(!vivo||!L)return `<div class="sig bl-e q">${topo}${faixaS}</div>`;
-  const id='pl'+j.id;if((j.funil||{}).agora&&!ui.visto.has(id)){ui.visto.add(id);ui.ab.add(id);}
-  const k=j.casas.find(k=>k.abertas&&/^https:/.test(k.link||''));
-  return `<div class="sig bl-e${s[0]==='b'?'':' q'}">${topo}${faixaS}${j.segura?`<div class="hint">Sinais em espera: ${esc(j.segura)}</div>`:''}
-   ${tem?dobra(id,'Ver titulares',titulares(j),'det bl-vt'):''}
-   ${dobra('d'+j.id,'Técnicos e trocas',`<ul class="bl-ul">${(j.treinadores||[]).slice().reverse().map(tecTx).join('')}</ul>${(pa.trocas||[]).length?`<b class="mut">Últimas trocas</b><ul class="bl-ul">${pa.trocas.slice(0,5).map(x=>`<li>${esc(x.t)} · ${esc(siglaDe(j,x.time))}: entra ${esc(x.entra)}, sai ${esc(x.sai)}</li>`).join('')}</ul>`:''}`)}
-   ${k?`<div class="sig-a"><a class="btn sm" href="${esc(linkOk(k.link))}" target="_blank" rel="noopener">Abrir na ${esc(k.casa)}</a></div>`:''}</div>`;}
-function abaJogos(){const vi=P.jogos.filter(j=>j.situacao==='in').sort((a,b)=>!!(b.funil||{}).agora-!!(a.funil||{}).agora||((b.leitura||{}).dif||0)-((a.leitura||{}).dif||0)),pre=P.jogos.filter(j=>j.situacao==='pre'),post=P.jogos.filter(j=>j.situacao==='post');
-  return `<h2>Ao vivo <small>${vi.length||''}</small></h2>${vi.length?vi.map(cardJogo).join(''):`<div class="empty"><b>Nenhum jogo ao vivo</b>${proximo()}</div>`}
-   ${pre.length?`<h2>Ainda hoje <small>${pre.length}</small></h2><div class="bl-3">${pre.map(cardJogo).join('')}</div>`:''}${post.length?`<h2>Encerrados <small>${post.length}</small></h2><div class="bl-3">${post.map(cardJogo).join('')}</div>`:''}
-   ${P.proximos.length?dobra('prox',`Próximos jogos (${P.proximos.length})`,`<ul class="bl-ul">${P.proximos.map(x=>`<li>${S.hora(x.inicio)} · ${esc(x.nome)}</li>`).join('')}</ul>`,'fold'):''}`;}
+const difJ=j=>Math.abs(j.times[0].pts-j.times[1].pts);
+// confirmado só quando passa no funil do motor (diferença do momento + chance de continuar aberto)
+function selo(j){const L=j.leitura,f=j.funil||{},d=difJ(j);
+  if(j.situacao==='post')return d>=15?['b','Foi blowout']:f.desde?['p','Abriu, mas apertou']:['n','Sem blowout'];
+  if(f.agora)return ['b','Blowout confirmado'];
+  if(!L)return d>=15?['a','Abriu cedo']:['n','Primeiro tempo'];
+  if(f.desde&&L.dif<f.pede)return ['p','Saiu do blowout'];
+  return L.dif>=10?['a',L.dif<f.pede?`Falta${f.pede-L.dif>1?'m':''} ${f.pede-L.dif} para o blowout`:'Ainda pode voltar']:['n','Jogo parelho'];}
+const linhaTit=q=>{const [c,t]=espera(q),m=minutos(q).length;return `<div class="bl-j"><i class="${q.em_quadra?'in':''}" title="${q.em_quadra?'em quadra':'no banco'}"></i><b>${esc(q.nome)}</b><span class="bl-mi${m?' ja':''}">${Math.round(q.min)} de ${Math.round(q.media)} min</span><span class="t-${c}">${esc(t.replace(/No banco, (.)/,(_,x)=>x.toUpperCase()))}</span></div>`;};
+function titulares(j){return `<div class="bl-tm">${j.times.slice().reverse().map(t=>`<section><h3>${esc(t.nome||t.ab)}</h3>${j.jogadores.filter(q=>q.titular&&q.time===t.id).map(linhaTit).join('')}</section>`).join('')}</div><div class="gm bl-le"><i class="in"></i> em quadra <i></i> no banco · minutos jogados e a média dele</div>`;}
+function cardJogo(j){const [c,f]=j.times,s=selo(j),id='pl'+j.id,tem=(j.jogadores||[]).some(q=>q.titular);if((j.funil||{}).agora&&!ui.visto.has(id)){ui.visto.add(id);ui.ab.add(id);}
+  const fx=[...ritmo(j),...(j.leitura.fase==='banco em quadra'?[['b','Reservas em quadra']]:[]),...(j.treinadores||[]).slice().reverse().flatMap(t=>doTime(t,t.ab))];
+  return `<div class="sig bl-e${s[0]==='b'?'':' q'}"><div class="bl-bh"><div><div class="bl-pl"><span>${esc(f.ab)} <b>${f.pts}</b></span><span class="mut">x</span><span><b>${c.pts}</b> ${esc(c.ab)}</span></div><div class="gm">${esc(j.leitura.quando)}</div></div><div class="bl-od d"><b>${j.leitura.dif}</b><span>de vantagem</span></div></div>
+   <div class="bl-se s-${s[0]}">${s[1]}</div>${tags(fx)}${j.segura?`<div class="hint">Em espera: ${esc(j.segura)}</div>`:''}${tem?dobra(id,'Titulares',titulares(j),'det bl-vt'):''}</div>`;}
+function linhaJ(j){const [c,f]=j.times,pre=j.situacao==='pre',s=pre?null:selo(j);return `<div class="bl-lj"><b>${esc(f.ab)}${pre?'':' '+f.pts} x ${pre?'':c.pts+' '}${esc(c.ab)}</b><span class="gm">${pre?S.hora(j.inicio):j.situacao==='post'?'encerrado':esc(j.leitura?j.leitura.quando:quandoJ(j))}</span>${s?`<span class="t-${s[0]==='a'?'n':s[0]}">${s[1]}</span>`:''}</div>`;}
+function proximo(){const l=[...P.jogos.filter(j=>j.situacao==='pre'),...P.proximos].sort((a,b)=>ts(a.inicio)-ts(b.inicio));return l.length?`Próximo jogo: ${esc(l[0].nome)}, ${S.hora(l[0].inicio)}.`:'Sem jogos na agenda.';}
+
+// ------------------------------------------------------------------ a tela
+function abaAgora(p){const L=p.entradas.slice().sort((a,b)=>(b.tipo==='multipla')-(a.tipo==='multipla')||b.t-a.t),rev=L.filter(e=>e.estado==='preparada'&&!e.res),conf=L.filter(e=>e.estado==='confirmada'&&!e.res),caiu=L.filter(e=>(e.estado==='expirada'||e.estado==='descartada')&&!e.res),fim=L.filter(e=>e.res&&e.dia===P.dia);
+  const vi=P.jogos.filter(j=>j.situacao==='in').sort((a,b)=>!!(b.funil||{}).agora-!!(a.funil||{}).agora||difJ(b)-difJ(a)),abre=vi.filter(j=>(j.funil||{}).agora).length,olho=vi.filter(j=>j.leitura&&((j.funil||{}).agora||j.leitura.dif>=10)),resto=vi.filter(j=>!olho.includes(j)),pre=P.jogos.filter(j=>j.situacao==='pre'),post=P.jogos.filter(j=>j.situacao==='post'),c=conta(fim,false);
+  return `<h2>Entrar agora <small>${rev.length||''}</small></h2>
+   ${rev.length?rev.map(cardE).join(''):`<div class="empty"><b>Nada para entrar agora</b>${!vi.length?proximo():abre?`${abre} blowout${abre>1?'s':''} em andamento, sem linha que compense.`:'Nenhum blowout por enquanto.'}</div>`}
+   ${conf.length?`<h2>Minhas apostas <small>${conf.length}</small></h2>${conf.map(cardE).join('')}`:''}
+   ${vi.length?`<h2>Jogos ao vivo <small>${vi.length}</small></h2>${olho.map(cardJogo).join('')}${resto.length?`<div class="box bl-lb">${resto.map(linhaJ).join('')}</div>`:''}`:''}
+   ${fim.length?`<h2>Resultado de hoje <small class="${cor(c.luc)}">${c.g} certa${c.g===1?'':'s'}, ${c.r} errada${c.r===1?'':'s'} · ${un(c.luc,1)}</small></h2>${fim.map(e=>linhaE(e,e.estado==='confirmada')).join('')}`:''}
+   ${caiu.length?dobra('caiu',`Não valem mais (${caiu.length})`,caiu.map(cardE).join(''),'fold'):''}${pre.length||post.length?dobra('outros',`Outros jogos de hoje (${pre.length+post.length})`,[...pre,...post].map(linhaJ).join(''),'fold'):''}`;}
 
 // ------------------------------------------------------------------ saúde da automação
 const TRAB=[['robo','Robô das odds (EV+)','compara as casas antes do jogo'],['estudo','Estudo da noite','guarda tudo no banco de dados e confere o modelo'],['treino','Treino do modelo','treina um novo e só troca se ele errar menos'],['vistoria','Vistoria do site','abre as páginas e procura defeito'],['vigia','Vigia','religa o motor se ele parar']];
@@ -1031,7 +1015,7 @@ function abaHistorico(){if(!H){if(agora()-tHist>5)lerHist().then(()=>S.render(tr
    ${linhas.map(([n,cor,c])=>`<tr><td><i class="bl-q" style="background:${cor}"></i>${n}</td><td class="n">${c.n}</td><td class="n">${pct(c.acerto)}</td><td class="n">${un(c.u)}</td><td class="n ${c.ac>=0?'pos':'neg'}"><b>${un(c.ac,1)}</b>${reais(c.ac,1)?`<div class="gm">${reais(c.ac,1)}</div>`:''}</td><td class="n">${c.roi==null?'—':sin(c.roi)}</td></tr>`).join('')}</table></div>
    ${cu?`<div class="box" style="margin-top:14px"><div class="kl">Resultado acumulado, em unidades</div><div class="bl-lg">${MODOS.map(([k,n,cor])=>`<span><i style="background:${cor}"></i>${n}</span>`).join('')}</div><div id="blGraf" class="bl-gr" tabindex="0" role="img" aria-label="Resultado acumulado dos três modos. Os números estão na tabela acima e na tabela por noite."></div></div>`:''}
    ${dobra('grupos','Por confiança, diferença, mercado e noite',`<div class="bl-2" style="margin-top:10px">${tabG('Por confiança (individuais)',grupos(ind,meu,e=>e.classe,CLASSES))}${tabG('Por diferença no placar (individuais)',grupos(ind,meu,e=>faixa(e.dif),FAIXAS))}${tabG('Por mercado (individuais)',grupos(ind,meu,e=>e.mercado))}${tabG(nts.length>10?'Últimas 10 noites (tudo)':'Por noite (tudo)',grupos(rec.filter(e=>nts.indexOf(e.dia)<10),meu,e=>dt(e.dia)))}</div>`,'fold')}${nts.length>10?dobra('noites',`Todas as noites (${nts.length})`,tabG('Individuais e múltiplas',grupos(rec,meu,e=>dt(e.dia))),'fold'):''}
-   ${dobra('hist',`Todas as entradas (${L.length})`,L.slice().reverse().slice(0,200).map(e=>`<div class="gm bl-d">${dt(e.dia)}</div>`+linhaE(e,meu)).join(''),'fold')}`
+   ${dobra('hist',`Todas as entradas (${L.length})`,L.slice().reverse().slice(0,200).map(e=>`<div class="gm bl-d">${dt(e.dia)}</div>`+linhaE(e,meu,1)).join(''),'fold')}`
    :`<div class="empty"><b>${meu?'Nenhuma entrada confirmada com resultado ainda':'Nenhuma entrada com resultado ainda'}</b>O histórico enche sozinho, noite após noite. O método só pode ser julgado com muitas entradas a preço real.</div>`)+dobra('estudos','Estudos e provas do método',real()+prova()+backtest(),'fold');}
 const verT=()=>`<div class="tabs">${[['todas','Todas as preparadas'],['minhas','Só as que confirmei']].map(([k,t])=>`<button data-bl="ver" data-v="${k}" class="${ui.ver===k?'on':''}" type="button">${t}</button>`).join('')}</div>`;
 // Estudo noturno: outro trabalhador junta tudo o que foi gravado no banco de dados e compara modelo e casa com odds reais.
@@ -1069,21 +1053,20 @@ function desenhar(){const el=$('blGraf');if(!el||!H)return;const meu=ui.ver==='m
 
 // ------------------------------------------------------------------ aba: Unidades
 const CAMPOS=[['unidade_ind','Unidades por entrada individual','',1],['unidade_mult','Unidades por múltipla','0 desliga as múltiplas',1],['valor_unidade','Valor de 1 unidade, em R$','0 mostra só unidades',1],['max_pernas','Máximo de jogadores na múltipla','de 2 a 6',1],['max_multiplas','Máximo de múltiplas por noite','0 = sem limite',1]];
-const CRIT=[['dif_min_3q','Diferença mínima até o fim do 3º quarto','pontos',1],['dif_min','Diferença mínima no 4º quarto','pontos',1],['segura_min','Chance mínima de seguir com 10+','%',100],['queda_min','Corte mínimo nos minutos do jogador','%',100],['p_min','Chance de under para confiança média','%',100],['p_alta','Chance de under para confiança alta','%',100],['p_muito_alta','Chance de under para confiança muito alta','%',100],['ev_min','Vantagem mínima sobre a odd','%',100],['mult_p_min','Chance conjunta mínima da múltipla','%',100],['mult_ev_min','Vantagem mínima da múltipla','%',100]];
+const CRIT=[['dif_min_3q','Diferença mínima até o fim do 3º quarto','pontos',1],['dif_min','Diferença mínima no 4º quarto','pontos',1],['segura_min','Chance mínima de seguir com 10+','%',100],['queda_min','Corte mínimo nos minutos do jogador','%',100],['p_min','Chance de under para confiança média','%',100],['p_alta','Chance de under para confiança alta','%',100],['p_muito_alta','Chance de under para confiança muito alta','%',100],['ev_min','Vantagem mínima sobre a odd','%',100],['perna_min','Chance mínima de cada jogador da múltipla','%',100],['mult_p_min','Chance conjunta mínima da múltipla','%',100],['mult_ev_min','Vantagem mínima da múltipla','%',100]];
 const TODOS=[...CAMPOS,...CRIT];
 function abaUnidades(p){const c=p.cfg,r=ui.rasc||{},v=(k,m)=>r[k]!=null?r[k]:String(+((c[k]??0)*m).toFixed(4)).replace('.',','),campo=([k,t,d,m])=>`<label>${t}<input data-blc="${k}" inputmode="decimal" value="${esc(v(k,m))}"><span class="gm">${d||'&nbsp;'}</span></label>`,ck=k=>r[k]!=null?r[k]:c[k];
   const hj=p.entradas.filter(e=>e.dia===P.dia),L=doVer(hj),meu=ui.ver==='minhas',I=conta(L.filter(e=>e.tipo==='individual'),meu),M=conta(L.filter(e=>e.tipo==='multipla'),meu),por={};
   L.filter(e=>!e.res).forEach(e=>e.jogos.forEach(g=>por[g]=(por[g]||0)+unDe(e,meu)));
   const lin=(n,x)=>`<tr><td>${n}</td><td class="n">${x.n}</td><td class="n">${un(x.u)}${reais(x.u)?`<div class="gm">${reais(x.u)}</div>`:''}</td><td class="n">${un(x.ab)}</td><td class="n">${un(x.pot,1)}${reais(x.pot)?`<div class="gm">${reais(x.pot,1)}</div>`:''}</td><td class="n ${cor(x.luc)}">${un(x.luc,1)}${reais(x.luc)?`<div class="gm">${reais(x.luc,1)}</div>`:''}</td></tr>`,soma=Object.fromEntries(Object.keys(I).map(k=>[k,I[k]+M[k]]));
   const ex=((H||{}).exposicao||{})[meu?'minha':'modelo'];
-  return `${verT()}<div class="box bl-w"><div class="kl">Exposição de hoje</div><table><tr><th></th><th class="n">Entradas</th><th class="n">Unidades</th><th class="n">Em aberto</th><th class="n">Retorno potencial</th><th class="n">Resultado</th></tr>${lin('Individuais',I)}${lin('Múltiplas',M)}${lin('<b>Consolidado</b>',soma)}</table>
-    ${Object.keys(por).length?`<div class="tags">${Object.entries(por).map(([g,u])=>`<span class="tag">${esc((jogoDe(g)||{}).curto||g)}: ${un(u)} em aberto</span>`).join('')}</div>`:''}${ex?`<p class="mut" style="font-size:12.5px;margin-bottom:0">Desde o começo: ${ex.total.n} entradas, ${un(ex.total.unidades)}, resultado ${un(ex.total.lucro,1)}.</p>`:''}</div>
-   <div class="box" style="margin-top:14px"><div class="kl">Unidades</div><div class="form" style="margin-top:10px">${CAMPOS.map(campo).join('')}</div>
+  const expo=`${verT()}<div class="box bl-w"><table><tr><th></th><th class="n">Entradas</th><th class="n">Unidades</th><th class="n">Em aberto</th><th class="n">Retorno potencial</th><th class="n">Resultado</th></tr>${lin('Individuais',I)}${lin('Múltiplas',M)}${lin('<b>Consolidado</b>',soma)}</table>
+    ${Object.keys(por).length?`<div class="tags">${Object.entries(por).map(([g,u])=>`<span class="tag">${esc((jogoDe(g)||{}).curto||g)}: ${un(u)} em aberto</span>`).join('')}</div>`:''}${ex?`<p class="mut" style="font-size:12.5px;margin-bottom:0">Desde o começo: ${ex.total.n} entradas, ${un(ex.total.unidades)}, resultado ${un(ex.total.lucro,1)}.</p>`:''}</div>`;
+  return `<div class="box">${(P.abrir||[]).length>1?`<label class="bl-ck">Abrir as apostas na <select data-blc="abrir_em">${P.abrir.map(x=>`<option${(ck('abrir_em')||P.abrir[0])===x?' selected':''}>${esc(x)}</option>`).join('')}</select></label><p class="gm" style="margin:6px 0 14px">Todas têm a mesma partida, o mesmo mercado e a mesma odd.</p>`:''}<div class="form">${CAMPOS.map(campo).join('')}</div>
     <label class="bl-ck"><input type="checkbox" data-blc="mult_mesma_partida"${ck('mult_mesma_partida')?' checked':''}> Permitir múltipla com jogadores da mesma partida</label><label class="bl-ck"><input type="checkbox" data-blc="telegram"${ck('telegram')?' checked':''}> Mandar os sinais no Telegram</label>
-    <label class="bl-ck">Prepara entrada a partir da confiança <select data-blc="classe_min">${CLASSES.map(x=>`<option${ck('classe_min')===x?' selected':''}>${x}</option>`).join('')}</select></label>
-    ${dobra('crit','Critérios do método',`<p class="mut" style="font-size:12.5px">Mudar aqui altera o que vira sinal. Os valores iniciais são os que foram testados na prova histórica.</p><div class="form">${CRIT.map(campo).join('')}</div>`)}
+    ${dobra('crit','Critérios do método',`<p class="mut" style="font-size:12.5px">Mudar aqui altera o que vira sinal. Os valores iniciais são os que foram testados na prova histórica.</p><div class="form">${CRIT.map(campo).join('')}</div><label class="bl-ck">Prepara individual a partir da confiança <select data-blc="classe_min">${CLASSES.map(x=>`<option${ck('classe_min')===x?' selected':''}>${x}</option>`).join('')}</select></label>`)}
     <div class="sig-a bl-sv"><button class="btn pri" data-bl="salvar" type="button">Salvar</button><button class="btn" data-bl="padrao" type="button">Voltar ao padrão</button></div><p id="blCfg" role="status" class="hint">${avisoCfg||(pend().some(m=>m.m==='cfg')?'Salvo. O motor aplica em até 1 minuto.':'Vale em todos os seus aparelhos.')}</p></div>
-   <p class="mut" style="font-size:12.5px">O sistema recomenda, registra e acompanha; ele não faz aposta nenhuma.</p>${saude()}`;}
+   ${dobra('expo','Exposição de hoje',expo,'fold')}${saude()}`;}
 function salvarCfg(){const r=ui.rasc||{},c=atual().cfg,v={},ruins=[];
   for(const [k,x] of Object.entries(r)){const d=TODOS.find(t=>t[0]===k);if(!d){v[k]=x;continue;}const n=num(x),[lo,hi]=P.limites[k];if(n==null||n/d[3]<lo-1e-9||n/d[3]>hi+1e-9)ruins.push(`${d[1]}: de ${String(lo*d[3]).replace('.',',')} a ${String(hi*d[3]).replace('.',',')}`);else if(Math.abs(n/d[3]-c[k])>1e-9)v[k]=+(n/d[3]).toFixed(6);}
   if(ruins.length){avisoCfg=`<b class="neg">Confira: ${ruins.map(esc).join('; ')}.</b>`;S.render();return;}
@@ -1091,11 +1074,11 @@ function salvarCfg(){const r=ui.rasc||{},c=atual().cfg,v={},ruins=[];
 
 // ------------------------------------------------------------------ revisar e confirmar
 function revisar(id){const e=atual().entradas.find(e=>e.id===id);if(!e)return;const s=sinalDe(e),c=atual().cfg,ind=e.tipo==='individual',l=(t,v)=>`<div><span class="mut">${t}</span><b>${v}</b></div>`,o0=e.minha_odd||(s&&s.estado==='ativo'?s.odd_agora:e.odd),u0=e.minhas_unidades??e.unidades,l0=e.minha_linha??(s&&s.estado==='ativo'?s.linha_agora:e.linha),nb=v=>String(v).replace('.',',');
-  $('mbox').innerHTML=`<h2 style="margin-top:0">Revisar a entrada</h2><div class="bl-fi">${l('Plataforma',esc(e.casa))}${l('Partida',esc(e.partida))}${ind?l('Jogador',esc(e.jogador))+l('Mercado','Menos de · '+esc(e.mercado))+l('Linha',ln(e.linha)):l('Jogadores',e.lista.map(x=>`${esc(x.jogador)} menos de ${ln(x.linha)} ${esc(x.mercado)}`).join('<br>'))}${l('Odd do sinal',od(e.odd))}${l('Valor configurado',un(e.unidades)+(reais(e.unidades)?' · '+reais(e.unidades):''))}${l('Tipo',ind?'Individual':'Múltipla complementar')}${l('Chance estimada',pct(e.p))}</div>
-   ${(e.motivos||[]).length?`<ul class="bl-ul">${e.motivos.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${e.estado==='expirada'?`<p class="warnbar">Este sinal não vale mais: ${esc(e.motivo||'')}. Confirme só se você já tinha feito a aposta.</p>`:''}
+  $('mbox').innerHTML=`<h2 style="margin-top:0">Registrar a aposta</h2><div class="bl-fi">${l('Plataforma',esc(lojaDe(e)))}${l('Partida',esc(e.partida))}${ind?l('Jogador',esc(e.jogador))+l('Mercado','Menos de · '+esc(e.mercado))+l('Linha',ln(e.linha)):l('Jogadores',e.lista.map(x=>`${esc(x.jogador)} menos de ${ln(x.linha)} ${esc(x.mercado)}`).join('<br>'))}${l('Odd do sinal',od(e.odd))}${l('Valor configurado',un(e.unidades)+(reais(e.unidades)?' · '+reais(e.unidades):''))}${l('Tipo',ind?'Individual':'Múltipla complementar')}${l('Chance estimada',pct(e.p))}</div>
+   ${e.estado==='expirada'?`<p class="warnbar">Este sinal não vale mais: ${esc(e.motivo||'')}. Confirme só se você já tinha feito a aposta.</p>`:''}
    <div class="form"><label>Odd que você pegou<input id="blOdd" inputmode="decimal" value="${nb(o0)}"></label><label>Unidades<input id="blUn" inputmode="decimal" value="${nb(u0)}"></label>${ind?`<label>Linha<input id="blLi" inputmode="decimal" value="${nb(l0)}"></label>`:''}</div><p id="blEr" role="alert" class="hint"></p>
    <p class="mut" style="font-size:12.5px">Confirmar registra a entrada no seu histórico. A aposta é você quem faz, no site da casa.</p>
-   <div class="bl-bt">${/^https:/.test(e.link||'')?`<a class="btn" href="${esc(linkOk(e.link))}" target="_blank" rel="noopener">Abrir na ${esc(e.casa)}</a>`:''}<button class="btn" data-bl="fecha" type="button">Cancelar</button><button class="btn pri" data-bl="confirma" data-v="${esc(id)}" type="button">Confirmar</button></div>`;
+   <div class="bl-bt">${/^https:/.test(e.link||'')?`<a class="btn" href="${esc(linkOk(e.link))}" target="_blank" rel="noopener">Abrir na ${esc(lojaDe(e))}</a>`:''}<button class="btn" data-bl="fecha" type="button">Cancelar</button><button class="btn pri" data-bl="confirma" data-v="${esc(id)}" type="button">Confirmar</button></div>`;
   const ver=()=>{const o=num($('blOdd').value),u=num($('blUn').value),b=$('blEr');b.innerHTML=!(o>1)||!(u>0)?'<b class="neg">Preencha odd e unidades.</b>':`${reais(u)?`Valor ${reais(u)} · `:''}retorno possível ${un(u*(o-1),1)}${reais(u*(o-1))?' ('+reais(u*(o-1),1)+')':''}`;};
   $('blOdd').oninput=$('blUn').oninput=ver;ver();$('modal').classList.add('on');}
 
@@ -1112,20 +1095,16 @@ function faixaDemo(){if(!G)return errDemo?`<div class="warnbar">${errDemo}</div>
   return `<div class="bl-dm" role="status"><div><b>Demonstração · ${esc(G.J.jogo)}</b><span class="gm">Passo ${passo+1} de ${l.length}</span></div><h3>${esc(p.titulo)}</h3><p>${esc(p.texto)}</p><div class="bl-bt">${passo?b(passo-1,'Voltar'):''}${passo<l.length-1?b(passo+1,'Próximo passo','pri'):''}<button class="btn sm" data-bl="sair" type="button">Sair da demonstração</button></div><p class="gm">Jogo já encerrado. Nada aqui entra no seu histórico nem vai para o motor.</p></div>`;}
 
 // ------------------------------------------------------------------ página
-const ABAS=[['entradas','Entradas',abaEntradas],['jogos','Jogos',abaJogos],['historico','Histórico',abaHistorico],['unidades','Ajustes',abaUnidades]];
-function resumo(p){const hj=p.entradas.filter(e=>e.dia===P.dia),c=conta(hj,false),m=conta(hj.filter(e=>e.estado==='confirmada'),true),vi=P.jogos.filter(j=>j.situacao==='in'),bl=vi.filter(j=>(j.funil||{}).agora).length;
-  const chip=(l,v,s)=>`<div class="chip"><span class="l">${l}</span><b>${v}</b>${s?`<div class="gm">${s}</div>`:''}</div>`;
-  return `<div class="chips bl-ch">${chip('Blowouts agora',bl,`${vi.length} jogo${vi.length===1?'':'s'} ao vivo`)}${chip('Resultado do motor hoje',`<span class="${cor(c.luc)}">${un(c.luc,1)}</span>`,`${c.g} certas · ${c.r} erradas`)}${chip('Suas entradas hoje',`<span class="${cor(m.luc)}">${un(m.luc,1)}</span>`,`${m.n} confirmada${m.n===1?'':'s'}${reais(m.luc)?' · '+reais(m.luc,1):''}`)}</div>`;}
-function pg(){const topo=`<div class="top"><div><h1>Blowout</h1><div class="sub">Unders ao vivo quando o placar abre e os principais devem sair mais cedo.</div>${G?'':'<button class="btn sm bl-vd" data-bl="demo" type="button">Ver demonstração</button>'}</div>${pilula()}</div>`+faixaDemo();
+const ABAS=[['agora','Agora',abaAgora],['historico','Histórico',abaHistorico],['unidades','Ajustes',abaUnidades]];
+function pg(){const ab=ABAS.find(a=>a[0]===ui.aba)||ABAS[0],casa=ab===ABAS[0],ir=(k,t)=>`<button class="btn sm" data-bl="aba" data-v="${k}" type="button">${t}</button>`,topo=`<div class="top"><h1>${casa?'Blowout':ab[1]}</h1>${pilula()}</div>`+faixaDemo();
   if(!P){if(!lendo&&agora()-tentou>8)setTimeout(ler,0);
     return topo+`<div class="empty"><b>${falha==='entrar'?'Entre com a sua senha':falha==='senha'?'O painel está com outra senha':falha==='fechado'?'O motor ainda não recebeu a senha do site':falha==='rede'?'Ainda sem dados do motor':'Carregando…'}</b>${falha==='entrar'?'O painel do Blowout abre com a mesma senha do site.':falha==='senha'?'A senha do site mudou depois que o motor ligou. Ele se acerta sozinho no próximo turno.':falha?'Tento de novo a cada 15 segundos.':''}</div>`;}
-  const p=atual(),ab=ABAS.find(a=>a[0]===ui.aba)||ABAS[0],rev=p.entradas.filter(e=>e.estado==='preparada'&&!e.res).length;
-  return topo+(p.modo==='observacao'?'<div class="gm bl-ob">🔬 Em observação: o método ainda está sendo provado com odds reais.</div>':'')+(errEnvio?`<div class="warnbar">${esc(errEnvio)}</div>`:'')+resumo(p)
-   +`<div class="tabs bl-tabs" role="tablist">${ABAS.map(([k,t])=>`<button data-bl="aba" data-v="${k}" role="tab" aria-selected="${ab[0]===k}" class="${ab[0]===k?'on':''}" type="button">${t}${k==='entradas'&&rev?` (${rev})`:''}</button>`).join('')}</div>`+ab[2](p);}
-function ligar(){desenhar();document.querySelectorAll('[data-rol]').forEach(x=>{x.scrollLeft=ui.rol[x.dataset.rol]||0;x.onscroll=()=>{ui.rol[x.dataset.rol]=x.scrollLeft;};});const t=document.querySelector('.bl-tabs');if(t){const o=t.querySelector('.on');if(o&&ui.vista!==ui.aba){ui.vista=ui.aba;ui.rol._t=Math.max(0,o.getBoundingClientRect().left-t.getBoundingClientRect().left+t.scrollLeft-(t.clientWidth-o.offsetWidth)/2);}t.scrollLeft=ui.rol._t||0;t.onscroll=()=>{ui.rol._t=t.scrollLeft;};}}
+  const p=atual();
+  return topo+(errEnvio?`<div class="warnbar">${esc(errEnvio)}</div>`:'')+(casa?'':`<div class="bl-nv">${ir('agora','← Voltar')}</div>`)+ab[2](p)+(casa?`<div class="bl-nv f">${ir('historico','Histórico')}${ir('unidades','Ajustes')}${G?'':'<button class="btn sm" data-bl="demo" type="button">Ver demonstração</button>'}</div>${p.modo==='observacao'?'<p class="gm bl-ob">Método em teste: ainda não foi provado com odds reais.</p>':''}`:'');}
+function ligar(){desenhar();}
 function marca(){const a=document.querySelector('#nav a[data-p="blowout"]');if(!a)return;const p=G?G.P:P&&atual(),n=((p||{}).entradas||[]).filter(e=>e.estado==='preparada'&&!e.res).length;let b=a.querySelector('.bl-n');if(!n){if(b)b.remove();return;}if(!b){b=document.createElement('span');b.className='bl-n';a.appendChild(b);}b.textContent=n;}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bl]');if(!b)return;const a=b.dataset.bl,v=b.dataset.v;
-  if(a==='aba'){ui.aba=v;if(!G)lsS('bl_aba',v);avisoCfg='';S.render();if(v==='historico')ler();}
+  if(a==='aba'){ui.aba=v;avisoCfg='';S.render();window.scrollTo(0,0);if(v==='historico')ler();}
   else if(a==='demo')demo();
   else if(a==='passo')ir(+v);
   else if(a==='sair')sair();

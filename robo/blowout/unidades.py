@@ -44,7 +44,7 @@ def _num(v, padrao, lo, hi):
         return padrao
 
 
-LIMITES = {"unidade_ind": (0, 20), "unidade_mult": (0, 20), "valor_unidade": (0, 100000), "max_pernas": (2, 6), "max_multiplas": (0, 20), "mult_p_min": (0.05, 0.95), "mult_ev_min": (-0.5, 2),
+LIMITES = {"unidade_ind": (0, 20), "unidade_mult": (0, 20), "valor_unidade": (0, 100000), "max_pernas": (2, 6), "max_multiplas": (0, 20), "perna_min": (0.5, 0.95), "mult_p_min": (0.05, 0.95), "mult_ev_min": (-0.5, 2),
            "p_min": (0.5, 0.95), "p_alta": (0.5, 0.97), "p_muito_alta": (0.5, 0.99), "ev_min": (-0.2, 1), "dif_min": (5, 40), "dif_min_3q": (5, 40), "segura_min": (0, 0.99), "queda_min": (0, 0.9)}
 
 
@@ -59,24 +59,26 @@ def configurar(padrao, minha):
     for k in ("telegram", "mult_mesma_partida"):
         if k in (minha or {}):
             c[k] = bool(minha[k])
+    if (minha or {}).get("abrir_em") in [padrao["casas"][0]["nome"], *(m["nome"] for m in padrao.get("espelhos") or [])] if padrao.get("casas") else False:
+        c["abrir_em"] = minha["abrir_em"]
     if (minha or {}).get("classe_min") in ("Média", "Alta", "Muito alta"):
         c["classe_min"] = minha["classe_min"]
     return c
 
 
-def perna(s, mesma):
+def perna(s, mesma, minimo=0.0):
     """A seleção que entra na múltipla. Em partidas diferentes é a própria do sinal. Na mesma partida a casa só junta o que está em "Criar Aposta":
     se o mercado do sinal não serve (os combos não entram), vale o melhor mercado compatível do mesmo jogador, se houver."""
-    if not mesma or s.get("bb", True):
+    if s["p_agora"] >= minimo and (not mesma or s.get("bb", True)):
         return {"id": s["id"], "ch": s["ch"], "jogador": s.get("nome", ""), "jogo": s["ev_id"], "stats": s.get("stats"), "mercado": s.get("mercado"), "linha": s.get("linha_agora"), "odd": s["odd_agora"], "p": s["p_agora"], "trocada": False}
-    return {"id": s["id"], "ch": s["ch"], "jogador": s.get("nome", ""), "jogo": s["ev_id"], **s["alt"], "trocada": True} if s.get("alt") else None
+    return {"id": s["id"], "ch": s["ch"], "jogador": s.get("nome", ""), "jogo": s["ev_id"], **s["alt"], "trocada": True} if mesma and s.get("alt") else None
 
 
 def multiplas(sinais, cfg, ja=()):
     """Monta as múltiplas complementares com os sinais ATIVOS agora. Não força: sem pernas de qualidade e compatíveis, não há múltipla.
     ja: conjuntos de jogadores que já estão em outra múltipla da noite."""
-    ordem = {"Muito alta": 2, "Alta": 1, "Média": 0}
-    bons = [s for s in sinais if s["estado"] == "ativo" and ordem.get(s["classe"], 0) >= 1 and not s.get("sumiu")]
+    pm = cfg.get("perna_min", 0.65)                            # a perna tem a sua própria régua: a individual pode exigir mais
+    bons = [s for s in sinais if s["estado"] == "ativo" and (s["p_agora"] >= pm or s.get("alt")) and not s.get("sumiu")]
     bons.sort(key=lambda s: -s["p_agora"])
     out = []
     for casa in sorted({s["casa"] for s in bons}):
@@ -89,7 +91,7 @@ def multiplas(sinais, cfg, ja=()):
                 mesma = n == 1
                 if 1 < n < k or (mesma and not cfg["mult_mesma_partida"]):  # ou tudo da mesma partida (Criar Aposta), ou uma perna por partida (cupom comum)
                     continue
-                sel = [perna(s, mesma) for s in c]
+                sel = [perna(s, mesma, pm) for s in c]
                 if not all(sel):
                     continue
                 p = conjunta([(x["p"], s["ev_id"], s["time"]) for x, s in zip(sel, c)], cfg["rho_time"], cfg["rho_jogo"])
