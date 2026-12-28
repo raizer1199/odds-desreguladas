@@ -9,8 +9,7 @@
   {"nome": "betovo", "link": "https://betovo.com/br/sports?page=liveEvent&sportId=67&eventId={id}"},
   {"nome": "quickwin", "link": "https://quickwin.com/br/sport?sportRoutingParams=page~liveEvent__sportId~67__eventId~{id}"},
   {"nome": "cazimbo", "link": "https://cazimbo.com/br/sport?sportRoutingParams=page~liveEvent__sportId~67__eventId~{id}"},
-  {"nome": "novajackpot", "link": "https://novajackpot.com/br/sport?sportRoutingParams=page~liveEvent__sportId~67__eventId~{id}"},
-  {"nome": "mrpacho", "link": "https://mrpacho.com/br/sport?sportRoutingParams=page~liveEvent__sportId~67__eventId~{id}"}
+  {"nome": "novajackpot", "link": "https://novajackpot.com/br/sport?sportRoutingParams=page~liveEvent__sportId~67__eventId~{id}"}
  ],
  "segunda": {"nome": "stake.jp", "marca": "stake", "ativa": true, "link": "https://stake.jp/pt/sports/basketball/usa/nba/{id}/markets/player-props",
   "mes": 480, "calmo": 150, "foco": 60, "resta": [3, 20], "tolerancia": 4,
