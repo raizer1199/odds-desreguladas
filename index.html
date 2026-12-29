@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-Tc/Jhu7KdESAQFPR+7TobmumXa9Ay5RFFmmlVIIGkwU='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-9ZZMe+1jCwCp6EKLk1Myr4X5oNSdSDEaZmb6KCwI3DM='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1047,7 +1047,7 @@ function desenhar(){const el=$('blGraf');if(!el||!H)return;const meu=ui.ver==='m
   el.onpointermove=e=>{const r=el.getBoundingClientRect();mostra(Math.round((e.clientX-r.left-E)/((W-E-Dd)/L.length)));};el.onpointerleave=some;el.onblur=some;el.onfocus=()=>mostra(at);el.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();mostra(at+d);}};}
 
 // ------------------------------------------------------------------ aba: Unidades
-const CAMPOS=[['unidade_ind','Unidades em cada individual','0 desliga as individuais'],['unidade_mult','Unidades em cada múltipla',''],['valor_unidade','Valor de 1 unidade, em R$','0 mostra só unidades'],['dif_entrada','Vantagem no placar para entrar','o estudo indica 13'],['max_entradas','Entradas no 3º quarto','a 1ª e as refeitas; o estudo indica 3'],['max_entradas4','Entradas no 4º quarto','só se o blowout já vinha do 3º; 0 desliga'],['min_jogadores','Mínimo de jogadores','para a entrada valer a pena']];
+const CAMPOS=[['unidade_ind','Unidades em cada individual','0 desliga as individuais'],['unidade_mult','Unidades em cada múltipla',''],['valor_unidade','Valor de 1 unidade, em R$','0 mostra só unidades'],['dif_entrada','Vantagem no placar para entrar','o estudo indica 13'],['max_entradas','Entradas no 3º quarto','a 1ª e as refeitas; o estudo indica 3'],['max_entradas4','Entradas no 4º quarto','só se o blowout já vinha do 3º; 0 desliga'],['min_jogadores','Mínimo de jogadores','no 3º quarto; no 4º bastam 2']];
 function abaUnidades(p){const c=p.cfg,r=ui.rasc||{},v=k=>r[k]!=null?r[k]:String(+(+(c[k]??0)).toFixed(4)).replace('.',','),campo=([k,t,d])=>`<label>${t}<input data-blc="${k}" inputmode="decimal" value="${esc(v(k))}"><span class="gm">${d||'&nbsp;'}</span></label>`,ck=k=>r[k]!=null?r[k]:c[k];
   const hj=p.entradas.filter(e=>e.dia===P.dia),L=doVer(hj),meu=ui.ver==='minhas',I=conta(L.filter(e=>e.tipo==='individual'),meu),M=conta(L.filter(e=>e.tipo==='multipla'),meu),por={};
   L.filter(e=>!e.res).forEach(e=>e.jogos.forEach(g=>por[g]=(por[g]||0)+unDe(e,meu)));
