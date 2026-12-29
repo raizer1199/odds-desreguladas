@@ -18,7 +18,7 @@ from blowout.modelo import Modelos, mais_novo  # noqa: E402
 from blowout.partida import Partida, instante, REGULAR  # noqa: E402
 from blowout.perfis import Perfis, carregar_tecnicos, dia_jogo, resumo  # noqa: E402
 
-VERSAO = "2.2"
+VERSAO = "2.3"
 INICIO_MODELO = 1440                                          # o modelo foi treinado do intervalo em diante
 TRAVADO = 420                                                 # segundos sem uma volta do laço: algo prendeu o motor
 PARADO_EV = 45                                                # minutos: o robô das odds grava a cada poucos minutos, com ou sem jogo

@@ -50,10 +50,10 @@ def entrada(m, jogo, perde, cfg):
         L += [f"{k}. <b>{esc(s['jogador'])}</b> menos de <b>{num(s['linha'])} {MERCADO.get(s['stats'], esc(s['mercado']))}</b>{era} @ {num(s['odd'], 2)}", f"     {pct(s['p'])} · {esc(s['var'][0])}: {esc(s['var'][1])}"]
     if m["junto"]:
         novos = [s["jogador"] for s in m["lista"] if s["id"] in m.get("cobrir", [s["id"]])]
-        L += ["", f"<b>INDIVIDUAIS</b> · {exposto(cfg['unidade_ind'], cfg)} " + (f"em cada um dos {n}, para cobrir" if len(novos) == n else f"só em {esc(' e '.join(novos))}, que ainda não tinha{'m' if len(novos) > 1 else ''}")]
+        L += ["", f"<b>INDIVIDUAIS</b> · {exposto(cfg['unidade_ind'], cfg)} " + (f"em cada um dos {n}, para cobrir" if len(novos) == n else f"só em {esc(' e '.join(novos))}" + (", quem tem valor sozinho" if m["vez"] == 1 else f", que ainda não tinha{'m' if len(novos) > 1 else ''}"))]
     elif m["vez"] > 1 and cfg["unidade_ind"] > 0:
         L += ["", "Só a múltipla: as individuais são as que você já fez."]
-    return "\n".join(L + ["", f"<b>Por quê:</b> {esc(m['porque'])}.", *([f"⏱ {esc(m['pausa'])}."] if m.get("pausa") else []), "", "Monte em Criar Aposta. " + ("Se a linha de alguém já caiu, tire esse jogador." if n > 2 else "Se a linha de um dos dois já caiu, faça só a individual do outro." if m["junto"] else "Se a linha de um dos dois já caiu, deixe passar.")])
+    return "\n".join(L + ["", f"<b>Por quê:</b> {esc(m['porque'])}.", *([f"⏱ {esc(m['pausa'])}."] if m.get("pausa") else []), "", "Monte em Criar Aposta, em até 2 minutos. " + ("Se a linha de alguém já caiu, tire esse jogador." if n > 2 else "Se a linha de um dos dois já caiu, faça só a individual do outro." if m["junto"] else "Se a linha de um dos dois já caiu, deixe passar.")])
 
 
 def voltou(minutos):
@@ -69,7 +69,7 @@ def robo_parado(minutos, rodando):
 
 def ligado(cfg):
     return "\n".join([f"{CAB} · Ligado", "", "Acompanho todas as partidas da NBA na nuvem, mesmo com o PC desligado.",
-                      f"No 3º quarto, quando um time abre {cfg['dif_entrada']} ou mais, mando a múltipla dos titulares de quem está perdendo e as individuais para cobrir. Se as linhas subirem, mando a mesma múltipla de novo, até {cfg['max_entradas']} vezes no quarto.",
+                      f"No 3º quarto, quando um time abre {cfg['dif_entrada']} ou mais, mando a múltipla com todos os titulares de quem está perdendo e as individuais de quem tem valor, para cobrir. Se as linhas subirem, mando a mesma múltipla de novo, até {cfg['max_entradas']} vezes no quarto.",
                       *(["No 4º quarto, mando mais uma só quando o blowout já vinha do 3º e ainda tem linha com margem."] if cfg["max_entradas4"] else []),
                       "A aposta é sempre você quem faz. O método ainda está em teste com odds reais."])
 

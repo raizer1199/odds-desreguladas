@@ -196,6 +196,20 @@ def multiplas(con, dia=None, desde=""):
     return {"n": len(L), "partidas": len({r[0] for r in L}), "ganhou": sum(r[5] == "ganhou" for r in L), "previsto": round(sum(r[4] for r in L) / len(L), 4) if L else None, "lucro": round(sum(lu(r[3], r[5], r[6]) for r in L), 2)}
 
 
+def so_valor(con, cfg, dia=None, desde=""):
+    """A mesma múltipla só com quem tinha valor (a regra 2.2), para comparar com a de todos, jogo a jogo."""
+    of = {(g, j): v for g, j, *v in con.execute("SELECT jogo, jogador, pts, reb, ast, tri FROM resultados")}; col = ("pts", "reb", "ast", "tri"); n = g1 = 0; lucro = 0.0
+    for g, d, un, lista in con.execute("SELECT m.jogo, t.dia, m.unidades, m.lista FROM multiplas m JOIN partidas t ON t.jogo=m.jogo WHERE m.res IN ('ganhou','perdeu')"):
+        L = [x for x in json.loads(lista or "null") or [] if x[4] * x[3] - 1 >= cfg["ev_perna"] - .002 and (g, x[0]) in of]
+        if (d or "") < desde or dia not in (None, d) or len(L) < 2:
+            continue
+        bate = all(of[g, x[0]][col.index(x[1])] < x[2] for x in L); odd = 1 - cfg["desconto_mesma_partida"]
+        for x in L:
+            odd *= x[3]
+        n += 1; g1 += bate; lucro += un * (odd - 1) if bate else -un
+    return {"n": n, "ganhou": g1, "lucro": round(lucro, 2)}
+
+
 def minutos(con):
     """Minutos que faltavam: erro do modelo contra o erro de supor a rotação de um jogo parelho."""
     n = a = b = v = 0.0
@@ -226,7 +240,7 @@ def aperto(con):
 def medir(con, cfg):
     n = lambda q, *a: con.execute(q, a).fetchone()[0] or 0
     desde = cfg["metodo_desde"]                                # a regra foi escolhida com as noites anteriores: só conta o que veio depois dela
-    hora = lambda q, dif, vem: dif >= cfg["dif_entrada"] and metodo.janela(q, 2, cfg) and (q < metodo.FIM_3Q or cfg["max_entradas4"] > 0 and (vem or 0) >= cfg["vinha4"])
+    hora = lambda q, dif, vem: dif >= metodo.precisa(q, cfg) and metodo.janela(q, 2, cfg) and (q < metodo.FIM_3Q or cfg["max_entradas4"] > 0 and (vem or 0) >= cfg["vinha4"])
     Z = leituras(con, lambda x: x["dia"] >= desde and x["alvo"] and hora(x["q"], x["dif"], x["vem"]))
     aberto = leituras(con, lambda x: x["dif"] >= 10)
     s, mu = sinais(con, desde=desde), multiplas(con, desde=desde); z = resumo_zona(Z); u = con.execute("SELECT max(dia) FROM partidas WHERE fechada=1").fetchone()[0]
@@ -235,7 +249,7 @@ def medir(con, cfg):
     falta = {"partidas": max(0, META["partidas"] - s["partidas"]), "sinais": max(0, META["sinais"] - s["n"])}
     return {"t": int(time.time()), "desde": desde, "noites": n("SELECT count(DISTINCT dia) FROM partidas WHERE fechada=1 AND dia>=?", desde), "partidas": n("SELECT count(*) FROM partidas WHERE fechada=1"), "linhas": n("SELECT count(*) FROM linhas"),
             "mercados": n("SELECT count(*) FROM (SELECT DISTINCT jogo, casa, jogador, stats FROM linhas)"), "ultima": ult, "zonas": {"parelho": resumo_zona(leituras(con, lambda x: x["dif"] < 10)), "aberto": resumo_zona(aberto), "metodo": z},
-            "calibracao": calibracao(Z), "peso": peso([x for x in aberto if x["alvo"] and x["dia"] >= desde], cfg.get("peso_casa") or 0.0), "sinais": s, "multiplas": mu, "minutos": minutos(con), "abertos": abertos(con), "aperto": aperto(con), "meta": META, "falta": falta,
+            "calibracao": calibracao(Z), "peso": peso([x for x in aberto if x["alvo"] and x["dia"] >= desde], cfg.get("peso_casa") or 0.0), "sinais": s, "multiplas": mu, "so_valor": so_valor(con, cfg, desde=desde), "minutos": minutos(con), "abertos": abertos(con), "aperto": aperto(con), "meta": META, "falta": falta,
             "provado": not any(falta.values()) and bool(s.get("ic")) and s["ic"][0] > 0}
 
 
