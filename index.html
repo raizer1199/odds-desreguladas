@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-5rSyGsLTZjF8C0V+f7KnYi8uq4imrgpHP9OTskMFg7w='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-rxK9FLx10G1dMeeKW62sPeXPVCv22e0ACR90tITK+iA=' 'sha256-upW4NThr1suZRmOMdJx/kUDcG62QxHh00ulHIqqmWnQ='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -213,8 +213,9 @@ input,select{background:rgba(6,8,15,.7);border-radius:10px}input:focus,select:fo
 .bl-fx{cursor:default!important;user-select:text!important}.bl-d{margin:8px 2px 3px}.bl-dp{padding:0 14px 9px}.bl-e .bl-w table,.bl-ct table{min-width:0}.fold .warnbar{margin:6px 0 12px}
 .bl-n{margin-left:auto;background:var(--ac);color:#fff;font:700 11px Inter,system-ui,sans-serif;border-radius:20px;padding:1px 7px}
 .bl-dm{border:1px solid var(--warn);border-radius:14px;padding:14px 16px;margin-bottom:14px;background:rgba(255,198,92,.08);font-size:13.5px}.bl-dm>div:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--warn)}.bl-dm h3{margin:8px 0 4px;font:700 18px "Space Grotesk"}.bl-dm p{margin:0 0 10px}.bl-dm .bl-bt{justify-content:flex-start}.bl-dm .gm{font-size:12px;color:var(--mut)}.bl-dm p.gm{margin:10px 0 0}
+.bl-ex{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--warn);margin-bottom:6px}
 .bl-ob{text-align:center;font-size:12px;color:var(--mut)}.bl-vt{border-top:0;padding-top:0}.bl-vt>summary{padding:10px 14px;border:1px solid var(--ln);border-radius:10px;font-weight:600;font-size:14px;color:var(--tx);background:rgba(140,160,220,.07)}
-.bl-bh{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}.bl-bh .pl{font-size:20px}.bl-od{flex:none;text-align:right}.bl-od b{display:block;font:700 28px/1 "Space Grotesk";color:var(--ok)}.bl-od.d b{color:var(--tx)}.bl-od span{font-size:12px;color:var(--mut)}
+.bl-bh{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}.bl-bh .pl{font-size:20px}.bl-od{flex:none;text-align:right}.bl-od b{display:block;font:700 28px/1 "Space Grotesk";color:var(--ok)}.bl-od.d b{color:var(--tx)}.bl-od span{display:block;font-size:12px;color:var(--mut)}.bl-od b+span{margin-top:4px}
 .bl-iv{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--ln);font-size:13.5px}.bl-iv:first-of-type{border-top:0}.bl-pq{margin:12px 0 8px;font-size:13.5px;line-height:1.45}
 .bl-ap{font-size:16px;margin-top:10px}.bl-p .bl-ap{margin:0;font-size:15px}.bl-e .sig-a{margin-top:14px}.bl-e .sig-a .btn{flex:1 1 84px;padding-left:8px;padding-right:8px}.bl-e .sig-a .pri{flex-basis:128px}
 .bl-tg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.bl-tg span{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(140,160,220,.1)}.bl-tg .t-b,.bl-j .t-b,.bl-lj .t-b{color:var(--ok)}.bl-tg .t-p,.bl-j .t-p,.bl-lj .t-p{color:var(--warn)}.bl-tg .t-n,.bl-j .t-n,.bl-lj .t-n{color:var(--mut)}
@@ -872,10 +873,11 @@ async function baixar(nome){const r=raiz(),c=S.canal();if(!r)throw new Error('lo
 async function abrir(j){if(!j.trancado)return j.painel||null;const g=lsG('od_chave',null);return g&&j.cofre?S.abrirCofre(j.cofre,S.deB64(g)):null;}
 async function ler(){if(lendo||S.fechado())return;lendo=true;tentou=agora();const antes=falha;
   try{const j=await baixar('blowout.json');
-    if(!B||j.atualizado>=B.atualizado){const p=await abrir(j);B=j;if(p){falha='';if(G)G.P=p;else{P=p;limparPend();}}else falha=!j.cofre?'fechado':lsG('od_chave',null)?'senha':'entrar';}
+    if(!B||j.atualizado>=B.atualizado){const p=await abrir(j);B=j;if(p){falha='';if(G){G.P=p;if(vivas(p).some(id=>!G.vi.includes(id))){sair(1);errDemo='<b>Saiu uma entrada de verdade.</b> Fechei a demonstração.';}}else{P=p;limparPend();}}else falha=!j.cofre?'fechado':lsG('od_chave',null)?'senha':'entrar';}
     if(ui.aba==='historico'&&agora()-tHist>110)await lerHist();}
   catch(e){falha='rede';}
-  lendo=false;enviar();marca();if(aqui()||antes!==falha)S.render(true);}
+  lendo=false;enviar();marca();if(aqui()||antes!==falha)S.render(true);
+  if(P&&aqui()&&!chegou){chegou=true;if(inedita()&&!P.jogos.some(j=>j.situacao==='in')&&!P.entradas.some(e=>e.dia===P.dia))demo();}}
 async function lerHist(){tHist=agora();try{const p=await abrir(await baixar('historico.json'));if(p){if(G)G.H=p;else H=p;}}catch(e){}}
 const aqui=()=>location.hash==='#blowout'&&!document.hidden;
 let volta=0;
@@ -948,14 +950,14 @@ function blocos(p){const u=new Set(),l=p.entradas.filter(e=>e.tipo==='multipla')
 const minha=b=>[b.m,...b.f].some(e=>e.estado==='confirmada');
 const linhaTx=x=>`menos de <b>${ln(x.linha)}</b> ${esc(mk(x))}`;
 const jogadorB=(x,k)=>`<div><div class="bl-ap">${k}. <b>${esc(x.jogador)}</b> ${linhaTx(x)}${x.era!=null&&x.linha>x.era?` <span class="pos">(era ${ln(x.era)})</span>`:''} <span class="mut">@ ${od(x.odd)}</span></div><div class="gm"><b>${pct(x.p)}</b>${x.var?` · ${esc(x.var[0])}: ${esc(x.var[1])}`:''}</div>${andamento(feitoDe(x.id,x.stats,x.jogo),x.linha)}</div>`;
-const linhaInd=e=>{const c=e.estado==='confirmada';return `<div class="bl-iv"><span><b>${esc(e.jogador)}</b> ${linhaTx(c&&e.minha_linha!=null?{...e,linha:e.minha_linha}:e)}</span><span class="mono">${od(oddDe(e,c))} · ${un(unDe(e,c))}</span><button class="btn sm" data-bl="revisar" data-v="${esc(e.id)}" type="button">${c?'Corrigir':'Registrar'}</button></div>`;};
+const linhaInd=e=>{const c=e.estado==='confirmada';return `<div class="bl-iv"><span><b>${esc(e.jogador)}</b> ${linhaTx(c&&e.minha_linha!=null?{...e,linha:e.minha_linha}:e)}</span><span class="mono">${od(oddDe(e,c))}${c?' · '+un(unDe(e,c)):''}</span><button class="btn sm" data-bl="revisar" data-v="${esc(e.id)}" type="button">${c?'Corrigir':'Registrar'}</button></div>`;};
 function acoes(b){const e=b.m;if(e.res)return'';const bt=(a,t,c)=>`<button class="btn ${c||''}" data-bl="${a}" data-v="${esc(e.id)}" type="button">${t}</button>`;
   if(e.estado==='confirmada'||e.estado==='descartada')return `<div class="sig-a">${e.estado==='confirmada'?bt('revisar','Corrigir','sm'):''}${bt('reabrir','Desfazer','sm')}</div>`;
-  return `<div class="sig-a">${viva(e)&&/^https:/.test(e.link||'')?`<a class="btn pri" href="${esc(linkOk(e.link))}" target="_blank" rel="noopener">Abrir na ${esc(lojaDe(e))}</a>`:''}${bt('fiz',b.f.length?'Fiz tudo':'Fiz')}${viva(e)?bt('descartar','Não fiz','bl-x'):''}</div>`;}
-function cardB(b){const e=b.m,mul=e.tipo==='multipla',l=mul?e.lista:[{...e,id:e.ids[0],jogo:e.jogos[0]}],c=e.estado==='confirmada',j=jogoDe(e.jogos[0]),u=unDe(e,c),n=b.f.length;
-  return `<div class="sig bl-e${viva(e)?'':' q'}"><div class="bl-bh"><div><div class="pl">${mul?`Múltipla de ${l.length}`:'Individual'}${e.vez?` · ${e.vez}ª entrada`:''}</div><div class="gm">${esc(j?j.curto:e.partida)} · ${esc(e.quando||'')}${e.times?` · ${esc(e.times[0]||'')} perdendo por ${e.dif}`:''}</div></div><div class="bl-od"><b>${od(oddDe(e,c))}</b><span>${pct(e.p)} de chance · ${un(u)}${reais(u)?' = '+reais(u):''}</span></div></div>
-   <div class="bl-p">${l.map((x,k)=>jogadorB(x,k+1)).join('')}</div>${n?dobra('i'+e.id,`Individuais para cobrir: ${un(b.f[0].unidades)} ${n<l.length?`só em ${n} (${l.length-n===1?'o outro já tem':'os outros já têm'})`:`em cada um dos ${n}`}`,b.f.map(linhaInd).join(''),'det bl-vt'):e.vez>1&&!e.res?'<div class="gm">Só a múltipla: as individuais são as que você já fez.</div>':''}
-   ${e.porque?`<p class="bl-pq"><b>Por quê:</b> ${esc(e.porque)}.${viva(e)&&e.pausa?`<br><b>Pausa:</b> ${esc(e.pausa)}.`:''}</p>`:''}${viva(e)&&mul?`<div class="gm">Monte em Criar Aposta; a odd final é a que a casa mostrar. ${l.length>2?'Se a linha de alguém já caiu, tire esse jogador.':'Se a linha de um dos dois já caiu, fique só com a individual do outro.'}</div>`:''}${e.estado==='expirada'&&!e.res?`<div class="hint">Já passou: ${esc(e.motivo||'')}</div>`:''}${acoes(b)}</div>`;}
+  return `<div class="sig-a">${viva(e)&&/^https:/.test(e.link||'')?G?bt('abre','Abrir na '+esc(lojaDe(e)),'pri'):`<a class="btn pri" href="${esc(linkOk(e.link))}" target="_blank" rel="noopener">Abrir na ${esc(lojaDe(e))}</a>`:''}${bt('fiz',b.f.length?'Fiz tudo':'Fiz')}${viva(e)?bt('descartar','Não fiz','bl-x'):''}</div>`;}
+function cardB(b){const e=b.m,mul=e.tipo==='multipla',l=mul?e.lista:[{...e,id:e.ids[0],jogo:e.jogos[0]}],c=e.estado==='confirmada',j=jogoDe(e.jogos[0]),u=unDe(e,c),n=b.f.length,ik='i'+e.id,ui1=n?b.f[0].unidades:0;if(n&&viva(e)&&!ui.visto.has(ik)){ui.visto.add(ik);ui.ab.add(ik);}
+  return `<div class="sig bl-e${viva(e)?'':' q'}">${G?'<div class="bl-ex">Demonstração · não aposte</div>':''}<div class="bl-bh"><div><div class="pl">${mul?`Múltipla de ${l.length}`:'Individual'}${e.vez?` · ${e.vez}ª entrada`:''}</div><div class="gm">${esc(j?j.curto:e.partida)} · ${esc(e.quando||'')}${e.times?` · ${esc(e.times[0]||'')} perdendo por ${e.dif}`:''}</div></div><div class="bl-od"><b>${od(oddDe(e,c))}</b><span>${pct(e.p)} de chance</span><span>${un(u)}${reais(u)?' = '+reais(u):''}</span></div></div>
+   <div class="bl-p">${l.map((x,k)=>jogadorB(x,k+1)).join('')}</div>${n?dobra(ik,`Individuais para cobrir: ${un(ui1)}${reais(ui1)?' = '+reais(ui1):''} ${n<l.length?`só em ${n} (${l.length-n===1?'o outro já tem':'os outros já têm'})`:`em cada um dos ${n}`}`,b.f.map(linhaInd).join(''),'det bl-vt'):e.vez>1&&!e.res?'<div class="gm">Só a múltipla: as individuais são as que você já fez.</div>':''}
+   ${e.porque?`<p class="bl-pq"><b>Por quê:</b> ${esc(e.porque)}.${viva(e)&&e.pausa?`<br><b>Pausa:</b> ${esc(e.pausa)}.`:''}</p>`:''}${viva(e)&&mul?`<div class="gm">Monte em Criar Aposta; a odd final é a que a casa mostrar. ${l.length>2?'Se a linha de alguém já caiu, tire esse jogador.':`Se a linha de um dos dois já caiu, ${n?'faça só a individual do outro':'deixe passar'}.`}</div>`:''}${e.estado==='expirada'&&!e.res?`<div class="hint">Já passou: ${esc(e.motivo||'')}</div>`:''}${acoes(b)}</div>`;}
 function linhaE(e,meu,det){const r=resDe(e,meu),l=lucro(e,meu),rs=reais(l,1);
   return `<div class="apc ${r||''}"><div class="apc-l bl-fx"><div class="apc-t"><b>${e.tipo==='multipla'?`Múltipla de ${e.lista.length}${e.vez?` · ${e.vez}ª`:''}`:esc(e.jogador)}</b> <span>${e.tipo==='multipla'?esc(e.lista.map(x=>x.jogador).join(' + ')):`menos de ${ln(meu&&e.minha_linha!=null?e.minha_linha:e.linha)} ${esc(mk(e))}`}</span>${e.final!=null?` <span class="fez">${e.tipo==='multipla'?`${e.final} de ${e.lista.length} bateram`:'fez '+e.final}</span>`:''}</div>
     <div class="apc-r"><span class="res ${r||'pendente'}">${r||'em andamento'}</span><div class="mono ${!r?'mut':l>=0?'pos':'neg'}">${r?un(l,1)+(rs?' · '+rs:''):''}</div></div></div>${det?`<div class="gm bl-dp">${esc(e.partida)} · ${od(oddDe(e,meu))}${e.quando&&e.t?` · avisada às ${horaT(e.t)} (${esc(e.quando)}; ${e.dif} de diferença)${e.depois?`. Depois ${esc(e.depois)}.`:''}`:''}</div>`:''}</div>`;}
@@ -978,11 +980,11 @@ function proximo(){const l=[...P.jogos.filter(j=>j.situacao==='pre'),...P.proxim
 // ------------------------------------------------------------------ a tela
 function abaAgora(p){const B_=blocos(p).filter(b=>!b.m.res),rev=B_.filter(b=>viva(b.m)&&!minha(b)),conf=B_.filter(minha),caiu=B_.filter(b=>!viva(b.m)&&!minha(b)),fim=p.entradas.filter(e=>e.res&&e.dia===P.dia).sort((a,b)=>(b.fim||0)-(a.fim||0)||(b.tipo==='multipla')-(a.tipo==='multipla'));
   const vi=P.jogos.filter(j=>j.situacao==='in').sort((a,b)=>difJ(b)-difJ(a)),olho=vi.filter(j=>j.leitura&&selo(j)[0]!=='n'),resto=vi.filter(j=>!olho.includes(j)),pre=P.jogos.filter(j=>j.situacao==='pre'),post=P.jogos.filter(j=>j.situacao==='post'),c=conta(fim,false),k=p.cfg;
-  return `<h2>Entrar agora <small>${rev.length||''}</small></h2>
-   ${rev.length?rev.map(cardB).join(''):`<div class="empty"><b>Nada para entrar agora</b>${!vi.length?proximo():olho.length?`De olho em ${olho.length} jogo${olho.length>1?'s':''}.`:'Nenhum jogo abrindo por enquanto.'}<br>A entrada sai no 3º quarto, quando um time abre ${k.dif_entrada} ou mais: múltipla dos titulares que estão perdendo e uma individual de cada um. No 4º, só se o blowout já vinha do 3º e ainda tem linha com margem.</div>`}
+  return `${G&&!rev.length&&fim.length?'':`<h2>Entrar agora <small>${rev.length||''}</small></h2>`}
+   ${rev.length?rev.map(cardB).join(''):G&&fim.length?'':`<div class="empty"><b>Nada para entrar agora</b>${!vi.length?proximo():olho.length?`De olho em ${olho.length} jogo${olho.length>1?'s':''}.`:'Nenhum jogo abrindo por enquanto.'}<br>A entrada sai no 3º quarto, quando um time abre ${k.dif_entrada} ou mais: múltipla dos titulares que estão perdendo e uma individual de cada um. No 4º, só se o blowout já vinha do 3º e ainda tem linha com margem.</div>`}
    ${conf.length?`<h2>Minhas apostas <small>${conf.length}</small></h2>${conf.map(cardB).join('')}`:''}
    ${vi.length?`<h2>Jogos ao vivo <small>${vi.length}</small></h2>${olho.map(cardJogo).join('')}${resto.length?`<div class="box bl-lb">${resto.map(linhaJ).join('')}</div>`:''}`:''}
-   ${fim.length?`<h2>Resultado de hoje <small class="${cor(c.luc)}">${c.g} certa${c.g===1?'':'s'}, ${c.r} errada${c.r===1?'':'s'} · ${un(c.luc,1)}</small></h2>${fim.map(e=>linhaE(e,e.estado==='confirmada')).join('')}`:''}
+   ${fim.length?`<h2>Resultado ${G?'da demonstração':'de hoje'} <small class="${cor(c.luc)}">${c.g} certa${c.g===1?'':'s'}, ${c.r} errada${c.r===1?'':'s'} · ${un(c.luc,1)}</small></h2>${fim.map(e=>linhaE(e,e.estado==='confirmada')).join('')}`:''}
    ${caiu.length?dobra('caiu',`Já passaram (${caiu.length})`,caiu.map(cardB).join(''),'fold'):''}${pre.length||post.length?dobra('outros',`Outros jogos de hoje (${pre.length+post.length})`,[...pre,...post].map(linhaJ).join(''),'fold'):''}`;}
 
 // ------------------------------------------------------------------ saúde da automação
@@ -1075,14 +1077,19 @@ function revisar(id){const e=atual().entradas.find(e=>e.id===id);if(!e)return;co
 
 // ------------------------------------------------------------------ demonstração
 // Um jogo real já encerrado, passo a passo. Fica só nesta tela: os dados da pessoa esperam em G e nenhum recado sai para o motor.
-let G=null,D=null,passo=0,errDemo='';
-async function demo(){errDemo='';if(!D){try{const r=raiz();const x=await fetch(`${r.replace('https://api.github.com/repos/','https://raw.githubusercontent.com/')}/main/robo/blowout/demo.json`,{cache:'no-store'});if(!r||!x.ok)throw 0;D=await x.text();}catch(e){D=null;errDemo='Não consegui abrir a demonstração agora. Tente de novo em instantes.';S.render(true);return;}}
-  if(!G)G={P,H,aba:ui.aba,J:JSON.parse(D)};const v=((G.P||{}).cfg||{}).valor_unidade;if(v)G.J.passos.forEach(p=>p.P.cfg.valor_unidade=v);ir(0);}
+// Uma demonstração nova (DEMO.v) se mostra sozinha até a pessoa sair dela ou passar o prazo: abre direto na chegada, se a aba estiver parada; com jogo ao vivo, só se oferece no topo.
+// Entrada de verdade vem sempre na frente: esconde o convite e fecha a demonstração aberta.
+const DEMO={v:'20261229',ate:1798772400};
+let G=null,D=null,passo=0,errDemo='',chegou=false;
+const vivas=p=>((p||{}).entradas||[]).filter(viva).map(e=>e.id),inedita=()=>!G&&agora()<DEMO.ate&&lsG('bl_demo','')!==DEMO.v&&!vivas(P).length;
+const convite=()=>P&&ui.aba==='agora'&&inedita()?`<div class="bl-dm"><div><b>Demonstração pronta</b></div><p>Veja como aparecem a múltipla e as individuais, num jogo que já acabou.</p><div class="bl-bt"><button class="btn sm pri" data-bl="demo" type="button">Ver agora</button><button class="btn sm" data-bl="sair" type="button">Dispensar</button></div></div>`:'';
+async function demo(){errDemo='';if(!D){try{const r=raiz();const x=await fetch(`${r.replace('https://api.github.com/repos/','https://raw.githubusercontent.com/')}/main/robo/blowout/demo.json?v=${DEMO.v}`,{cache:'no-store'});if(!r||!x.ok)throw 0;D=await x.text();if(!JSON.parse(D).passos)throw 0;}catch(e){D=null;errDemo='Não consegui abrir a demonstração agora. Tente de novo em instantes.';S.render(true);return;}}
+  if(!G)G={P,H,aba:ui.aba,J:JSON.parse(D),vi:vivas(P)};const v=((G.P||{}).cfg||{}).valor_unidade;if(v)G.J.passos.forEach(p=>p.P.cfg.valor_unidade=v);ir(0);}
 function ir(i){passo=Math.max(0,Math.min(G.J.passos.length-1,i));const p=G.J.passos[passo];P=p.P;H=p.H||{entradas:[]};ui.aba=p.aba;S.render(true);window.scrollTo(0,0);}
-function sair(){if(!G)return;P=G.P;H=G.H;ui.aba=G.aba;G=null;S.render(true);window.scrollTo(0,0);}
+function sair(so){if(!so)lsS('bl_demo',DEMO.v);if(G){P=G.P;H=G.H;ui.aba=G.aba;G=null;}S.render(true);window.scrollTo(0,0);}
 function treino(m){for(const {P:p} of G.J.passos)aplicar(p,m);S.render();}
-function faixaDemo(){if(!G)return errDemo?`<div class="warnbar">${errDemo}</div>`:'';const l=G.J.passos,p=l[passo],b=(d,t,c)=>`<button class="btn sm ${c||''}" data-bl="passo" data-v="${d}" type="button">${t}</button>`;
-  return `<div class="bl-dm" role="status"><div><b>Demonstração · ${esc(G.J.jogo)}</b><span class="gm">Passo ${passo+1} de ${l.length}</span></div><h3>${esc(p.titulo)}</h3><p>${esc(p.texto)}</p><div class="bl-bt">${passo?b(passo-1,'Voltar'):''}${passo<l.length-1?b(passo+1,'Próximo passo','pri'):''}<button class="btn sm" data-bl="sair" type="button">Sair da demonstração</button></div><p class="gm">Jogo já encerrado. Nada aqui entra no seu histórico nem vai para o motor.</p></div>`;}
+function faixaDemo(){if(!G)return (errDemo?`<div class="warnbar">${errDemo}</div>`:'')+convite();const l=G.J.passos,p=l[passo],b=(d,t,c)=>`<button class="btn sm ${c||''}" data-bl="passo" data-v="${d}" type="button">${t}</button>`;
+  return `<div class="bl-dm" role="status"><div><b>Demonstração · ${esc(G.J.jogo)}</b><span class="gm">Passo ${passo+1} de ${l.length}</span></div><h3>${esc(p.titulo)}</h3><p>${esc(p.texto)}</p><div class="bl-bt">${passo?b(passo-1,'Voltar'):''}${passo<l.length-1?b(passo+1,'Próximo passo','pri'):''}<button class="btn sm" data-bl="sair" type="button">Sair da demonstração</button></div><p class="gm">O jogo já acabou, então não aposte. Pode tocar nos botões para treinar: nada entra no seu histórico nem vai para o motor.</p></div>`;}
 
 // ------------------------------------------------------------------ página
 const ABAS=[['agora','Agora',abaAgora],['historico','Histórico',abaHistorico],['unidades','Ajustes',abaUnidades]];
@@ -1094,10 +1101,11 @@ function pg(){const ab=ABAS.find(a=>a[0]===ui.aba)||ABAS[0],casa=ab===ABAS[0],ir
 function ligar(){desenhar();}
 function marca(){const a=document.querySelector('#nav a[data-p="blowout"]');if(!a)return;const p=G?G.P:P&&atual(),n=p&&p.entradas?blocos(p).filter(b=>viva(b.m)&&!minha(b)).length:0;let b=a.querySelector('.bl-n');if(!n){if(b)b.remove();return;}if(!b){b=document.createElement('span');b.className='bl-n';a.appendChild(b);}b.textContent=n;}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bl]');if(!b)return;const a=b.dataset.bl,v=b.dataset.v;
-  if(a==='aba'){ui.aba=v;avisoCfg='';S.render();window.scrollTo(0,0);if(v==='historico')ler();}
+  if(a==='aba'){ui.aba=v;avisoCfg=errDemo='';S.render();window.scrollTo(0,0);if(v==='historico')ler();}
   else if(a==='demo')demo();
   else if(a==='passo')ir(+v);
   else if(a==='sair')sair();
+  else if(a==='abre')alert('Demonstração: este jogo já acabou. Numa entrada de verdade, este botão abre a partida na casa.');
   else if(a==='ver'){ui.ver=v;lsS('bl_ver',v);S.render();}
   else if(a==='revisar')revisar(v);
   else if(a==='fiz')mandar({m:'entrada',id:v,acao:'confirmar'});
