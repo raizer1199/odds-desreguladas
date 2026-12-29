@@ -45,7 +45,7 @@ def _num(v, padrao, lo, hi):
 
 
 # o que o painel pode mudar, com os limites de sanidade
-LIMITES = {"unidade_ind": (0, 20), "unidade_mult": (0.05, 20), "valor_unidade": (0, 100000), "dif_entrada": (8, 30), "max_entradas": (1, 4), "min_jogadores": (2, 5)}
+LIMITES = {"unidade_ind": (0, 20), "unidade_mult": (0.05, 20), "valor_unidade": (0, 100000), "dif_entrada": (8, 30), "max_entradas": (1, 4), "max_entradas4": (0, 2), "min_jogadores": (2, 5)}
 
 
 def configurar(padrao, minha):
@@ -54,7 +54,7 @@ def configurar(padrao, minha):
     for k, (lo, hi) in LIMITES.items():
         if k in (minha or {}):
             c[k] = _num(minha[k], padrao.get(k), lo, hi)
-    for k in ("dif_entrada", "max_entradas", "min_jogadores"):
+    for k in ("dif_entrada", "max_entradas", "max_entradas4", "min_jogadores"):
         c[k] = int(c[k])
     if "telegram" in (minha or {}):
         c["telegram"] = bool(minha["telegram"])

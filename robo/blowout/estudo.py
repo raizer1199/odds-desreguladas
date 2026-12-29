@@ -8,12 +8,14 @@ que não foram usadas para escolher o peso. Sem prova, o peso continua zero.
 Uso: python -m blowout.estudo <pasta com os .jsonl.gz> <banco.db> <estudo.json> [--avisar]"""
 import glob, gzip, json, math, os, random, sqlite3, sys, time, urllib.request
 
+from . import metodo
+
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS meta(chave TEXT PRIMARY KEY, valor TEXT) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS arquivos(nome TEXT PRIMARY KEY, lido INTEGER) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS partidas(jogo TEXT PRIMARY KEY, nome TEXT, dia TEXT, inicio TEXT, fechada INTEGER DEFAULT 0) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS resultados(jogo TEXT, jogador TEXT, pts INTEGER, reb INTEGER, ast INTEGER, tri INTEGER, min REAL, PRIMARY KEY(jogo, jogador)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS momentos(jogo TEXT, q INTEGER, hora INTEGER, pc INTEGER, pf INTEGER, segue10 REAL, fase TEXT, segura TEXT, lida INTEGER, PRIMARY KEY(jogo, q)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS momentos(jogo TEXT, q INTEGER, hora INTEGER, pc INTEGER, pf INTEGER, segue10 REAL, fase TEXT, segura TEXT, lida INTEGER, vinha INTEGER, PRIMARY KEY(jogo, q)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS jogadores(jogo TEXT, q INTEGER, jogador TEXT, resta REAL, normal REAL, fica_fora REAL, sai3 REAL, em_quadra INTEGER, jogou REAL, faltas INTEGER, PRIMARY KEY(jogo, q, jogador)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS linhas(jogo TEXT, q INTEGER, casa TEXT, jogador TEXT, stats TEXT, linha REAL, odd REAL, p REAL, p_casa REAL, situacao TEXT, feito REAL, bb INTEGER, p_parelho REAL, alvo INTEGER, PRIMARY KEY(jogo, q, casa, jogador, stats)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS referencia(jogo TEXT, q INTEGER, jogador TEXT, stats TEXT, linha REAL, odd REAL, PRIMARY KEY(jogo, q, jogador, stats)) WITHOUT ROWID;
@@ -33,6 +35,8 @@ def abrir(caminho):
     con.executescript(ESQUEMA)
     if "lida" not in [c[1] for c in con.execute("PRAGMA table_info(momentos)")]:      # banco feito antes desta coluna
         con.execute("ALTER TABLE momentos ADD COLUMN lida INTEGER")
+    if "vinha" not in [c[1] for c in con.execute("PRAGMA table_info(momentos)")]:     # menor vantagem do mesmo time há 4 e há 8 minutos (desde 29/12/2026)
+        con.execute("ALTER TABLE momentos ADD COLUMN vinha INTEGER")
     if "p_parelho" not in [c[1] for c in con.execute("PRAGMA table_info(linhas)")]:
         con.execute("ALTER TABLE linhas ADD COLUMN p_parelho REAL")
     if "alvo" not in [c[1] for c in con.execute("PRAGMA table_info(linhas)")]:         # titular de quem está perdendo (desde 29/12/2026)
@@ -54,7 +58,7 @@ def guardar(con, nome, L):
         w("INSERT OR REPLACE INTO multiplas VALUES(?,?,?,?,?,?,?,?,?,?,?)", (g, m["id"], *(m.get(k) for k in ("vez", "t", "q", "dif", "odd", "p", "unidades", "res")), json.dumps(m.get("lista"), ensure_ascii=False)))
     for m in L[1:]:
         q = m["q"]
-        w("INSERT OR REPLACE INTO momentos VALUES(?,?,?,?,?,?,?,?,?)", (g, q, m["h"], *m["pl"], m.get("seg"), m.get("fase"), m.get("segura"), m.get("lida")))     # lida: a casa respondeu naquele minuto?
+        w("INSERT OR REPLACE INTO momentos(jogo, q, hora, pc, pf, segue10, fase, segura, lida, vinha) VALUES(?,?,?,?,?,?,?,?,?,?)", (g, q, m["h"], *m["pl"], m.get("seg"), m.get("fase"), m.get("segura"), m.get("lida"), m.get("vem")))     # lida: a casa respondeu naquele minuto?
         con.executemany("INSERT OR REPLACE INTO jogadores VALUES(?,?,?,?,?,?,?,?,?,?)", [(g, q, i, *v[:7]) for i, v in m["j"].items()])
         con.executemany("INSERT OR REPLACE INTO linhas VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [(g, q, a[9] if len(a) > 9 else "betrebels", *a[:7], a[7] if len(a) > 7 else None, a[8] if len(a) > 8 else None, a[10] if len(a) > 10 else None, a[11] if len(a) > 11 else None) for a in m["l"]])
         con.executemany("INSERT OR REPLACE INTO referencia VALUES(?,?,?,?,?,?)", [(g, q, *r[:4]) for r in m.get("ref") or []])
@@ -106,14 +110,14 @@ def sorteio(por, f, n=600, sem=7):
 def leituras(con, regra):
     """Linhas reais abertas de partidas encerradas, já com o que aconteceu. Empate com a linha não conta."""
     out = []
-    for g, dia, q, casa, i, st, li, odd, p, pc, sit, feito, alvo, a, b, seg, re, no, *of in con.execute(
-            "SELECT l.jogo, t.dia, l.q, l.casa, l.jogador, l.stats, l.linha, l.odd, l.p, l.p_casa, l.situacao, l.feito, l.alvo, m.pc, m.pf, m.segue10, j.resta, j.normal, r.pts, r.reb, r.ast, r.tri FROM linhas l"
+    for g, dia, q, casa, i, st, li, odd, p, pc, sit, feito, alvo, a, b, seg, vem, re, no, *of in con.execute(
+            "SELECT l.jogo, t.dia, l.q, l.casa, l.jogador, l.stats, l.linha, l.odd, l.p, l.p_casa, l.situacao, l.feito, l.alvo, m.pc, m.pf, m.segue10, m.vinha, j.resta, j.normal, r.pts, r.reb, r.ast, r.tri FROM linhas l"
             " JOIN partidas t ON t.jogo=l.jogo AND t.fechada=1 JOIN momentos m ON m.jogo=l.jogo AND m.q=l.q JOIN resultados r ON r.jogo=l.jogo AND r.jogador=l.jogador"
             " LEFT JOIN jogadores j ON j.jogo=l.jogo AND j.q=l.q AND j.jogador=l.jogador"):
         v = sum(dict(zip(("pts", "reb", "ast", "tri"), of))[s] for s in st.split("+"))
         if v == li or sit in ("a linha já foi batida", "jogador fora da partida") or not 0 < pc < 1:
             continue
-        x = {"g": g, "dia": dia or "", "alvo": alvo, "q": q, "k": (g, casa, i, st), "p": p, "pc": pc, "odd": odd, "bateu": v < li, "dif": abs(a - b), "seg": seg or 0, "queda": 1 - re / no if re is not None and no and no > .3 else 0.0, "sit": sit}
+        x = {"g": g, "dia": dia or "", "alvo": alvo, "q": q, "k": (g, casa, i, st), "p": p, "pc": pc, "odd": odd, "bateu": v < li, "dif": abs(a - b), "seg": seg or 0, "vem": vem or 0, "queda": 1 - re / no if re is not None and no and no > .3 else 0.0, "sit": sit}
         if regra(x):
             out.append(x)
     return out
@@ -221,11 +225,12 @@ def aperto(con):
 
 def medir(con, cfg):
     n = lambda q, *a: con.execute(q, a).fetchone()[0] or 0
-    desde, de, ate = cfg["metodo_desde"], 2160 - 60 * cfg["janela_de"], 2160 - 60 * cfg["janela_refaz"]      # a regra foi escolhida com as noites anteriores: só conta o que veio depois dela
-    Z = leituras(con, lambda x: x["dia"] >= desde and x["alvo"] and x["dif"] >= cfg["dif_entrada"] and de <= x["q"] <= ate)
+    desde = cfg["metodo_desde"]                                # a regra foi escolhida com as noites anteriores: só conta o que veio depois dela
+    hora = lambda q, dif, vem: dif >= cfg["dif_entrada"] and metodo.janela(q, 2, cfg) and (q < metodo.FIM_3Q or cfg["max_entradas4"] > 0 and (vem or 0) >= cfg["vinha4"])
+    Z = leituras(con, lambda x: x["dia"] >= desde and x["alvo"] and hora(x["q"], x["dif"], x["vem"]))
     aberto = leituras(con, lambda x: x["dif"] >= 10)
     s, mu = sinais(con, desde=desde), multiplas(con, desde=desde); z = resumo_zona(Z); u = con.execute("SELECT max(dia) FROM partidas WHERE fechada=1").fetchone()[0]
-    ult = {"dia": u, "partidas": n("SELECT count(*) FROM partidas WHERE dia=? AND fechada=1", u), "abertas": n("SELECT count(DISTINCT m.jogo) FROM momentos m JOIN partidas t ON t.jogo=m.jogo WHERE t.dia=? AND t.fechada=1 AND abs(m.pc-m.pf)>=? AND m.q BETWEEN ? AND ?", u, cfg["dif_entrada"], de, ate),
+    ult = {"dia": u, "partidas": n("SELECT count(*) FROM partidas WHERE dia=? AND fechada=1", u), "abertas": len({g for g, q, dif, vem in con.execute("SELECT m.jogo, m.q, abs(m.pc-m.pf), m.vinha FROM momentos m JOIN partidas t ON t.jogo=m.jogo WHERE t.dia=? AND t.fechada=1", (u,)) if hora(q, dif, vem)}),
            "linhas": n("SELECT count(*) FROM linhas l JOIN partidas t ON t.jogo=l.jogo WHERE t.dia=?", u), "sinais": sinais(con, u, desde), "multiplas": multiplas(con, u, desde)} if u else None
     falta = {"partidas": max(0, META["partidas"] - s["partidas"]), "sinais": max(0, META["sinais"] - s["n"])}
     return {"t": int(time.time()), "desde": desde, "noites": n("SELECT count(DISTINCT dia) FROM partidas WHERE fechada=1 AND dia>=?", desde), "partidas": n("SELECT count(*) FROM partidas WHERE fechada=1"), "linhas": n("SELECT count(*) FROM linhas"),
