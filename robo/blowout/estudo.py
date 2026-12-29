@@ -3,7 +3,7 @@ resultado oficial, mede quem erra menos (o modelo ou a casa) e diz o que ainda f
 
 Roda sozinho no GitHub quando a rodada acaba (o motor chama) e, de reserva, toda manhã. Só biblioteca padrão.
 Ele não mexe em regra nenhuma, com uma exceção: o PESO da opinião da casa na chance de under, e só quando o ganho estiver provado em partidas
-que não foram usadas para escolher o peso. Sem prova, o peso continua zero.
+que não foram usadas para escolher o peso. Sem prova, vale o peso do config.json (25%, escolhido em 468 jogos com odds reais).
 
 Uso: python -m blowout.estudo <pasta com os .jsonl.gz> <banco.db> <estudo.json> [--avisar]"""
 import glob, gzip, json, math, os, random, sqlite3, sys, time, urllib.request
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS referencia(jogo TEXT, q INTEGER, jogador TEXT, stats 
 CREATE TABLE IF NOT EXISTS sinais(jogo TEXT, chave TEXT, jogador TEXT, nome TEXT, stats TEXT, linha REAL, odd REAL, p REAL, p_casa REAL, ev REAL, classe TEXT, hora INTEGER, dif INTEGER, quando TEXT, final REAL, res TEXT, PRIMARY KEY(jogo, chave)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS multiplas(jogo TEXT, chave TEXT, vez INTEGER, hora INTEGER, q INTEGER, dif INTEGER, odd REAL, p REAL, unidades REAL, res TEXT, lista TEXT, PRIMARY KEY(jogo, chave)) WITHOUT ROWID;
 """
-PESOS = [k / 10 for k in range(11)]
+PESOS = [k / 20 for k in range(21)]
 CEDO = 15                                                     # diferença no intervalo que faz a casa se preparar para o blowout
 MIN_PARTIDAS_PESO = 30                                        # abaixo disso o sorteio por partida (bootstrap) não é confiável
 META = {"partidas": 40, "sinais": 100}                        # régua escrita ANTES de haver resultado; só informa, não bloqueia nada
@@ -115,7 +115,7 @@ def leituras(con, regra):
             " JOIN partidas t ON t.jogo=l.jogo AND t.fechada=1 JOIN momentos m ON m.jogo=l.jogo AND m.q=l.q JOIN resultados r ON r.jogo=l.jogo AND r.jogador=l.jogador"
             " LEFT JOIN jogadores j ON j.jogo=l.jogo AND j.q=l.q AND j.jogador=l.jogador"):
         v = sum(dict(zip(("pts", "reb", "ast", "tri"), of))[s] for s in st.split("+"))
-        if v == li or sit in ("a linha já foi batida", "jogador fora da partida") or not 0 < pc < 1:
+        if v == li or sit in ("a linha já foi batida", "jogador fora da partida", "esperando a estatística") or not 0 < pc < 1:      # na espera, a linha já sabe de um lance que a conta não sabe
             continue
         x = {"g": g, "dia": dia or "", "alvo": alvo, "q": q, "k": (g, casa, i, st), "p": p, "pc": pc, "odd": odd, "bateu": v < li, "dif": abs(a - b), "seg": seg or 0, "vem": vem or 0, "queda": 1 - re / no if re is not None and no and no > .3 else 0.0, "sit": sit}
         if regra(x):
@@ -235,7 +235,7 @@ def medir(con, cfg):
     falta = {"partidas": max(0, META["partidas"] - s["partidas"]), "sinais": max(0, META["sinais"] - s["n"])}
     return {"t": int(time.time()), "desde": desde, "noites": n("SELECT count(DISTINCT dia) FROM partidas WHERE fechada=1 AND dia>=?", desde), "partidas": n("SELECT count(*) FROM partidas WHERE fechada=1"), "linhas": n("SELECT count(*) FROM linhas"),
             "mercados": n("SELECT count(*) FROM (SELECT DISTINCT jogo, casa, jogador, stats FROM linhas)"), "ultima": ult, "zonas": {"parelho": resumo_zona(leituras(con, lambda x: x["dif"] < 10)), "aberto": resumo_zona(aberto), "metodo": z},
-            "calibracao": calibracao(Z), "peso": peso(aberto, cfg.get("peso_casa") or 0.0), "sinais": s, "multiplas": mu, "minutos": minutos(con), "abertos": abertos(con), "aperto": aperto(con), "meta": META, "falta": falta,
+            "calibracao": calibracao(Z), "peso": peso([x for x in aberto if x["alvo"] and x["dia"] >= desde], cfg.get("peso_casa") or 0.0), "sinais": s, "multiplas": mu, "minutos": minutos(con), "abertos": abertos(con), "aperto": aperto(con), "meta": META, "falta": falta,
             "provado": not any(falta.values()) and bool(s.get("ic")) and s["ic"][0] > 0}
 
 

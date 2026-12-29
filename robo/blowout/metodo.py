@@ -3,6 +3,7 @@
   meio do 3º quarto, vantagem de 13 ou mais   -> 1ª entrada: a múltipla com todos eles + uma individual de cada um, para cobrir
   a linha de alguém subiu e o jogo segue aberto -> a mesma múltipla de novo, com linhas melhores (3 entradas por jogo, no máximo)
   4º quarto, blowout que já vinha do 3º         -> mais uma entrada, só enquanto ainda houver linha com margem (até faltarem 5 minutos)
+  em cada jogador: a odd tem de pagar 5% ou mais acima da nossa conta, e a linha que acabou de mexer espera a estatística chegar (sinais.espera)
   fim do 3º quarto e reta final                 -> não: a linha está esmagada, qualquer lance perde
 
 Este arquivo só decide. Quem lê os dados, avisa e registra é o motor. De onde saiu cada número: BLOWOUT.md, seção 6."""
@@ -53,10 +54,10 @@ def lances(folga):
 
 
 def nota(a, cfg):
-    """Vantagem da linha (cesta de 3 com um desconto: rendeu menos). None: não serve, porque está sem folga ou a casa já esmagou."""
-    ev = a["ev"] - (.05 if a["stats"] == "tri" else 0)
+    """O valor da linha (quanto a odd paga acima da nossa conta). None: não serve, porque está sem folga, a casa já esmagou ou a estatística ainda não alcançou a linha."""
+    ev = a["ev"]
     folga = cfg["folga_pontos"] if a["stats"] == "pts" else cfg["folga_min"]
-    return ev if a["aberto"] and a["bb"] and a["stats"] in COMBINA and lances(a["folga"]) >= folga and ev >= cfg["ev_perna"] else None
+    return ev if a["aberto"] and a["bb"] and not a.get("espera") and a["stats"] in COMBINA and lances(a["folga"]) >= folga and ev >= cfg["ev_perna"] else None
 
 
 def variavel(j, a, dif):
@@ -115,30 +116,34 @@ def escolher(av, js, dif, q, cfg, antes=(), vem=0):
     if antes and q - antes[-1]["q"] < cfg["espera_refazer"]:
         return None, "acabou de sair uma entrada"
     ant = {x["id"]: x for x in antes[-1]["lista"]} if antes else {}
-    por, sel, fora = {}, [], []
+    por, sel, fora, presos = {}, [], [], set()
     alvo = alvos(js)
     for a in av:
         if a["id"] in alvo and a["aberto"] and a["bb"] and a["stats"] in COMBINA:
             por.setdefault(a["id"], []).append(a)
     for i, l in por.items():
         bons = [a for a in l if nota(a, cfg) is not None]
-        igual = [a for a in (bons if q4 else l) if i in ant and a["stats"] == ant[i]["stats"] and lances(a["folga"]) >= 1]      # refazer é repetir: o mesmo mercado de cada um
+        igual = [a for a in (bons if q4 else l) if i in ant and a["stats"] == ant[i]["stats"] and lances(a["folga"]) >= 1 and not a.get("espera")]      # refazer é repetir: o mesmo mercado de cada um
+        if not igual and any(a.get("espera") and (a["stats"] == ant[i]["stats"] if i in ant else not bons and nota({**a, "espera": 0}, cfg) is not None) for a in l):
+            presos.add(i); continue                           # a linha acabou de se mexer: espera a estatística mostrar o lance
         if not igual and not bons:
             fora.append(js[i]["nome"]); continue
         a = igual[0] if igual else max(bons, key=lambda a: nota(a, cfg))
         sel.append({"id": i, "jogador": js[i]["nome"], "stats": a["stats"], "mercado": NOME_STAT[a["stats"]], "linha": a["linha"], "odd": a["odd"], "p": round(a["p"], 3), "var": variavel(js[i], a, dif),
                     **({"era": ant[i]["linha"]} if igual else {}), "a": a})
     minimo = cfg["min_jogadores4" if q4 else "min_jogadores"]
+    if len(sel) < minimo <= len(sel) + len(presos):
+        return None, "esperando a estatística alcançar a linha"
     if len(sel) < minimo:
         return None, f"só {len(sel)} {'titular' if len(sel) == 1 else 'titulares'} com linha boa (mínimo {minimo})"
     sel.sort(key=lambda s: -s["p"]); sel = sel[:cfg["max_pernas"]]
     subiu = [s["jogador"] for s in sel if "era" in s and s["linha"] >= s["era"] + 1]
     if antes and not subiu and not q4:
-        return None, "nenhuma linha subiu"
+        return None, "esperando a estatística alcançar a linha" if presos else "nenhuma linha subiu"
     ja = {x["id"] for e in antes for x in e["lista"]}         # cada jogador tem uma individual só, na primeira vez em que aparece
     prod = math.prod(s["odd"] for s in sel)
     p = conjunta([(s["p"], 0, 0) for s in sel], cfg["rho_time"], cfg["rho_jogo"])
-    return {"vez": vez, "sel": sel, "cobrir": [s["id"] for s in sel if s["id"] not in ja], "subiu": subiu, "fora": fora, "faltam": sorted(alvo - set(por)), "p": round(p, 4), "odd_produto": round(prod, 2), "odd": round(prod * (1 - cfg["desconto_mesma_partida"]), 2), "porque": porque(q, dif, vez, subiu)}, ""
+    return {"vez": vez, "sel": sel, "cobrir": [s["id"] for s in sel if s["id"] not in ja], "subiu": subiu, "fora": fora, "faltam": sorted(alvo - set(por) | presos), "p": round(p, 4), "odd_produto": round(prod, 2), "odd": round(prod * (1 - cfg["desconto_mesma_partida"]), 2), "porque": porque(q, dif, vez, subiu)}, ""
 
 
 def situacao(q, dif, cfg, antes=(), motivo="", vem=0):

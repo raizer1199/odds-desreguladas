@@ -18,7 +18,7 @@ from blowout.modelo import Modelos, mais_novo  # noqa: E402
 from blowout.partida import Partida, instante, REGULAR  # noqa: E402
 from blowout.perfis import Perfis, carregar_tecnicos, dia_jogo, resumo  # noqa: E402
 
-VERSAO = "2.1"
+VERSAO = "2.2"
 INICIO_MODELO = 1440                                          # o modelo foi treinado do intervalo em diante
 TRAVADO = 420                                                 # segundos sem uma volta do laço: algo prendeu o motor
 PARADO_EV = 45                                                # minutos: o robô das odds grava a cada poucos minutos, com ou sem jogo
@@ -93,7 +93,6 @@ class Jogo:
         self.segura = ""                                      # por que as entradas estão seguradas agora ("" = liberadas)
         self.esp, self.porque = None, ""                      # leituras seguidas com entrada pronta · por que não há entrada agora
         self.aberto = {}                                      # (casa, jogador) -> última vez com linha aberta
-        self.pontos = {}                                      # casa -> [(hora, pontos que ela mostra e a estatística ainda não)]
 
     def vivo(self):
         return self.a["situacao"] == "in" and not self.fechado
@@ -246,24 +245,18 @@ class Motor:
         if ag - j.lido > self.cfg["dado_velho"]:
             return f"estatística parada há {int(ag - j.lido)} s"
         for c, k in j.casas.items():
-            if k.get("t") and ag - k.get("visto", 0) < 60 and k["t"] - j.t > self.cfg["dado_velho"]:
+            if k.get("t") and ag - k.get("visto", 0) < 60 and k["t"] - j.t > self.cfg["atraso_relogio"]:
                 return "a estatística está atrás do relógio da casa"
             if k.get("placar") and ag - k.get("visto", 0) < 60:
                 d = sum(k["placar"]) - sum(j.jogo["placar"])
-                if abs(d) > self.cfg["tolerancia_placar"]:
+                if d > self.cfg["atraso_placar"] or -d > self.cfg["tolerancia_placar"]:      # a estatística chega sempre uns 40 s depois: atraso normal quem resolve é a espera de cada linha
                     return "a estatística está atrás do placar da casa" if d > 0 else "a casa está atrás do placar oficial"
         return ""
 
-    def atrasada(self, j):
-        """A casa já mostra ponto que a estatística ainda não mostrou? Sinal novo nessa hora nasce de conta velha: nas gravações de 26/12/2026 a chance de
-        under do jogador saía 17 pontos acima da verdadeira. Diferença que não some em 150 s não é atraso, é correção de placar: aí vale só a tolerância."""
-        ag, atras = self.agora(), False
-        for c, k in j.casas.items():
-            if k.get("placar") and ag - k.get("visto", 0) < 60:
-                h = j.pontos[c] = [x for x in j.pontos.get(c, []) if ag - x[0] <= 150] + [(ag, sum(max(0, a - b) for a, b in zip(k["placar"], j.jogo["placar"])))]
-                fixa = min(d for _, d in h) if len(h) >= 4 and ag - h[0][0] >= 100 else 0
-                atras = atras or h[-1][1] > fixa
-        return atras
+    def vantagem(self, j):
+        """A menor entre a vantagem da estatística e a do placar da casa, que chega antes: ninguém entra num jogo que acabou de apertar."""
+        c, f = j.jogo["placar"]; s = 1 if c > f else -1
+        return min([abs(c - f), *(s * (k["placar"][0] - k["placar"][1]) for k in j.casas.values() if k.get("placar") and self.agora() - k.get("visto", 0) < 60)])
 
     def ler_mercado(self, j, casa, m):
         ag, k = self.agora(), j.casas[casa]
@@ -280,8 +273,11 @@ class Motor:
             if a["aberto"] and (not h or (h[-1][1], h[-1][2]) != (a["linha"], a["odd"])):
                 h.append([round(ag), a["linha"], a["odd"], round(a["p"], 3)])
                 del h[:-25]
+            if a["aberto"]:
+                a["espera"] = sinais.espera(h, ag, max(self.cfg["espera_estatistica"][s] for s in a["stats"].split("+")), self.cfg["salto_odd"])
+                a["fora"] = "esperando a estatística" if a["espera"] else a["fora"]      # fica gravado: leitura com a conta atrasada não serve para estudo
         self.livro.seguir(j.id, casa, av, ag)
-        j.segura = self.confiavel(j) or ("a estatística ainda não mostrou os últimos pontos" if self.atrasada(j) else "")
+        j.segura = self.confiavel(j)
         if not j.segura and casa == self.padrao["casas"][0]["nome"]:
             self.decidir(j, casa)
 
@@ -294,6 +290,7 @@ class Motor:
         if j.t - j.ult_reg >= 55 and (j.jogo["dif"] >= 8 or av):
             j.ult_reg = j.t
             j.reg.append({"h": round(self.agora()), "q": round(j.t), "pl": j.jogo["placar"], "seg": j.jogo["chances"]["segue_10"], "vem": metodo.vinha(j.jogo), "fase": j.jogo["fase"], "segura": j.segura, "lida": int(any(self.agora() - k["lido"] < 90 for k in j.casas.values())),
+                          "atraso": next((round(k["t"] - j.t) for k in j.casas.values() if k.get("t") and self.agora() - k.get("visto", 0) < 60), None),      # segundos de jogo que a casa está na frente da estatística
                           "j": {i: [x["resta"], x["resta_normal"], x["fica_fora"], (x.get("sai") or {}).get("3"), int(x["em_quadra"]), x["min"], x["faltas"]] for i, x in j.js.items()},
                           "l": [[a["id"], a["stats"], a["linha"], a["odd"], round(a["p_modelo"], 3), round(a["p_casa"], 3), a["fora"] or "serve", a["feito"], int(a["bb"]), casa[id(a)], round(a["p_parelho"], 3), int(a["id"] in alvo)] for a in av], "bb": sum(a["bb"] for a in av),
                           "ref": [[i, s, l, o] for (i, s), (l, o, *_) in j.ref.items()] if self.agora() - j.lido_ref < 90 else []})
@@ -311,7 +308,7 @@ class Motor:
     def decidir(self, j, casa):
         """Uma leitura boa do mercado: já é hora de entrar? A entrada só sai confirmada em duas leituras e, se faltar titular com o mercado suspenso, espera um pouco por ele."""
         ag, antes = self.agora(), self.anteriores(j)
-        x, j.porque = metodo.escolher(j.av[casa], j.js, j.jogo["dif"], j.t, self.cfg, antes, metodo.vinha(j.jogo))
+        x, j.porque = metodo.escolher(j.av[casa], j.js, self.vantagem(j), j.t, self.cfg, antes, metodo.vinha(j.jogo))
         if not x:
             j.esp = None; return
         j.esp = [j.esp[0], j.esp[1] + 1] if j.esp else [ag, 1]

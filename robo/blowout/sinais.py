@@ -1,7 +1,7 @@
 """BLOWOUT ENGINE - as linhas de UNDER: compara a projeção de cada jogador com a linha aberta e acompanha quem já entrou.
 
 Independente do método EV+: não usa Pinnacle, força, EV mínimo nem filtros dele. Quem decide a entrada é o metodo.py."""
-import re, unicodedata
+import math, re, unicodedata
 
 from . import metodo
 from .analise import SAIU_DE_VEZ
@@ -80,6 +80,18 @@ def motivo_fora(a, j, cfg):
     if metodo.nota(a, cfg) is None:
         return "linha sem folga" if metodo.lances(a["folga"]) < (cfg["folga_pontos"] if a["stats"] == "pts" else cfg["folga_min"]) else "a casa já esmagou a linha"
     return None
+
+
+def espera(h, ag, seg, salto):
+    """Quantos segundos ainda esperar até a conta e a linha falarem do mesmo lance (0 = já falam). A casa mexe na linha 5 a 10 s depois do lance; a estatística
+    aberta só mostra o lance uns 40 s depois. Se a linha subiu há pouco (ou a odd saltou na mesma linha), falta um lance na conta e o valor que aparece é falso.
+    h: as leituras da linha, gravadas só quando mudam: [[hora, linha, odd, ...]]; a última é a de agora."""
+    ult = h[0][0]                                             # começou a ser vista há pouco: também espera
+    vale = [x for n, x in enumerate(h) if n + 1 == len(h) or h[n + 1][0] > ag - seg]      # as que valeram em algum momento desse tempo
+    for n, b in enumerate(vale):
+        if any(b[1] > a[1] or b[1] == a[1] and b[2] > salto * a[2] for a in vale[:n]):
+            ult = max(ult, b[0])
+    return max(0, math.ceil(ult + seg - ag))
 
 
 def chave_stat(stats):
