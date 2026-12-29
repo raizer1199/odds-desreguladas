@@ -1,0 +1,38 @@
+name: blowout histórico
+# Lê, de graça e sem gastar a cota, o histórico real de odds de jogadores durante os jogos que já acabaram (OddsPapi), para estudar o método.
+# Só roda quando chamado. O resultado sai cifrado: só abre no computador do dono do projeto.
+on:
+  workflow_dispatch:
+    inputs:
+      modo: {description: "olhar ou coletar", default: "olhar"}
+      casas: {description: "até 3 casas, separadas por vírgula", default: "quickwin,fanduel,draftkings"}
+      minutos: {description: "tempo máximo", default: "150"}
+permissions:
+  contents: read
+concurrency:
+  group: blowout-historico
+jobs:
+  historico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with: {python-version: "3.12"}
+      - name: Ler o histórico
+        env:
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          MODO: ${{ inputs.modo }}
+          CASAS: ${{ inputs.casas }}
+          MINUTOS: ${{ inputs.minutos }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          mkdir -p saida && cd saida
+          if [ "$MODO" = coletar ]; then python ../robo/blowout/pesquisa/historico_casas.py coletar "$CASAS" odds "$MINUTOS"; else python ../robo/blowout/pesquisa/historico_casas.py olhar; fi
+      - name: Cifrar
+        if: ${{ always() }}
+        run: |
+          tar cf saida.tar saida && openssl cms -encrypt -binary -stream -aes256 -in saida.tar -outform DER -out saida.cms robo/blowout/pesquisa/historico.pem && ls -la saida.cms
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ always() }}
+        with: {name: historico, path: saida.cms, retention-days: 3}
