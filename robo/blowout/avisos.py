@@ -53,7 +53,7 @@ def entrada(m, jogo, perde, cfg):
         L += ["", f"<b>INDIVIDUAIS</b> · {exposto(cfg['unidade_ind'], cfg)} " + (f"em cada um dos {n}, para cobrir" if len(novos) == n else f"só em {esc(' e '.join(novos))}, que ainda não tinha{'m' if len(novos) > 1 else ''}")]
     elif m["vez"] > 1 and cfg["unidade_ind"] > 0:
         L += ["", "Só a múltipla: as individuais são as que você já fez."]
-    return "\n".join(L + ["", f"<b>Por quê:</b> {esc(m['porque'])}.", *([f"⏱ {esc(m['pausa'])}."] if m.get("pausa") else []), "", "Monte em Criar Aposta. Se a linha de alguém já caiu, tire esse jogador."])
+    return "\n".join(L + ["", f"<b>Por quê:</b> {esc(m['porque'])}.", *([f"⏱ {esc(m['pausa'])}."] if m.get("pausa") else []), "", "Monte em Criar Aposta. " + ("Se a linha de alguém já caiu, tire esse jogador." if n > 2 else "Se a linha de um dos dois já caiu, faça só a individual do outro." if m["junto"] else "Se a linha de um dos dois já caiu, deixe passar.")])
 
 
 def voltou(minutos):

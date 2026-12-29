@@ -123,8 +123,8 @@ def escolher(av, js, dif, q, cfg, antes=(), vem=0):
             por.setdefault(a["id"], []).append(a)
     for i, l in por.items():
         bons = [a for a in l if nota(a, cfg) is not None]
-        igual = [a for a in (bons if q4 else l) if i in ant and a["stats"] == ant[i]["stats"] and lances(a["folga"]) >= 1 and not a.get("espera")]      # refazer é repetir: o mesmo mercado de cada um
-        if not igual and any(a.get("espera") and (a["stats"] == ant[i]["stats"] if i in ant else not bons and nota({**a, "espera": 0}, cfg) is not None) for a in l):
+        igual = [a for a in bons if i in ant and a["stats"] == ant[i]["stats"]]      # refazer é repetir o mercado de cada um, desde que a linha dele continue boa
+        if not igual and any(a.get("espera") and nota({**a, "espera": 0}, cfg) is not None and (a["stats"] == ant[i]["stats"] if i in ant else not bons) for a in l):
             presos.add(i); continue                           # a linha acabou de se mexer: espera a estatística mostrar o lance
         if not igual and not bons:
             fora.append(js[i]["nome"]); continue
