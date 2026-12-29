@@ -3,7 +3,7 @@ passa por todas as páginas e abas e avisa no Telegram se alguma coisa quebrou. 
 
 Parte 1, site real: abre sem senha, confere que carrega, que está trancado, que nada estoura a tela e que os dois motores estão atualizando.
 Parte 2, dados de exemplo: a MESMA página publicada, mas com as respostas trocadas por uma amostra (senha de teste, nada da pessoa). Serve para
-          testar o painel por dentro, inclusive revisar, confirmar e mudar a configuração, sem encostar na conta de ninguém.
+          testar o painel por dentro, inclusive "Fiz tudo" e corrigir uma aposta, sem encostar na conta de ninguém.
 O Playwright só abre o site do próprio projeto. Ele não entra em casa de aposta nenhuma.
 
 Uso: python blowout/vistoria.py [--pasta fotos] [--navegador msedge] [--arquivo index.html] [--esperar index.html]    depois: --pasta fotos --avisar"""
@@ -115,15 +115,24 @@ class Vistoria:
             pg.evaluate("location.hash='#blowout'"); pg.wait_for_selector("[data-bl=aba][data-v=historico]", timeout=30000); self.olhar(pg, f"{tela} · exemplo agora", 200)
             for a in ABAS:
                 pg.click(f"[data-bl=aba][data-v={a}]"); pg.wait_for_timeout(700 if a == "historico" else 150); self.olhar(pg, f"{tela} · exemplo {a}", 200); pg.click("[data-bl=aba][data-v=agora]")
-            pg.locator(".bl-e:not(:has-text(\"Múltipla\")) [data-bl=revisar]").first.click(); pg.wait_for_selector("#blOdd")
-            ficha = pg.inner_text("#mbox")
-            for c in ("Plataforma", "Partida", "Jogador", "Mercado", "Linha", "Odd", "Valor configurado", "Tipo"):
+            r = lambda: [m for u, m in self.recados if u.endswith("/repos/a/cad/issues/2/comments")]
+            bloco = pg.locator(".bl-e:has([data-bl=fiz])").first; bloco.wait_for(); texto = bloco.text_content()
+            for c in ("Múltipla de", "1ª entrada", "de chance", "Individuais para cobrir", "Por quê:", "Abrir na", "Fiz tudo", "Não fiz"):
+                if c not in texto:
+                    self.falha(f"{tela} · entrada: falta \"{c}\"")
+            bloco.locator("[data-bl=fiz]").click(); pg.wait_for_timeout(700); n1 = r()      # um toque: a múltipla e as individuais
+            if len(n1) != 1 or n1[0].get("acao") != "confirmar" or "odd" in n1[0]:
+                self.falha(f"{tela} · fiz tudo: o recado para o motor saiu errado: {json.dumps(n1, ensure_ascii=False)[:160]}")
+            um = pg.locator(".bl-iv [data-bl=revisar]").first
+            if not um.is_visible():
+                pg.locator("details:has(.bl-iv) > summary").first.click()
+            um.click(); pg.wait_for_selector("#blOdd"); ficha = pg.inner_text("#mbox")
+            for c in ("Partida", "Individual", "Odd", "Unidades", "Linha"):
                 if c.lower() not in ficha.lower():
-                    self.falha(f"{tela} · revisar: falta o campo {c}")
-            pg.screenshot(path=os.path.join(self.pasta, f"{tela}-revisar.png")); pg.fill("#blOdd", "1,95"); pg.fill("#blUn", "2"); pg.locator("[data-bl=confirma]").first.click(); pg.wait_for_timeout(900)
-            r = [m for u, m in self.recados if u.endswith("/repos/a/cad/issues/2/comments")]
-            if len(r) != 1 or r[0].get("acao") != "confirmar" or r[0].get("odd") != 1.95 or r[0].get("un") != 2:
-                self.falha(f"{tela} · confirmar: o recado para o motor saiu errado: {json.dumps(r, ensure_ascii=False)[:160]}")
+                    self.falha(f"{tela} · corrigir: falta o campo {c}")
+            pg.screenshot(path=os.path.join(self.pasta, f"{tela}-corrigir.png")); pg.fill("#blOdd", "1,95"); pg.fill("#blUn", "2"); pg.locator("[data-bl=confirma]").first.click(); pg.wait_for_timeout(900); n2 = r()[1:]
+            if len(n2) != 1 or n2[0].get("acao") != "confirmar" or n2[0].get("odd") != 1.95 or n2[0].get("un") != 2:
+                self.falha(f"{tela} · corrigir: o recado para o motor saiu errado: {json.dumps(n2, ensure_ascii=False)[:160]}")
             ctx.close()
 
     def motores(self):

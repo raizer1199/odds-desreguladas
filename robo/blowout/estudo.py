@@ -15,9 +15,10 @@ CREATE TABLE IF NOT EXISTS partidas(jogo TEXT PRIMARY KEY, nome TEXT, dia TEXT, 
 CREATE TABLE IF NOT EXISTS resultados(jogo TEXT, jogador TEXT, pts INTEGER, reb INTEGER, ast INTEGER, tri INTEGER, min REAL, PRIMARY KEY(jogo, jogador)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS momentos(jogo TEXT, q INTEGER, hora INTEGER, pc INTEGER, pf INTEGER, segue10 REAL, fase TEXT, segura TEXT, lida INTEGER, PRIMARY KEY(jogo, q)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS jogadores(jogo TEXT, q INTEGER, jogador TEXT, resta REAL, normal REAL, fica_fora REAL, sai3 REAL, em_quadra INTEGER, jogou REAL, faltas INTEGER, PRIMARY KEY(jogo, q, jogador)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS linhas(jogo TEXT, q INTEGER, casa TEXT, jogador TEXT, stats TEXT, linha REAL, odd REAL, p REAL, p_casa REAL, situacao TEXT, feito REAL, bb INTEGER, p_parelho REAL, PRIMARY KEY(jogo, q, casa, jogador, stats)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS linhas(jogo TEXT, q INTEGER, casa TEXT, jogador TEXT, stats TEXT, linha REAL, odd REAL, p REAL, p_casa REAL, situacao TEXT, feito REAL, bb INTEGER, p_parelho REAL, alvo INTEGER, PRIMARY KEY(jogo, q, casa, jogador, stats)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS referencia(jogo TEXT, q INTEGER, jogador TEXT, stats TEXT, linha REAL, odd REAL, PRIMARY KEY(jogo, q, jogador, stats)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS sinais(jogo TEXT, chave TEXT, jogador TEXT, nome TEXT, stats TEXT, linha REAL, odd REAL, p REAL, p_casa REAL, ev REAL, classe TEXT, hora INTEGER, dif INTEGER, quando TEXT, final REAL, res TEXT, PRIMARY KEY(jogo, chave)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS multiplas(jogo TEXT, chave TEXT, vez INTEGER, hora INTEGER, q INTEGER, dif INTEGER, odd REAL, p REAL, unidades REAL, res TEXT, lista TEXT, PRIMARY KEY(jogo, chave)) WITHOUT ROWID;
 """
 PESOS = [k / 10 for k in range(11)]
 CEDO = 15                                                     # diferença no intervalo que faz a casa se preparar para o blowout
@@ -27,11 +28,6 @@ TEMPOS = (("3º quarto", 1440, 2160), ("4º, 12 a 9 min", 2160, 2340), ("4º, 9 
 FAIXAS = (("menos de 10", 0, 10), ("10 a 14", 10, 15), ("15 a 19", 15, 20), ("20 ou mais", 20, 999))
 
 
-def dif_exigida(resta, cfg):
-    """Quanto menos tempo, menor a diferença que decide o jogo: uma régua até o fim do 3º quarto e outra no 4º. resta em minutos."""
-    return cfg.get("dif_min_3q", cfg["dif_min"]) if resta > 12 else cfg["dif_min"]
-
-
 def abrir(caminho):
     con = sqlite3.connect(caminho)
     con.executescript(ESQUEMA)
@@ -39,6 +35,8 @@ def abrir(caminho):
         con.execute("ALTER TABLE momentos ADD COLUMN lida INTEGER")
     if "p_parelho" not in [c[1] for c in con.execute("PRAGMA table_info(linhas)")]:
         con.execute("ALTER TABLE linhas ADD COLUMN p_parelho REAL")
+    if "alvo" not in [c[1] for c in con.execute("PRAGMA table_info(linhas)")]:         # titular de quem está perdendo (desde 29/12/2026)
+        con.execute("ALTER TABLE linhas ADD COLUMN alvo INTEGER")
     return con
 
 
@@ -52,11 +50,13 @@ def guardar(con, nome, L):
         w("UPDATE partidas SET fechada=1 WHERE jogo=?", (g,))
     for s in c.get("sinais") or []:
         w("INSERT OR REPLACE INTO sinais VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (g, s["chave"], *(s.get(k) for k in ("id", "nome", "stats", "linha", "odd", "p", "p_casa", "ev", "classe", "t", "dif", "quando", "final", "res"))))
+    for m in c.get("multiplas") or []:
+        w("INSERT OR REPLACE INTO multiplas VALUES(?,?,?,?,?,?,?,?,?,?,?)", (g, m["id"], *(m.get(k) for k in ("vez", "t", "q", "dif", "odd", "p", "unidades", "res")), json.dumps(m.get("lista"), ensure_ascii=False)))
     for m in L[1:]:
         q = m["q"]
         w("INSERT OR REPLACE INTO momentos VALUES(?,?,?,?,?,?,?,?,?)", (g, q, m["h"], *m["pl"], m.get("seg"), m.get("fase"), m.get("segura"), m.get("lida")))     # lida: a casa respondeu naquele minuto?
         con.executemany("INSERT OR REPLACE INTO jogadores VALUES(?,?,?,?,?,?,?,?,?,?)", [(g, q, i, *v[:7]) for i, v in m["j"].items()])
-        con.executemany("INSERT OR REPLACE INTO linhas VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", [(g, q, a[9] if len(a) > 9 else "betrebels", *a[:7], a[7] if len(a) > 7 else None, a[8] if len(a) > 8 else None, a[10] if len(a) > 10 else None) for a in m["l"]])
+        con.executemany("INSERT OR REPLACE INTO linhas VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [(g, q, a[9] if len(a) > 9 else "betrebels", *a[:7], a[7] if len(a) > 7 else None, a[8] if len(a) > 8 else None, a[10] if len(a) > 10 else None, a[11] if len(a) > 11 else None) for a in m["l"]])
         con.executemany("INSERT OR REPLACE INTO referencia VALUES(?,?,?,?,?,?)", [(g, q, *r[:4]) for r in m.get("ref") or []])
     w("INSERT OR REPLACE INTO arquivos VALUES(?,?)", (nome, int(time.time())))
 
@@ -106,14 +106,14 @@ def sorteio(por, f, n=600, sem=7):
 def leituras(con, regra):
     """Linhas reais abertas de partidas encerradas, já com o que aconteceu. Empate com a linha não conta."""
     out = []
-    for g, q, casa, i, st, li, odd, p, pc, sit, feito, a, b, seg, re, no, *of in con.execute(
-            "SELECT l.jogo, l.q, l.casa, l.jogador, l.stats, l.linha, l.odd, l.p, l.p_casa, l.situacao, l.feito, m.pc, m.pf, m.segue10, j.resta, j.normal, r.pts, r.reb, r.ast, r.tri FROM linhas l"
+    for g, dia, q, casa, i, st, li, odd, p, pc, sit, feito, alvo, a, b, seg, re, no, *of in con.execute(
+            "SELECT l.jogo, t.dia, l.q, l.casa, l.jogador, l.stats, l.linha, l.odd, l.p, l.p_casa, l.situacao, l.feito, l.alvo, m.pc, m.pf, m.segue10, j.resta, j.normal, r.pts, r.reb, r.ast, r.tri FROM linhas l"
             " JOIN partidas t ON t.jogo=l.jogo AND t.fechada=1 JOIN momentos m ON m.jogo=l.jogo AND m.q=l.q JOIN resultados r ON r.jogo=l.jogo AND r.jogador=l.jogador"
             " LEFT JOIN jogadores j ON j.jogo=l.jogo AND j.q=l.q AND j.jogador=l.jogador"):
         v = sum(dict(zip(("pts", "reb", "ast", "tri"), of))[s] for s in st.split("+"))
         if v == li or sit in ("a linha já foi batida", "jogador fora da partida") or not 0 < pc < 1:
             continue
-        x = {"g": g, "q": q, "k": (g, casa, i, st), "p": p, "pc": pc, "odd": odd, "bateu": v < li, "dif": abs(a - b), "seg": seg or 0, "queda": 1 - re / no if re is not None and no and no > .3 else 0.0, "sit": sit}
+        x = {"g": g, "dia": dia or "", "alvo": alvo, "q": q, "k": (g, casa, i, st), "p": p, "pc": pc, "odd": odd, "bateu": v < li, "dif": abs(a - b), "seg": seg or 0, "queda": 1 - re / no if re is not None and no and no > .3 else 0.0, "sit": sit}
         if regra(x):
             out.append(x)
     return out
@@ -170,18 +170,26 @@ def peso(L, base=0.0):
     return {"partidas": len(S), "minimo": MIN_PARTIDAS_PESO, "melhor": m, "ganho": round(ganho(list(por.values())), 4), "ic": ic, "adotado": ok, "valor": m if ok else base, "base": base}
 
 
-def sinais(con, dia=None):
-    """Os sinais que o motor emitiu de verdade, com a odd real que estava na casa (1 unidade em cada)."""
-    L = [dict(zip(("g", "dia", "classe", "p", "odd", "res", "dif"), r)) for r in con.execute("SELECT s.jogo, t.dia, s.classe, s.p, s.odd, s.res, s.dif FROM sinais s JOIN partidas t ON t.jogo=s.jogo WHERE s.res IN ('ganhou','perdeu')") if dia in (None, r[1])]
-    lu = lambda x: x["odd"] - 1 if x["res"] == "ganhou" else -1.0
+def lu(odd, res, u=1.0):
+    return u * (odd - 1) if res == "ganhou" else -u if res == "perdeu" else 0.0
 
-    def bloco(l):
-        por = {}
-        for x in l:
-            por.setdefault(x["g"], []).append(lu(x))
-        roi = lambda ps: sum(sum(p) for p in ps) / sum(len(p) for p in ps)
-        return {"n": len(l), "partidas": len(por), "acerto": round(sum(x["res"] == "ganhou" for x in l) / len(l), 4), "previsto": round(sum(x["p"] for x in l) / len(l), 4), "odd": round(sum(x["odd"] for x in l) / len(l), 3), "lucro": round(sum(map(lu, l)), 2), "retorno": round(roi(list(por.values())), 4), "ic": sorteio(por, roi)} if l else {"n": 0, "partidas": 0}
-    return {**bloco(L), "por_classe": {c: bloco([x for x in L if x["classe"] == c]) for c in ("Muito alta", "Alta", "Média") if any(x["classe"] == c for x in L)}}
+
+def sinais(con, dia=None, desde=""):
+    """As individuais que o método mandou, com a odd real que estava na casa (1 unidade em cada)."""
+    L = [dict(zip(("g", "dia", "p", "odd", "res"), r)) for r in con.execute("SELECT s.jogo, t.dia, s.p, s.odd, s.res FROM sinais s JOIN partidas t ON t.jogo=s.jogo WHERE s.res IN ('ganhou','perdeu')") if dia in (None, r[1]) and (r[1] or "") >= desde]
+    if not L:
+        return {"n": 0, "partidas": 0}
+    por = {}
+    for x in L:
+        por.setdefault(x["g"], []).append(lu(x["odd"], x["res"]))
+    roi = lambda ps: sum(sum(p) for p in ps) / sum(len(p) for p in ps)
+    return {"n": len(L), "partidas": len(por), "acerto": round(sum(x["res"] == "ganhou" for x in L) / len(L), 4), "previsto": round(sum(x["p"] for x in L) / len(L), 4), "odd": round(sum(x["odd"] for x in L) / len(L), 3), "lucro": round(sum(map(sum, por.values())), 2), "retorno": round(roi(list(por.values())), 4), "ic": sorteio(por, roi)}
+
+
+def multiplas(con, dia=None, desde=""):
+    """As múltiplas de cada entrada. A odd é estimada (produto com o desconto da mesma partida), então o lucro também é."""
+    L = [r for r in con.execute("SELECT m.jogo, t.dia, m.vez, m.odd, m.p, m.res, m.unidades FROM multiplas m JOIN partidas t ON t.jogo=m.jogo WHERE m.res IN ('ganhou','perdeu')") if dia in (None, r[1]) and (r[1] or "") >= desde]
+    return {"n": len(L), "partidas": len({r[0] for r in L}), "ganhou": sum(r[5] == "ganhou" for r in L), "previsto": round(sum(r[4] for r in L) / len(L), 4) if L else None, "lucro": round(sum(lu(r[3], r[5], r[6]) for r in L), 2)}
 
 
 def minutos(con):
@@ -213,37 +221,30 @@ def aperto(con):
 
 def medir(con, cfg):
     n = lambda q, *a: con.execute(q, a).fetchone()[0] or 0
-    metodo = lambda x: x["dif"] >= dif_exigida((2880 - x["q"]) / 60, cfg) and x["seg"] >= cfg["segura_min"] and x["queda"] >= cfg["queda_min"]
-    Z = leituras(con, metodo)
-    s = sinais(con); z = resumo_zona(Z); u = con.execute("SELECT max(dia) FROM partidas WHERE fechada=1").fetchone()[0]
-    ult = {"dia": u, "partidas": n("SELECT count(*) FROM partidas WHERE dia=? AND fechada=1", u), "abertas": n("SELECT count(DISTINCT m.jogo) FROM momentos m JOIN partidas t ON t.jogo=m.jogo WHERE t.dia=? AND t.fechada=1 AND abs(m.pc-m.pf)>=?", u, cfg["dif_min"]),
-           "linhas": n("SELECT count(*) FROM linhas l JOIN partidas t ON t.jogo=l.jogo WHERE t.dia=?", u), "sinais": sinais(con, u)} if u else None
-    falta = {"partidas": max(0, META["partidas"] - z["partidas"]), "sinais": max(0, META["sinais"] - s["n"])}
-    return {"t": int(time.time()), "noites": n("SELECT count(DISTINCT dia) FROM partidas WHERE fechada=1"), "partidas": n("SELECT count(*) FROM partidas WHERE fechada=1"), "linhas": n("SELECT count(*) FROM linhas"),
-            "mercados": n("SELECT count(*) FROM (SELECT DISTINCT jogo, casa, jogador, stats FROM linhas)"), "ultima": ult, "zonas": {"parelho": resumo_zona(leituras(con, lambda x: x["dif"] < 10)), "aberto": resumo_zona(leituras(con, lambda x: x["dif"] >= 10)), "metodo": z},
-            "calibracao": calibracao(Z), "peso": peso(Z, cfg.get("peso_casa") or 0.0), "sinais": s, "minutos": minutos(con), "abertos": abertos(con), "aperto": aperto(con), "meta": META, "falta": falta,
+    desde, de, ate = cfg["metodo_desde"], 2160 - 60 * cfg["janela_de"], 2160 - 60 * cfg["janela_refaz"]      # a regra foi escolhida com as noites anteriores: só conta o que veio depois dela
+    Z = leituras(con, lambda x: x["dia"] >= desde and x["alvo"] and x["dif"] >= cfg["dif_entrada"] and de <= x["q"] <= ate)
+    aberto = leituras(con, lambda x: x["dif"] >= 10)
+    s, mu = sinais(con, desde=desde), multiplas(con, desde=desde); z = resumo_zona(Z); u = con.execute("SELECT max(dia) FROM partidas WHERE fechada=1").fetchone()[0]
+    ult = {"dia": u, "partidas": n("SELECT count(*) FROM partidas WHERE dia=? AND fechada=1", u), "abertas": n("SELECT count(DISTINCT m.jogo) FROM momentos m JOIN partidas t ON t.jogo=m.jogo WHERE t.dia=? AND t.fechada=1 AND abs(m.pc-m.pf)>=? AND m.q BETWEEN ? AND ?", u, cfg["dif_entrada"], de, ate),
+           "linhas": n("SELECT count(*) FROM linhas l JOIN partidas t ON t.jogo=l.jogo WHERE t.dia=?", u), "sinais": sinais(con, u, desde), "multiplas": multiplas(con, u, desde)} if u else None
+    falta = {"partidas": max(0, META["partidas"] - s["partidas"]), "sinais": max(0, META["sinais"] - s["n"])}
+    return {"t": int(time.time()), "desde": desde, "noites": n("SELECT count(DISTINCT dia) FROM partidas WHERE fechada=1 AND dia>=?", desde), "partidas": n("SELECT count(*) FROM partidas WHERE fechada=1"), "linhas": n("SELECT count(*) FROM linhas"),
+            "mercados": n("SELECT count(*) FROM (SELECT DISTINCT jogo, casa, jogador, stats FROM linhas)"), "ultima": ult, "zonas": {"parelho": resumo_zona(leituras(con, lambda x: x["dif"] < 10)), "aberto": resumo_zona(aberto), "metodo": z},
+            "calibracao": calibracao(Z), "peso": peso(aberto, cfg.get("peso_casa") or 0.0), "sinais": s, "multiplas": mu, "minutos": minutos(con), "abertos": abertos(con), "aperto": aperto(con), "meta": META, "falta": falta,
             "provado": not any(falta.values()) and bool(s.get("ic")) and s["ic"][0] > 0}
 
 
 def texto(e):
-    """Resumo da noite para o Telegram, em português simples."""
-    v = lambda x, c=0: f"{x * 100:.{c}f}%".replace(".", ","); d = lambda x, c=2: f"{x:.{c}f}".replace(".", ","); u, z, s, p = e["ultima"], e["zonas"]["metodo"], e["sinais"], e["peso"]
-    mil = lambda x: f"{x:,}".replace(",", ".")
-    L = ["🧨 <b>BLOWOUT ENGINE</b> · 📚 Estudo da noite " + f"{u['dia'][6:]}/{u['dia'][4:6]}", "", f"Partidas: {u['partidas']} · abriram 10 ou mais no 2º tempo: {u['abertas']}", f"Linhas reais gravadas: {mil(u['linhas'])}"]
-    a = u["sinais"]
-    L.append(f"Sinais da noite: {a['n']}" + (f" · acerto {v(a['acerto'])} · {'+' if a['lucro'] > 0 else ''}{d(a['lucro'])}u com 1 unidade em cada" if a["n"] else " (nenhum passou em todos os critérios)"))
-    L += ["", f"<b>No total</b> ({e['partidas']} partida{'s' if e['partidas'] > 1 else ''}, {e['noites']} noite{'s' if e['noites'] > 1 else ''})"]
-    if z["mercados"]:
-        L.append(f"Situações do método: {z['mercados']} mercados em {z['partidas']} partida{'s' if z['partidas'] > 1 else ''}. O under bateu {v(z['under'])}; o modelo dizia {v(z['modelo'])} e a casa {v(z['casa'])}")
-        q = z["ic"]
-        L.append("Quem erra menos: " + ("ainda cedo para dizer" if not q or q[0] <= 0 <= q[1] else "o modelo" if q[0] > 0 else "a casa"))
-    if s["n"]:
-        L.append(f"Sinais: {s['n']} · acerto {v(s['acerto'])} (previsto {v(s['previsto'])}) · retorno {'+' if s['retorno'] > 0 else ''}{v(s['retorno'], 1)}" + (f" [{v(s['ic'][0])} a {v(s['ic'][1])}]" if s["ic"] else ""))
-    if p["adotado"]:
-        L.append(f"Peso da opinião da casa na conta: {v(p['valor'])}, provado em {p['partidas']} partidas")
+    """Resumo da noite para o Telegram, curto e em português simples."""
+    v = lambda x: f"{x * 100:.0f}%"; d = lambda x: ("+" if x > 0 else "−" if x < 0 else "") + f"{abs(x):.1f}u".replace(".", ","); dt = lambda x: f"{x[6:]}/{x[4:6]}"
+    u, s, m = e["ultima"], e["sinais"], e["multiplas"]
+    def bloco(a, b):
+        return [f"Individuais: {round(a['acerto'] * a['n'])} de {a['n']} certas · {d(a['lucro'])}" if a["n"] else "Nenhuma entrada", *([f"Múltiplas: {b['ganhou']} de {b['n']} certas · {d(b['lucro'])}"] if b["n"] else [])]
+    L = [f"🧨 <b>BLOWOUT · Noite de {dt(u['dia'])}</b>", f"{u['partidas']} jogo{'s' if u['partidas'] != 1 else ''}, {u['abertas']} na situação do método", *bloco(u["sinais"], u["multiplas"])]
+    if s["n"] > u["sinais"]["n"]:
+        L += ["", f"<b>Desde {dt(e['desde'])}</b>", *bloco(s, m), f"Acerto das individuais: {v(s['acerto'])} (esperado {v(s['previsto'])})"]
     f = e["falta"]
-    L += ["", "✅ <b>Régua cumprida</b>: retorno positivo fora do acaso com odds reais." if e["provado"] else "🔬 Em observação. " + (f"Faltam {f['partidas']} partidas com situação do método e {f['sinais']} sinais para a conta ter peso." if any(f.values()) else "Já há amostra, mas o retorno ainda pode ser acaso.")]
-    return "\n".join(L)
+    return "\n".join(L + ["", "✅ Régua cumprida: lucro fora do acaso com odds reais." if e["provado"] else f"Ainda em teste: faltam {f['partidas']} jogos com entrada para a conta ter peso." if any(f.values()) else "Já há amostra, mas o lucro ainda pode ser acaso."])
 
 
 def avisar(t):

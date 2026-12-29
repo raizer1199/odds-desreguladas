@@ -6,7 +6,7 @@ privada, e o motor registra a entrada e atualiza a mensagem. Botão registra, n�
 A fila guarda o que ainda não foi entregue: se o Telegram falhar ou o motor cair, a mensagem sai depois e nunca sai duas vezes."""
 import hashlib, hmac, json, time, urllib.error, urllib.request
 
-ABAS = {"pts": "Pontos", "tri": "3 Pontos", "reb": "Rebotes", "ast": "Assistências"}
+MERCADO = {"pts": "pontos", "reb": "rebotes", "ast": "assistências", "tri": "cestas de 3"}
 
 
 def esc(s):
@@ -19,63 +19,45 @@ def num(v, c=1):
 
 
 def pct(v):
-    return f"{v * 100:.0f}%"
+    return f"{int(v * 100 + .5 + 1e-9)}%"                    # meio para cima, igual ao painel
 
 
 def reais(v):
     return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def onde(s):
-    return f"Especiais de Jogadores → {ABAS.get(s['stats'], 'Combos')} → {esc(s['nome'])} → coluna Menos"
-
-
 def exposto(u, cfg):
     v = cfg.get("valor_unidade") or 0
-    return f"{num(u, 2).rstrip('0').rstrip(',')} unidade{'s' if u > 1 else ''}" + (f" = {reais(u * v)}" if v else "")
+    return f"{uni(u)}" + (f" ({reais(u * v)})" if v else "")
 
 
-CAB = "🧨 <b>BLOWOUT ENGINE</b>"
+def uni(u, sinal=False):
+    """1 -> 1u · 0.5 -> 0,5u · com sinal: +3,2u"""
+    s = f"{abs(u):.2f}".replace(".", ",").rstrip("0").rstrip(",")
+    return ("−" if u < -.004 else "+" if sinal and u > .004 else "") + s + "u"
 
 
-def modo(cfg):
-    return "\n🔬 <i>Modo observação: método ainda em prova com odds reais.</i>" if cfg.get("modo") == "observacao" else ""
+CAB = "🧨 <b>BLOWOUT</b>"
 
 
-def sinal(s, jogo, link, cfg):
-    q, r = s["quando"].split(", ") if ", " in s["quando"] else (s["quando"], "")
-    L = [f"{CAB} · Under {s['classe'].lower()}", "",
-         f"<b>{esc(s['nome'])}</b> ({esc(jogo['ab'].get(s['time'], ''))}, {s['lado']})",
-         f"<b>Menos de {num(s['linha'])} {esc(s['mercado'])}</b> @ <b>{num(s['odd'], 2)}</b> · {esc(s['casa'])}", "",
-         f"Jogo: {esc(jogo['nome'])}", f"Placar: {jogo['placar_txt']} (diferença {s['dif']})", f"Quarto: {q}" + (f" · Relógio: {r}" if r else ""),
-         f"Estatística atual: {num(s['feito'])} · Minutos jogados: {num(s['min'])}",
-         f"Minutos restantes projetados: <b>{num(s['resta'])}</b> (jogo parelho: {num(s['resta_normal'])})"]
-    if s["em_quadra"] and s.get("sai"):
-        L.append(f"Chance de ser substituído: {pct(s['sai']['3'])} em 3 min · {pct(s['sai']['5'])} em 5 min · não voltar mais: {pct(s['fica_fora'])}")
-    else:
-        L.append(f"Está no banco · chance de voltar: {pct(s.get('volta') or 0)}")
-    L += [f"Chance estimada de Under: <b>{pct(s['p'])}</b>" + (f" (modelo {pct(s['p_modelo'])}, casa {pct(s['p_casa'])})" if s.get("p_modelo", s["p"]) != s["p"] else f" (a casa paga como se fosse {pct(s['p_casa'])})"), "", "<b>Motivos</b>"]
-    L += ["• " + esc(m) for m in s["motivos"][:4]] + ["<b>Riscos</b>"] + ["• " + esc(m) for m in s["riscos"][:3]]
-    L += ["", f"Tipo: individual · {exposto(cfg['unidade_ind'], cfg)}", "Mercado: 🟢 Disponível", f'👉 <a href="{esc(link)}">Abrir a partida na {esc(s["casa"])}</a>', "↳ " + onde(s)]
-    return "\n".join(L) + modo(cfg)
-
-
-def multipla(m, jogos, link, cfg):
-    L = [f"{CAB} · Múltipla complementar", ""]
-    for s in m["sel"]:
-        L.append(f"• <b>{esc(s['jogador'])}</b> menos de {num(s['linha'])} {esc(s['mercado'])} @ {num(s['odd'], 2)} <i>({esc(jogos[s['jogo']]['nome'])})</i>")
-    L += ["", f"Chance conjunta estimada: <b>{pct(m['p'])}</b> (já conta que dependem do mesmo blowout)" if m["mesma"] else f"Chance conjunta estimada: <b>{pct(m['p'])}</b>"]
-    if m["mesma"]:
-        L += [f"Mesma partida: monte em <b>Criar Aposta</b>. A casa calcula a odd (o produto simples daria {num(m['odd_produto'], 2)})."]
-    else:
-        L.append(f"Odd combinada: <b>{num(m['odd'], 2)}</b>")
-    L += [f"Tipo: múltipla · {exposto(cfg['unidade_mult'], cfg)}", f"Junto: uma individual de cada um, {exposto(cfg['unidade_ind'], cfg)} por jogador", "Se a casa não aceitar todos, tire os últimos da lista (menor chance)", f'👉 <a href="{esc(link)}">Abrir na {esc(m["casa"])}</a>']
-    return "\n".join(L) + modo(cfg)
+def entrada(m, jogo, perde, cfg):
+    """A ÚNICA mensagem de uma entrada: quem apostar, a múltipla, as individuais, as chances e a razão principal. m: a múltipla."""
+    n = len(m["lista"])
+    L = [f"🧨 <b>BLOWOUT · {m['vez']}ª entrada</b>", esc(jogo), f"<b>{esc(perde)} perdendo por {m['dif']}</b> · {esc(m['quando'].replace(', ', ', faltam '))}", "",
+         f"<b>MÚLTIPLA</b> · {exposto(m['unidades'], cfg)} · odd perto de <b>{num(m['odd'], 2)}</b> · chance <b>{pct(m['p'])}</b>"]
+    for k, s in enumerate(m["lista"], 1):
+        era = f" (era {num(s['era'])})" if s.get("era") is not None and s["linha"] > s["era"] else ""
+        L += [f"{k}. <b>{esc(s['jogador'])}</b> menos de <b>{num(s['linha'])} {MERCADO.get(s['stats'], esc(s['mercado']))}</b>{era} @ {num(s['odd'], 2)}", f"     {pct(s['p'])} · {esc(s['var'][0])}: {esc(s['var'][1])}"]
+    if m["junto"]:
+        L += ["", f"<b>INDIVIDUAIS</b> · {exposto(cfg['unidade_ind'], cfg)} em cada um dos {n}, para cobrir"]
+    elif m["vez"] > 1 and cfg["unidade_ind"] > 0:
+        L += ["", "Só a múltipla: as individuais são as da 1ª entrada."]
+    return "\n".join(L + ["", f"<b>Por quê:</b> {esc(m['porque'])}.", "", "Monte em Criar Aposta. Se a linha de alguém já caiu, tire esse jogador."])
 
 
 def voltou(minutos):
     t = f"{minutos:.0f} minutos" if minutos < 120 else f"{minutos / 60:.0f} horas"
-    return f"{CAB} · 🛡️ De volta\nO motor ficou {t} fora do ar e já voltou sozinho, do ponto em que parou."
+    return f"{CAB} · 🛡️ De volta\nFiquei {t} fora do ar e já voltei sozinho, do ponto em que parei."
 
 
 def robo_parado(minutos, rodando):
@@ -85,16 +67,14 @@ def robo_parado(minutos, rodando):
 
 
 def ligado(cfg):
-    return "\n".join([f"{CAB} · Ligado", "", "O motor está na nuvem e acompanha todas as partidas da NBA sozinho, mesmo com o PC desligado.",
-                      "Ele só manda mensagem quando um under passa em todos os critérios. Em muitas noites não vai aparecer nenhum.",
-                      "As entradas prontas ficam na aba Blowout do site. A aposta é sempre você quem faz."]) + modo(cfg)
+    return "\n".join([f"{CAB} · Ligado", "", "Acompanho todas as partidas da NBA na nuvem, mesmo com o PC desligado.",
+                      f"No 3º quarto, quando um time abre {cfg['dif_entrada']} ou mais, mando a múltipla dos titulares de quem está perdendo e as individuais para cobrir. Se as linhas subirem, mando a mesma múltipla de novo, até {cfg['max_entradas']} entradas por jogo.",
+                      "A aposta é sempre você quem faz. O método ainda está em teste com odds reais."])
 
 
-def caiu(texto, s):
+def passou(texto, motivo, t):
     """o alerta original ganha um aviso no topo (sem mandar mensagem nova)"""
-    h = time.strftime("%H:%M", time.gmtime(s["caiu"] - 3 * 3600))
-    ic = "🔴 Encerrado" if "encerrado" in s["motivo_queda"] or "batida" in s["motivo_queda"] else "🟡 Suspenso" if "suspenso" in s["motivo_queda"] else "⚪ Perdeu a validade"
-    return f"⛔ <b>NÃO VALE MAIS</b> (às {h}: {esc(s['motivo_queda'])})\n" + texto.replace("Mercado: 🟢 Disponível", f"Mercado: {ic}")
+    return f"⛔ <b>JÁ PASSOU, não entre mais</b> ({time.strftime('%H:%M', time.gmtime(t - 3 * 3600))}: {esc(motivo)})\n\n" + texto
 
 
 def depois(d, previsto, quando=""):
@@ -106,20 +86,29 @@ def depois(d, previsto, quando=""):
     return f"{t}; jogou mais {num(d['jogou'])} min (previsto {num(previsto)})"
 
 
-def resultado(linhas, exp, cfg):
-    L = [f"{CAB} · Resultado da partida", ""] + linhas + ["", f"Dia: individuais {num(exp['individuais']['lucro'], 2)}u ({exp['individuais']['ganhou']}✅ {exp['individuais']['perdeu']}❌) · múltiplas {num(exp['multiplas']['lucro'], 2)}u ({exp['multiplas']['ganhou']}✅ {exp['multiplas']['perdeu']}❌)"]
-    return "\n".join(L) + modo(cfg)
+ICONE = {"ganhou": "✅", "perdeu": "❌"}
 
 
-def teclado(eid, link, casa, estado="", texto=""):
-    """Botões de cada aviso, conforme a situação da entrada. O toque volta como bl|c (apostei), bl|d (não vou) ou bl|r (desfazer)."""
+def resultado(placar, ind, mul, jogo, noite, suas=None):
+    """Fim de uma partida em que houve entrada. jogo e noite: resultado em unidades; suas: só o que a pessoa registrou."""
+    L = [f"{CAB} · Resultado", f"<b>{esc(placar)}</b>", ""]
+    L += [f"{ICONE.get(e['res'], '➖')} {esc(e['jogador'])}: {'fez ' + num(e['final']) if e.get('final') is not None else 'não valeu'} (menos de {num(e['linha'])} {MERCADO.get(e['stats'], esc(e['mercado']))})" for e in ind]
+    if mul:
+        L += ["", ("Múltiplas: " if len(mul) > 1 else "Múltipla: ") + " · ".join(f"{e['vez']}ª {ICONE.get(e['res'], '➖')}" + (f" @ {num(e['odd'], 2)}" if e["res"] == "ganhou" else "") for e in mul)]
+    L += ["", f"Jogo: <b>{uni(jogo, True)}</b> · Noite: <b>{uni(noite, True)}</b>"]
+    return "\n".join(L + ([f"Suas apostas neste jogo: <b>{uni(suas, True)}</b>"] if suas is not None else []))
+
+
+def teclado(eid, link, casa, estado="", texto="", tudo=False):
+    """Botões de cada aviso, conforme a situação da entrada. O toque volta como bl|c (apostei), bl|d (não vou) ou bl|r (desfazer).
+    tudo: o toque vale para a múltipla e para as individuais da mesma mensagem."""
     L = [[(f"👉 Abrir na {casa}", link)]] if link.startswith("https://") else []
     if estado == "confirmada":
         L.append([(f"✅ Registrada: {texto}", "ok"), ("↩️ Desfazer", f"bl|r|{eid}")])
     elif estado == "descartada":
         L.append([("✖️ Fora", "ok"), ("↩️ Desfazer", f"bl|r|{eid}")])
     else:
-        L.append([("✅ Já apostei", f"bl|c|{eid}"), ("✖️ Não vou", f"bl|d|{eid}")])
+        L.append([("✅ Fiz tudo" if tudo else "✅ Fiz", f"bl|c|{eid}"), ("✖️ Não fiz", f"bl|d|{eid}")])
     return [[b for b in l if len(b[1].encode()) <= 64 or b[1].startswith("https://")] for l in L]      # limite do Telegram
 
 
@@ -134,8 +123,8 @@ class Telegram:
         self.ids = {}                                          # id do aviso -> message_id
         self.erro, self.n = "", 0                              # n: entregues desde que ligou
 
-    def por(self, aid, texto, botao=None, editar=None, silencio=False):
-        """Coloca na fila. editar: id de um aviso já enviado, para alterar o texto em vez de mandar outro."""
+    def por(self, aid, texto, botao=None, editar=None, silencio=False, vale=900):
+        """Coloca na fila. editar: id de um aviso já enviado, para alterar o texto em vez de mandar outro. vale: por quantos segundos ainda serve."""
         if any(f["id"] == aid for f in self.fila) or (not editar and aid in self.ids):
             return
         d = {"chat_id": self.chat, "text": texto[:4090], "parse_mode": "HTML", "disable_web_page_preview": True}
@@ -143,7 +132,7 @@ class Telegram:
             d["disable_notification"] = True
         if botao:
             d["reply_markup"] = _botoes(botao)
-        self.fila.append({"id": aid, "editar": editar, "dados": d, "tent": 0, "depois": 0, "t": time.time()})
+        self.fila.append({"id": aid, "editar": editar, "dados": d, "tent": 0, "depois": 0, "t": time.time(), "vale": vale})
 
     def trocar_botoes(self, editar, linhas):
         """Muda só os botões de um aviso já enviado (registrada, descartada, desfeita). Vale o último pedido."""
@@ -170,7 +159,7 @@ class Telegram:
                         self.fila.remove(f)
                     continue
                 f["dados"]["message_id"] = mid
-            if agora - f["t"] > 900:                           # aviso ao vivo com mais de 15 min não serve mais
+            if agora - f["t"] > f.get("vale", 900):            # aviso ao vivo velho não serve mais
                 self.fila.remove(f); continue
             try:
                 r = self._chamar(f.get("metodo") or ("editMessageText" if f["editar"] else "sendMessage"), f["dados"])
