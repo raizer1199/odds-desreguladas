@@ -4,9 +4,8 @@ name: blowout histórico
 on:
   workflow_dispatch:
     inputs:
-      modo: {description: "olhar ou coletar", default: "olhar"}
       casas: {description: "até 3 casas, separadas por vírgula", default: "quickwin,fanduel,draftkings"}
-      minutos: {description: "tempo máximo", default: "150"}
+      de: {description: "pular os N jogos mais novos", default: "0"}
 permissions:
   contents: read
 concurrency:
@@ -14,25 +13,56 @@ concurrency:
 jobs:
   historico:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 345
+    env:
+      CASAS: ${{ inputs.casas }}
+      DE: ${{ inputs.de }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with: {python-version: "3.12"}
-      - name: Ler o histórico
+      - name: Parte 1
         env:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
-          MODO: ${{ inputs.modo }}
-          CASAS: ${{ inputs.casas }}
-          MINUTOS: ${{ inputs.minutos }}
           PYTHONUNBUFFERED: "1"
         run: |
-          mkdir -p saida && cd saida
-          if [ "$MODO" = coletar ]; then python ../robo/blowout/pesquisa/historico_casas.py coletar "$CASAS" odds "$MINUTOS"; else python ../robo/blowout/pesquisa/historico_casas.py olhar; fi
-      - name: Cifrar
-        if: ${{ always() }}
-        run: |
-          tar cf saida.tar saida && openssl cms -encrypt -binary -stream -aes256 -in saida.tar -outform DER -out saida.cms robo/blowout/pesquisa/historico.pem && ls -la saida.cms
+          python robo/blowout/pesquisa/historico_casas.py coletar "$CASAS" p1 64 $((DE+0)) $((DE+110))
+          tar cf p1.tar p1 && openssl cms -encrypt -binary -stream -aes256 -in p1.tar -outform DER -out p1.cms robo/blowout/pesquisa/historico.pem && rm -rf p1 p1.tar && ls -la p1.cms
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
-        if: ${{ always() }}
-        with: {name: historico, path: saida.cms, retention-days: 3}
+        with: {name: "parte1", path: "p1.cms", retention-days: 3}
+      - name: Parte 2
+        env:
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python robo/blowout/pesquisa/historico_casas.py coletar "$CASAS" p2 64 $((DE+110)) $((DE+220))
+          tar cf p2.tar p2 && openssl cms -encrypt -binary -stream -aes256 -in p2.tar -outform DER -out p2.cms robo/blowout/pesquisa/historico.pem && rm -rf p2 p2.tar && ls -la p2.cms
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: "parte2", path: "p2.cms", retention-days: 3}
+      - name: Parte 3
+        env:
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python robo/blowout/pesquisa/historico_casas.py coletar "$CASAS" p3 64 $((DE+220)) $((DE+330))
+          tar cf p3.tar p3 && openssl cms -encrypt -binary -stream -aes256 -in p3.tar -outform DER -out p3.cms robo/blowout/pesquisa/historico.pem && rm -rf p3 p3.tar && ls -la p3.cms
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: "parte3", path: "p3.cms", retention-days: 3}
+      - name: Parte 4
+        env:
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python robo/blowout/pesquisa/historico_casas.py coletar "$CASAS" p4 64 $((DE+330)) $((DE+440))
+          tar cf p4.tar p4 && openssl cms -encrypt -binary -stream -aes256 -in p4.tar -outform DER -out p4.cms robo/blowout/pesquisa/historico.pem && rm -rf p4 p4.tar && ls -la p4.cms
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: "parte4", path: "p4.cms", retention-days: 3}
+      - name: Parte 5
+        env:
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python robo/blowout/pesquisa/historico_casas.py coletar "$CASAS" p5 64 $((DE+440)) $((DE+550))
+          tar cf p5.tar p5 && openssl cms -encrypt -binary -stream -aes256 -in p5.tar -outform DER -out p5.cms robo/blowout/pesquisa/historico.pem && rm -rf p5 p5.tar && ls -la p5.cms
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: "parte5", path: "p5.cms", retention-days: 3}
