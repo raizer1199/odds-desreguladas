@@ -1,6 +1,6 @@
 """BLOWOUT ENGINE - o método do dono do projeto (instrução de 30/12/2026): enxergar o blowout se criando e fazer VÁRIAS múltiplas pequenas de odd alta, enquanto a casa estiver aberta.
 
-  a vantagem se cria              -> a múltipla com TODOS os titulares de quem perde que têm linha, e com TODOS os mercados de cada um
+  a vantagem se cria              -> a múltipla com TODOS os titulares de quem perde que têm linha, em pontos, rebotes e assistências
   alguém dela fez estatística     -> a linha subiu e a anterior apertou: refaz a múltipla inteira, com as linhas novas
   alguém dela passou da linha     -> aquela múltipla morreu: sai outra, com o que está aberto
   nada subiu, mas eles vão sair   -> pode fazer mais uma, até igual, com a casa ainda aberta
@@ -17,7 +17,7 @@ from .fontes import NOME_STAT
 from .unidades import conjunta
 
 FIM_3Q, FIM_4Q = 2160, 2880                                   # segundos jogados no fim de cada quarto
-COMBINA = ("pts", "reb", "ast", "tri")                        # o que a casa junta em "Criar Aposta"
+COMBINA = ("pts", "reb", "ast")                               # os mercados do método. Cesta de 3 saiu em 30/12/2026, a pedido do dono do projeto: é a que menos rende
 JOGOS = "7.063"                                               # tamanho do estudo de onde vem RENDE
 SEGURA = .03                                                  # perfil do técnico a partir do qual ele conta como quem poupa (-) ou segura (+) os titulares
 # Quanto os titulares de quem perdia produziram dali até o fim, contra um jogo parelho na mesma hora. Linha: minutos que faltam no quarto.
