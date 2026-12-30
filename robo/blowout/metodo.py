@@ -2,6 +2,7 @@
 
   a vantagem se cria              -> a múltipla com TODOS os titulares de quem perde que têm linha, e com TODOS os mercados de cada um
   alguém dela fez estatística     -> a linha subiu e a anterior apertou: refaz a múltipla inteira, com as linhas novas
+  alguém dela passou da linha     -> aquela múltipla morreu: sai outra, com o que está aberto
   nada subiu, mas eles vão sair   -> pode fazer mais uma, até igual, com a casa ainda aberta
   a vantagem parou de se sustentar -> não refaz; se o jogo apertou de vez, desiste do blowout daquele jogo e não volta
   junto, a individual do melhor mercado de cada jogador, só quando ela vale a pena sozinha
@@ -156,8 +157,10 @@ def pausa(jogo):
     return ("A pausa obrigatória sai na próxima bola parada" if o["aberta"] else f"Entre antes da pausa obrigatória ({o['corte']})") + ": metade dos titulares que saem de vez sai numa pausa"
 
 
-def porque(q, dif, tipo="nova", subiu=(), joga=1.0):
+def porque(q, dif, tipo="nova", subiu=(), joga=1.0, caiu=()):
     """a razão principal: na 1ª, o número do estudo; ao refazer, o que mudou"""
+    if tipo == "refeita" and caiu:
+        return f"{e_nomes(list(dict.fromkeys(caiu)))} {'passaram' if len(set(caiu)) > 1 else 'passou'} da linha e a múltipla anterior caiu. A vantagem continua"
     if tipo == "refeita":
         return f"{e_nomes(list(dict.fromkeys(s['jogador'] for s in subiu)))} fez estatística: a linha subiu e a múltipla anterior apertou. A vantagem continua"
     if tipo in ("igual", "outra"):
@@ -195,7 +198,8 @@ def escolher(av, js, dif, q, agora, cfg, antes=(), vem=0, saiu=None):
         return None, "esperando a estatística alcançar a linha" if len(fortes | presos) >= pede else f"só {len(fortes)} com valor na odd (mínimo {pede})"
     subiu = [{"jogador": js[a["id"]]["nome"], "stats": a["stats"], "era": ant[k]["linha"], "linha": a["linha"]} for a in boas for k in [(a["id"], a["stats"])] if k in ant and a["linha"] >= ant[k]["linha"] + 1]
     mesma = {(a["id"], a["stats"], a["linha"]) for a in boas} == {(*k, x["linha"]) for k, x in ant.items()}
-    tipo, joga = "refeita" if subiu else "nova" if not antes else "igual" if mesma else "outra", jogam(js, com)      # outra: nenhuma linha subiu, mas o que está aberto mudou
+    caiu = [js[i]["nome"] for (i, s), x in ant.items() if js.get(i, {}).get("feito", {}).get(s, -1) > x["linha"]]      # alguém passou da linha: aquela múltipla morreu, então sai outra mesmo que a casa tenha fechado o mercado dele
+    tipo, joga = "refeita" if subiu or caiu else "nova" if not antes else "igual" if mesma else "outra", jogam(js, com)      # outra: nenhuma linha subiu, mas o que está aberto mudou
     if tipo in ("igual", "outra") and (joga > cfg["igual_minutos"] or faz < cfg["igual_espera"]):
         return None, "esperando a estatística alcançar a linha" if presas else "nenhuma linha subiu"
     ja = {i for e in antes for i in e.get("cobrir", ())}      # uma individual só por jogador em cada jogo: o melhor mercado, na primeira vez em que ele vale sozinho
@@ -210,7 +214,7 @@ def escolher(av, js, dif, q, agora, cfg, antes=(), vem=0, saiu=None):
     if p * odd - 1 < cfg["ev_multipla"]:
         return None, "a múltipla inteira não paga o risco"
     return {"vez": vez, "tipo": tipo, "sel": sel, "cobrir": list(so), "subiu": subiu, "fora": sorted(js[i]["nome"] for i in com - quem - presos), "faltam": sorted(alvo - com | presos), "joga": round(joga, 2), "p": round(p, 4),
-            "odd_produto": round(math.prod(s["odd"] for s in sel), 2), "odd": round(odd, 2), "porque": porque(q, dif, tipo, subiu, joga)}, ""
+            "odd_produto": round(math.prod(s["odd"] for s in sel), 2), "odd": round(odd, 2), "porque": porque(q, dif, tipo, subiu, joga, caiu)}, ""
 
 
 def situacao(q, dif, cfg, antes=(), motivo="", vem=0, saiu=None):
