@@ -5,7 +5,7 @@ import math, re, unicodedata
 
 from . import metodo
 from .analise import SAIU_DE_VEZ
-from .estudo import misturar
+from .estudo import logit, misturar
 from .fontes import NOME_STAT
 
 
@@ -49,8 +49,17 @@ def justa(menos, mais):
     return a / (a + b)
 
 
-def avaliar(j, stats, linha, odd, mod, mais=None, peso=0.0):
-    """Contas de uma linha: j é o jogador vindo de analise.analisar. peso: quanto a opinião da casa entra na chance (config.json; o estudo noturno troca quando provar outro melhor)."""
+def tecnicos(j, cfg):
+    """Empurrão dos dois técnicos na chance de under de quem está perdendo. O técnico que segura os titulares quando ganha deixa o jogo resolvido por mais tempo; o que segura quando perde
+    faz o contrário (este já entra nos minutos a partir de poupa.dif: analise.poupar). Medido em 1.400 jogos: BLOWOUT.md, seção 7.2."""
+    x = j.get("_x") or {}
+    if j.get("lado") != "perdendo" or not j.get("titular") or x.get("abs_m", 0) < cfg["desiste_dif"]:
+        return 0.0
+    return cfg.get("peso_tecnico", 0) * (j.get("tec_outro", 0) - (j["tec"] if x["abs_m"] < cfg["poupa"]["dif"] else 0))
+
+
+def avaliar(j, stats, linha, odd, mod, mais=None, peso=0.0, tec=0.0):
+    """Contas de uma linha: j é o jogador vindo de analise.analisar. peso: quanto a opinião da casa entra na chance (config.json; o estudo noturno troca quando provar outro melhor). tec: tecnicos()."""
     if "_prod" not in j:
         j["_prod"] = mod.producao(j["_x"], j["_p"], j["_m"])
         j["_prodn"] = mod.producao(j["_x"], j["_pn"], j.get("_mn", j["_m"]))
@@ -59,13 +68,15 @@ def avaliar(j, stats, linha, odd, mod, mais=None, peso=0.0):
     p, emp = mod.under(j["_prod"], stats, folga)
     pn, _ = mod.under(j["_prodn"], stats, folga)
     esp = sum(pk * sum(mu[s] for s in stats) for pk, _, mu in j["_prod"] if mu)
+    if tec and 0 < p < 1 - emp:
+        p = (1 - emp) / (1 + math.exp(-logit(p / (1 - emp)) - tec))
     puro, pc = p, justa(odd, mais)
     if peso and 0 < p < 1 - emp:
         p = misturar(p / (1 - emp), pc, peso) * (1 - emp)
     return {"feito": feito, "folga": folga, "p": p, "p_modelo": puro, "empate": emp, "p_parelho": pn, "aperto": pc - pn, "ev": p * odd + emp - 1, "odd_justa": 1 / p if p > 0 else None, "p_casa": pc, "projecao": esp}
 
 
-def motivo_fora(a, j, cfg):
+def motivo_fora(a, j, cfg, q):
     """Por que esta linha não serve ao método (None = serve). Fica gravado em cada leitura, para o estudo da noite."""
     if a["folga"] < 0:
         return "a linha já foi batida"
@@ -77,8 +88,8 @@ def motivo_fora(a, j, cfg):
         return "não é titular"
     if not a["bb"] or a["stats"] not in metodo.COMBINA:
         return "não entra em Criar Aposta"
-    if metodo.nota(a, cfg) is None:
-        return "linha sem folga" if metodo.lances(a["folga"]) < (cfg["folga_pontos"] if a["stats"] == "pts" else cfg["folga_min"]) else "a casa já esmagou a linha"
+    if metodo.nota(a, cfg, q, cfg["ev_junto"]) is None:
+        return "linha sem margem" if metodo.lances(a["folga"]) < metodo.minimo_de(a["stats"], q, cfg) else "a casa já esmagou a linha"
     return None
 
 
@@ -98,8 +109,8 @@ def chave_stat(stats):
     return "+".join(stats)
 
 
-def ler_linhas(linhas, nomes, js, mod, cfg):
-    """Avalia todas as linhas de uma casa. Devolve a lista completa (com o motivo de cada linha que não serve)."""
+def ler_linhas(linhas, nomes, js, mod, cfg, q):
+    """Avalia todas as linhas de uma casa no instante q. Devolve a lista completa (com o motivo de cada linha que não serve)."""
     out = []
     for l in linhas:
         i = nomes.achar(l["jogador"])
@@ -107,8 +118,8 @@ def ler_linhas(linhas, nomes, js, mod, cfg):
         if not j:
             continue
         a = {"id": i, "nome": j["nome"], "time": j["time"], "stats": chave_stat(l["stats"]), "linha": l["linha"], "odd": round(l["menos"], 3), "aberto": l["aberto"], "bb": bool(l.get("bb")),
-             **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in avaliar(j, l["stats"], l["linha"], l["menos"], mod, l.get("mais"), cfg.get("peso_casa") or 0.0).items()}}
-        a["fora"] = "mercado suspenso" if not l["aberto"] else "a casa só aceita em Criar Aposta" if not l.get("simples", True) else motivo_fora(a, j, cfg)
+             **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in avaliar(j, l["stats"], l["linha"], l["menos"], mod, l.get("mais"), cfg.get("peso_casa") or 0.0, tecnicos(j, cfg)).items()}}
+        a["fora"] = "mercado suspenso" if not l["aberto"] else "a casa só aceita em Criar Aposta" if not l.get("simples", True) else motivo_fora(a, j, cfg, q)
         if a["fora"] == "a casa só aceita em Criar Aposta":    # sem a individual não há como cobrir o jogador
             a["bb"] = False
         out.append(a)

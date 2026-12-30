@@ -40,20 +40,33 @@ def uni(u, sinal=False):
 CAB = "🧨 <b>BLOWOUT</b>"
 
 
+TITULO = {"nova": "🧨 <b>BLOWOUT · {n}ª múltipla</b>", "refeita": "🔁 <b>BLOWOUT · Refaça: {n}ª múltipla</b>", "igual": "🔁 <b>BLOWOUT · Repita igual: {n}ª múltipla</b>", "outra": "🔁 <b>BLOWOUT · Mais uma: {n}ª múltipla</b>"}
+
+
 def entrada(m, jogo, perde, cfg):
-    """A ÚNICA mensagem de uma entrada: quem apostar, a múltipla, as individuais, as chances e a razão principal. m: a múltipla."""
-    n = len(m["lista"])
-    L = [f"🧨 <b>BLOWOUT · {m['vez']}ª entrada</b>", esc(jogo), f"<b>{esc(perde)} perdendo por {m['dif']}</b> · {esc(m['quando'].replace(', ', ', faltam '))}", "",
+    """A ÚNICA mensagem de uma entrada: as seleções agrupadas por jogador, na ordem de montar; quais também valem sozinhas; as chances e a razão principal. m: a múltipla."""
+    por = {}
+    for s in m["lista"]:
+        por.setdefault(s["id"], []).append(s)
+    L = [TITULO.get(m.get("como"), TITULO["nova"]).format(n=m["vez"]), esc(jogo), f"<b>{esc(perde)} perdendo por {m['dif']}</b> · {esc(m['quando'].replace(', ', ', faltam '))}", "",
          f"<b>MÚLTIPLA</b> · {exposto(m['unidades'], cfg)} · odd perto de <b>{num(m['odd'], 2)}</b> · chance <b>{pct(m['p'])}</b>"]
-    for k, s in enumerate(m["lista"], 1):
-        era = f" (era {num(s['era'])})" if s.get("era") is not None and s["linha"] > s["era"] else ""
-        L += [f"{k}. <b>{esc(s['jogador'])}</b> menos de <b>{num(s['linha'])} {MERCADO.get(s['stats'], esc(s['mercado']))}</b>{era} @ {num(s['odd'], 2)}", f"     {pct(s['p'])} · {esc(s['var'][0])}: {esc(s['var'][1])}"]
+    for l in por.values():
+        L += [f"\n<b>{esc(l[0]['jogador'])}</b> · {esc(l[0]['var'][1])}"]
+        for s in l:
+            era = f"era {num(s['era'])}, " if s.get("era") is not None and s["linha"] > s["era"] else ""
+            L += [f"• menos de <b>{num(s['linha'])} {MERCADO.get(s['stats'], esc(s['mercado']))}</b> ({era}tem {num(s['feito'])}) @ {num(s['odd'], 2)}" + (" 🎯" if s.get("so") and m["junto"] else "")]
     if m["junto"]:
-        novos = [s["jogador"] for s in m["lista"] if s["id"] in m.get("cobrir", [s["id"]])]
-        L += ["", f"<b>INDIVIDUAIS</b> · {exposto(cfg['unidade_ind'], cfg)} " + (f"em cada um dos {n}, para cobrir" if len(novos) == n else f"só em {esc(' e '.join(novos))}" + (", quem tem valor sozinho" if m["vez"] == 1 else f", que ainda não tinha{'m' if len(novos) > 1 else ''}"))]
+        L += ["", f"🎯 <b>INDIVIDUAL</b> · aposte também sozinha, {exposto(cfg['unidade_ind'], cfg)}" + (" em cada uma" if len(m["junto"]) > 1 else "")]
     elif m["vez"] > 1 and cfg["unidade_ind"] > 0:
         L += ["", "Só a múltipla: as individuais são as que você já fez."]
-    return "\n".join(L + ["", f"<b>Por quê:</b> {esc(m['porque'])}.", *([f"⏱ {esc(m['pausa'])}."] if m.get("pausa") else []), "", "Monte em Criar Aposta, em até 2 minutos. " + ("Se a linha de alguém já caiu, tire esse jogador." if n > 2 else "Se a linha de um dos dois já caiu, faça só a individual do outro." if m["junto"] else "Se a linha de um dos dois já caiu, deixe passar.")])
+    x = m.get("pesos") or {}
+    return "\n".join(L + ["", f"<b>Por quê:</b> {esc(m['porque'])}.", *([f"⚠️ Contra: {esc('; '.join(x['contra']))}."] if x.get("contra") else []), *([f"⏱ {esc(m['pausa'])}."] if m.get("pausa") else []), "", "Monte em Criar Aposta, em até 2 minutos. Se alguma linha já caiu, tire só ela."])
+
+
+def desisti(jogo, time, x, n):
+    """O jogo apertou depois da 1ª múltipla. x: (maior vantagem, para quanto caiu, quando)."""
+    como = f"A vantagem caiu de {x[0]} para {x[1]}" if x[1] > 0 else f"{esc(time)} perdia por {x[0]} e já encostou"
+    return f"🛑 <b>BLOWOUT · Desisti deste jogo</b>\n{esc(jogo)}\n\n{como}: os titulares devem continuar em quadra. Não refaça mais" + (", " + ("a múltipla feita segue" if n == 1 else f"as {n} múltiplas feitas seguem") + " valendo." if n else ".")
 
 
 def voltou(minutos):
@@ -69,8 +82,8 @@ def robo_parado(minutos, rodando):
 
 def ligado(cfg):
     return "\n".join([f"{CAB} · Ligado", "", "Acompanho todas as partidas da NBA na nuvem, mesmo com o PC desligado.",
-                      f"No 3º quarto, quando um time abre {cfg['dif_entrada']} ou mais, mando a múltipla com todos os titulares de quem está perdendo e as individuais de quem tem valor, para cobrir. Se as linhas subirem, mando a mesma múltipla de novo, até {cfg['max_entradas']} vezes no quarto.",
-                      *(["No 4º quarto, mando mais uma só quando o blowout já vinha do 3º e ainda tem linha com margem."] if cfg["max_entradas4"] else []),
+                      f"Quando um time abre {cfg['dif_entrada']} ou mais no 3º quarto, mando a múltipla com todos os titulares de quem está perdendo, em todos os mercados abertos, e digo quais valem também sozinhas.",
+                      f"Se alguém dela fizer estatística e a linha subir, mando refazer, enquanto a vantagem seguir de pé e a casa estiver aberta (até {cfg['max_multiplas']} por jogo). Se o jogo apertar, aviso que desisti.",
                       "A aposta é sempre você quem faz. O método ainda está em teste com odds reais."])
 
 
@@ -93,10 +106,11 @@ ICONE = {"ganhou": "✅", "perdeu": "❌"}
 
 def resultado(placar, ind, mul, jogo, noite, suas=None):
     """Fim de uma partida em que houve entrada. jogo e noite: resultado em unidades; suas: só o que a pessoa registrou."""
-    L = [f"{CAB} · Resultado", f"<b>{esc(placar)}</b>", ""]
-    L += [f"{ICONE.get(e['res'], '➖')} {esc(e['jogador'])}: {'fez ' + num(e['final']) if e.get('final') is not None else 'não valeu'} (menos de {num(e['linha'])} {MERCADO.get(e['stats'], esc(e['mercado']))})" for e in ind]
+    L = [f"{CAB} · Resultado", f"<b>{esc(placar)}</b>"]
     if mul:
-        L += ["", ("Múltiplas: " if len(mul) > 1 else "Múltipla: ") + " · ".join(f"{e['vez']}ª {ICONE.get(e['res'], '➖')}" + (f" @ {num(e['odd'], 2)}" if e["res"] == "ganhou" else "") for e in mul)]
+        L += ["", "<b>Múltiplas</b>"] + [f"{e['vez']}ª {ICONE.get(e['res'], '➖')} " + (f"@ {num(e['odd'], 2)}" if e["res"] == "ganhou" else f"acertou {sum(q.get('res') == 'ganhou' for q in e['lista'])} de {len(e['lista'])}") for e in mul]
+    if ind:
+        L += ["", "<b>Individuais</b>"] + [f"{ICONE.get(e['res'], '➖')} {esc(e['jogador'])}: {'fez ' + num(e['final']) if e.get('final') is not None else 'não valeu'} (menos de {num(e['linha'])} {MERCADO.get(e['stats'], esc(e['mercado']))})" for e in ind]
     L += ["", f"Jogo: <b>{uni(jogo, True)}</b> · Noite: <b>{uni(noite, True)}</b>"]
     return "\n".join(L + ([f"Suas apostas neste jogo: <b>{uni(suas, True)}</b>"] if suas is not None else []))
 
