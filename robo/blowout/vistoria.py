@@ -144,7 +144,7 @@ class Vistoria:
             pg.click("[data-bl=anotar]"); pg.wait_for_timeout(900); n2 = r()[1:]
             if not n2 or n2[0].get("acao") != "confirmar" or n2[0].get("odd") != 12.5 or any(m.get("acao") != "descartar" or not m.get("so") for m in n2[1:]):
                 self.falha(f"{tela} · ficha: o recado para o motor saiu errado: {json.dumps(n2, ensure_ascii=False)[:200]}")
-            q = len(self.recados); pg.locator("[data-bl=demo]").first.click(); pg.wait_for_selector(".bl-dm")
+            q = len(self.recados); pg.evaluate("location.hash='#ajustes'"); pg.locator("[data-bl=demo]").first.click(); pg.wait_for_selector(".bl-dm")
             for i in range(pg.locator(".bl-dl [data-bl=passo]").count()):
                 pg.locator(".bl-dl [data-bl=passo]").nth(i).click(); self.olhar(pg, f"{tela} · replay {i + 1}", 200)
             pg.click("[data-bl=sair]"); pg.wait_for_timeout(300)
