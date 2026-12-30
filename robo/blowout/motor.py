@@ -317,15 +317,15 @@ class Motor:
         j.esp = [j.esp[0], j.esp[1] + 1] if j.esp else [ag, 1]
         volta = [i for i in x["faltam"] if ag - j.aberto.get((casa, i), 0) < 240]      # sem linha agora, mas tinha há pouco
         if j.esp[1] >= self.cfg["leituras"] and (not volta or ag - j.esp[0] >= self.cfg["espera_todos"]):
-            j.esp = None; self.entrar(j, casa, x, antes)
+            j.esp = j.saiu = None; self.entrar(j, casa, x, antes)
 
     def apertou(self, j):
-        """Quem perdia encostou depois da 1ª múltipla? Desiste do blowout deste jogo: para de refazer, derruba a que ainda valia e avisa uma vez só."""
+        """Quem perdia encostou depois da 1ª múltipla? Desiste: para de refazer, derruba a que ainda valia e avisa uma vez só. Se a vantagem reabrir, escolher deixa sair outra múltipla e a conta recomeça dela."""
         antes = self.anteriores(j)
-        j.saiu = next((a["desisti"] for a in antes if a.get("desisti")), None)
+        j.saiu = antes[-1].get("desisti") if antes else None
         if j.saiu or not antes or not metodo.janela(j.t, 2, self.cfg):
             return
-        x = metodo.desistiu(j.P.margem, j.t, antes, self.cfg)
+        x = metodo.desistiu(j.P.margem, j.t, metodo.desde_volta(antes), self.cfg)
         if x:
             j.saiu = antes[-1]["desisti"] = list(x); j.esp = None; self.mudou = True
             log("desistiu", j.curto(), f"de {x[0]} para {x[1]}")
@@ -622,7 +622,7 @@ class Motor:
                 x["jogadores"] = [{"id": i, **{k: v for k, v in q.items() if k[0] != "_"}, "at": j.d["oficial"].get(i, {}).get("fal")} for i, q in sorted(j.js.items(), key=lambda z: (z[1]["time"], -z[1]["media"]))]
             jogos.append(x)
         ent = [e for e in self.entradas if e["dia"] == dia or not e.get("res")][-120:]
-        return {"v": VERSAO, "t": round(ag), "dia": dia, "modo": self.padrao.get("modo"), "peso_casa": self.cfg.get("peso_casa") or 0, "cfg_t": self.minha.get("_t", 0), "cfg": {k: self.cfg.get(k) for k in [*unidades.LIMITES, "telegram"]}, "padrao": {k: self.padrao.get(k) for k in [*unidades.LIMITES, "telegram"]}, "regra": {k: self.cfg[k] for k in ("dif_entrada", "dif_forte", "dif_refaz", "desiste_queda", "desiste_dif", "janela4_ate", "max_multiplas", "metodo_desde")},
+        return {"v": VERSAO, "t": round(ag), "dia": dia, "modo": self.padrao.get("modo"), "peso_casa": self.cfg.get("peso_casa") or 0, "cfg_t": self.minha.get("_t", 0), "cfg": {k: self.cfg.get(k) for k in [*unidades.LIMITES, "telegram"]}, "padrao": {k: self.padrao.get(k) for k in [*unidades.LIMITES, "telegram"]}, "regra": {k: self.cfg[k] for k in ("dif_entrada", "dif_forte", "dif_refaz", "desiste_queda", "desiste_dif", "volta_dif", "janela4_ate", "max_multiplas", "metodo_desde")},
                 "limites": unidades.LIMITES, "jogos": jogos, "entradas": ent, "proximos": self.proximos, "casa": self.padrao["casas"][0]["nome"],
                 "exposicao": {"modelo": unidades.exposicao(self.entradas, dia), "minha": unidades.exposicao(self.minhas(), dia)}, "fontes": self.rede.saude(), "segunda": {"nome": (self.padrao.get("segunda") or {}).get("nome"), "ligada": bool(getattr(self.rede, "seg", None)), "mes": (self.padrao.get("segunda") or {}).get("mes"), **{k: self.conta2.get(k) for k in ("n", "hoje", "teto", "formato")}}, "trabalhadores": self.trab, "erros": self.erros[-8:], "inicio": round(self.inicio), "ciclos": self.n, "modelo": self.mod.info,
                 "telegram": {"fila": len(self.tg.fila), "erro": self.tg.erro} if self.tg else None, "webhook": {"fila": len(self.wh.fila), "erro": self.wh.erro, "n": self.wh.n} if self.wh.url else None}

@@ -55,8 +55,8 @@ def precisa(q, cfg, antes=()):
 
 
 def desistiu(margem, q, antes, cfg):
-    """O jogo apertou depois da 1ª múltipla? margem(t) -> (casa, fora). Devolve (a maior vantagem, para quanto caiu, quando) ou None. Quem desiste não volta: vale o primeiro momento em que
-    a vantagem caiu 8 ou mais do topo, ou ficou abaixo de 10."""
+    """O jogo apertou depois da 1ª múltipla? margem(t) -> (casa, fora). Devolve (a maior vantagem, para quanto caiu, quando) ou None. Vale o primeiro momento em que
+    a vantagem caiu 8 ou mais do topo, ou ficou abaixo de 10. A volta, quando a vantagem reabre, é decidida em escolher; antes são só as múltiplas saídas depois dela (desde_volta)."""
     if not antes:
         return None
     q0 = int(antes[0]["q"]); c, f = margem(q0); s, topo = (1 if c > f else -1), 0
@@ -65,6 +65,12 @@ def desistiu(margem, q, antes, cfg):
         if d <= topo - cfg["desiste_queda"] or d < cfg["desiste_dif"]:
             return topo, d, t
     return None
+
+
+def desde_volta(antes):
+    """as múltiplas depois da última desistência: é delas que a próxima se mede"""
+    n = max((k + 1 for k, a in enumerate(antes) if a.get("desisti")), default=0)
+    return antes[n:]
 
 
 def alvos(js):
@@ -173,7 +179,7 @@ def escolher(av, js, dif, q, agora, cfg, antes=(), vem=0, saiu=None):
     """A múltipla que cabe AGORA nesta partida. antes: as que já saíram nela, em ordem (cada uma com "q", "t", "dif", "lista" e "cobrir"). vem: o resultado de vinha(). saiu: o de desistiu().
     Devolve (entrada, por que não). Sem entrada, o motivo vai para o painel."""
     vez, q4, faz = len(antes) + 1, q >= FIM_3Q, agora - antes[-1]["t"] if antes else 9e9
-    if saiu:
+    if saiu and dif < cfg["volta_dif"]:                       # desistiu: só volta se a vantagem reabrir (ok do dono do projeto em 30/12/2026)
         return None, "o jogo apertou"
     if len(antes) >= cfg["max_multiplas"]:
         return None, "múltiplas completas"
@@ -200,7 +206,7 @@ def escolher(av, js, dif, q, agora, cfg, antes=(), vem=0, saiu=None):
     mesma = {(a["id"], a["stats"], a["linha"]) for a in boas} == {(*k, x["linha"]) for k, x in ant.items()}
     caiu = [js[i]["nome"] for (i, s), x in ant.items() if js.get(i, {}).get("feito", {}).get(s, -1) > x["linha"]]      # alguém passou da linha: aquela múltipla morreu, então sai outra mesmo que a casa tenha fechado o mercado dele
     tipo, joga = "refeita" if subiu or caiu else "nova" if not antes else "igual" if mesma else "outra", jogam(js, com)      # outra: nenhuma linha subiu, mas o que está aberto mudou
-    if tipo in ("igual", "outra") and (joga > cfg["igual_minutos"] or faz < cfg["igual_espera"]):
+    if tipo in ("igual", "outra") and (joga > cfg["igual_minutos"] and not saiu or faz < cfg["igual_espera"]):
         return None, "esperando a estatística alcançar a linha" if presas else "nenhuma linha subiu"
     ja = {i for e in antes for i in e.get("cobrir", ())}      # uma individual só por jogador em cada jogo: o melhor mercado, na primeira vez em que ele vale sozinho
     so = {}
@@ -214,14 +220,14 @@ def escolher(av, js, dif, q, agora, cfg, antes=(), vem=0, saiu=None):
     if p * odd - 1 < cfg["ev_multipla"]:
         return None, "a múltipla inteira não paga o risco"
     return {"vez": vez, "tipo": tipo, "sel": sel, "cobrir": list(so), "subiu": subiu, "fora": sorted(js[i]["nome"] for i in com - quem - presos), "faltam": sorted(alvo - com | presos), "joga": round(joga, 2), "p": round(p, 4),
-            "odd_produto": round(math.prod(s["odd"] for s in sel), 2), "odd": round(odd, 2), "porque": porque(q, dif, tipo, subiu, joga, caiu)}, ""
+            "odd_produto": round(math.prod(s["odd"] for s in sel), 2), "odd": round(odd, 2), "porque": ("a vantagem reabriu; " if saiu else "") + porque(q, dif, tipo, subiu, joga, caiu)}, ""
 
 
 def situacao(q, dif, cfg, antes=(), motivo="", vem=0, saiu=None):
     """Em que pé está a partida, para o painel: [cor, texto]. Cores: b = blowout em jogo, a = de olho, p = desistiu, n = nada."""
     n, falta, fim = len(antes), precisa(q, cfg) - dif, not janela(q, 2, cfg)
     if saiu:
-        return ["p", f"Desisti: a vantagem caiu de {saiu[0]} para {saiu[1]}" if saiu[1] > 0 else f"Desisti: quem perdia por {saiu[0]} empatou ou virou"]
+        return ["p", (f"Desisti: a vantagem caiu de {saiu[0]} para {saiu[1]}" if saiu[1] > 0 else f"Desisti: quem perdia por {saiu[0]} empatou ou virou") + ("" if fim or n >= cfg["max_multiplas"] else f". Volto se abrir {precisa(q, {**cfg, 'dif_refaz': cfg['volta_dif']}, antes)}")]
     if n:
         t = f"{n} múltipla{'s' if n > 1 else ''} neste jogo"
         return ["b", t + (" · passou da hora de refazer" if fim else "" if n >= cfg["max_multiplas"] else " · refaço se alguém pontuar")]

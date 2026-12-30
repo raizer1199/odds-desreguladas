@@ -34,6 +34,7 @@
  "igual_espera": 180,
  "desiste_queda": 8,
  "desiste_dif": 10,
+ "volta_dif": 13,
 
  "min_jogadores": 2,
  "min_valor": 2,

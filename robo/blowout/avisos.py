@@ -59,7 +59,7 @@ def entrada(m, jogo, perde, cfg):
 
 def desisti(jogo, time, x, n):
     """O jogo apertou depois da 1ª múltipla. x: (maior vantagem, para quanto caiu, quando)."""
-    return f"🛑 <b>Não refaça mais</b>\n{esc(jogo)}\n" + (f"A vantagem caiu de {x[0]} para {x[1]}." if x[1] > 0 else f"{esc(time)} perdia por {x[0]} e já encostou.")
+    return f"🛑 <b>Não refaça mais</b>\n{esc(jogo)}\n" + (f"A vantagem caiu de {x[0]} para {x[1]}." if x[1] > 0 else f"{esc(time)} perdia por {x[0]} e já encostou.") + "\nSe reabrir, eu aviso."
 
 
 def voltou(minutos):
@@ -76,7 +76,7 @@ def robo_parado(minutos, rodando):
 def ligado(cfg):
     return "\n".join([f"{CAB} · Ligado", "", "Acompanho todas as partidas da NBA na nuvem, mesmo com o PC desligado.",
                       f"Quando um time abre {cfg['dif_entrada']} ou mais no 3º quarto, mando a múltipla com todos os titulares de quem está perdendo, em todos os mercados abertos, e digo quais valem também sozinhas.",
-                      f"Se alguém dela fizer estatística e a linha subir, mando refazer, enquanto a vantagem seguir de pé e a casa estiver aberta (até {cfg['max_multiplas']} por jogo). Se o jogo apertar, aviso que desisti.",
+                      f"Se alguém dela fizer estatística e a linha subir, mando refazer, enquanto a vantagem seguir de pé e a casa estiver aberta (até {cfg['max_multiplas']} por jogo). Se o jogo apertar, aviso que desisti; se a vantagem reabrir, volto.",
                       "A aposta é sempre você quem faz. O método ainda está em teste com odds reais."])
 
 
