@@ -1107,32 +1107,16 @@ def esc(s):
 
 
 def mensagem(x, pos, st, banca):
-    """Alerta curto: odd justa da referência x odd da casa, a diferença e onde apostar."""
-    fontes = " + ".join("FanDuel" if f == "fanduel" else "Pinnacle" for f in x.get("fontes", ["pinnacle"]))
-    linhas = ["◆ <b>SHARPEDGE</b> · 🔥 <b>ODD DESREGULADA</b>",
-              f"<b>{esc(x['jogador'])}</b> · {x['lado']} {br(x['linha'], 1)} {x['stat']}",
-              f"{esc(x['jogo'])} · {hora(x['inicio'])}",
-              "",
-              f"Referência ({fontes}): <b>{br(x['justa'])}</b>",
-              f"{esc(x['casa']).upper()}: <b>{br(x['odd'])}</b>" + (f" <i>(odd: {esc(x['origem'])})</i>" if x.get("origem") else ""),
-              f"Diferença: <b>{pct(x['ev'])}</b>",
-              f"✅ Aposte se a odd estiver em <b>{br(x.get('odd_min') or x['justa'] * (1 + x['ev_min']))} ou mais</b>"]
-    if x.get("parada"):
-        linhas.append(f"Casa parada há {x['parada']['min']} min (referência caiu {x['parada']['queda'] * 100:.0f}%)")
+    """Alerta curto, só com o que se usa na hora de apostar: quem, a linha, a odd, onde, quanto e até que odd ainda vale. O link vai no botão."""
+    un = x["lado"].lower()
+    L = [f"🔥 <b>{esc(x['jogador'])}</b>", f"{un[:1].upper() + un[1:]} <b>{br(x['linha'], 1)} {x['stat']}</b>", "",
+         f"Odd <b>{br(x['odd'])}</b> na {esc(x['casa'])}, aposte <b>R$ {br(st)}</b>",
+         f"Só entre com <b>{br(x.get('odd_min') or x['justa'] * (1 + x['ev_min']))}</b> ou mais", "", f"{esc(x['jogo'])}, {hora(x['inicio'])}"]
     if x.get("noticia"):
-        linhas.append(f"📰 Notícia: {esc(x['noticia']['jogador'])} está fora (há {x['noticia']['min']} min)")
-    if x.get("outras"):
-        linhas.append("Também em: " + ", ".join(f"{esc(o['casa'])} {br(o['odd'])}" for o in x["outras"]))
+        L.append(f"📰 {esc(x['noticia']['jogador'])} está fora")
     if x["suspeito"]:
-        linhas.append("❗ Diferença muito alta: confira se o jogador vai jogar")
-    un = banca * GESTAO["unidade"]
-    linhas += ["", f"💰 <b>Stake: R$ {br(st)} = {br(st / un, 1)} unidade(s)</b>",
-               f"1 unidade = R$ {br(un)} ({GESTAO['unidade'] * 100:g}% da banca de R$ {br(banca)})"]
-    if x.get("link", "").startswith("https://"):
-        linhas.append(f'👉 <a href="{esc(x["link"])}">Abrir o jogo na {esc(x["casa"])}</a>')
-        if x.get("onde"):
-            linhas.append(f'↳ {esc(x["onde"])}')
-    return "\n".join(linhas)
+        L.append("❗ Confira se o jogador vai jogar")
+    return "\n".join(L)
 
 
 def tg(cfg, metodo, dados):
@@ -2107,6 +2091,9 @@ def texto_meta(g, apostas, agora):
     return f"🎯 Meta para reavaliar a unidade: {lista}."
 
 
+RELATORIO_EV = False      # 30/12, a pedido: o estudo agora é do Blowout. O do EV+ continua sendo calculado e guardado, só não vai mais para o Telegram
+
+
 def relatorio_alertas(cfg, estado, agora, pode_enviar):
     """Depois que todos os jogos de uma noite terminam, manda no Telegram o resultado de cada alerta enviado."""
     info, feitos = estado.get("alertas_info", {}), estado.setdefault("relatorios", {})
@@ -2164,7 +2151,7 @@ def relatorio_alertas(cfg, estado, agora, pode_enviar):
                    "📝 = você registrou pelo botão. ➖ = anulada (jogador não jogou) ou devolvida.",
                    ""] + txt_est + ["O acumulado está na aba Análise do site. Um dia sozinho não prova nada."]
         log(f"relatório {dia}: {len(lst)} alertas, lucro {lucro:.2f}")
-        if pode_enviar:
+        if pode_enviar and RELATORIO_EV:
             corpo = linhas
             while len("\n".join(corpo)) > 3900 and len(lst) > 0:  # o Telegram aceita até 4096 letras: corta apostas, nunca o resumo
                 i = next((k for k in range(len(corpo) - 1, 1, -1) if corpo[k][:1] in "✅❌➖" and "</b> M" in corpo[k]), None)

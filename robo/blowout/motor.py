@@ -445,7 +445,7 @@ class Motor:
             self.regs.append({"jogo": j.id, "nome": j.nome(), "dia": self.hoje(), "inicio": j.a["inicio"], "oficial": d["oficial"], "sinais": sn, "multiplas": mu, "minutos": j.reg, "hist": j.hist})
         if (ind or mul) and self.tg and self.cfg["telegram"]:
             c, f = j.a["times"]; soma = lambda l: sum(unidades.lucro(e) for e in l); minhas = [e for e in self.minhas() if j.id in e["jogos"] and e.get("res")]
-            self.tg.por(f"fim|{j.id}", avisos.resultado(f"{f['ab']} {f['pts']} x {c['pts']} {c['ab']}", ind, mul, soma(ind + mul), soma([e for e in self.entradas if e["dia"] == self.hoje()]), soma(minhas) if minhas else None), silencio=True)
+            self.tg.por(f"fim|{j.id}", avisos.resultado(f"{f['ab']} {f['pts']} x {c['pts']} {c['ab']}", ind, mul, soma(ind + mul), soma(minhas) if minhas else None, self.cfg), silencio=True)
         j.fechado = True; self.fechados = (self.fechados + [j.id])[-60:]; self.pendentes.pop(j.id, None); self.mudou = True
         log("encerrada", j.curto(), len(ind) + len(mul), "entradas")
         return True

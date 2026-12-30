@@ -16,7 +16,7 @@ import cofre  # noqa: E402
 REPO = os.environ.get("GITHUB_REPOSITORY") or "raizer1199/odds-desreguladas"
 SITE = "https://{}.github.io/{}/".format(*REPO.split("/"))
 API = f"https://api.github.com/repos/{REPO}"
-ROTAS = ["blowout", "resultados", "ajustes", "hoje", "caderneta", "desempenho", "linhas", "gestao", "ev"]
+ROTAS = ["blowout", "resultados", "ajustes", "acompanhar"]
 PAINEL = ROTAS[:3]                                             # as páginas do Blowout
 IMAGENS = "https://a.espncdn.com/"                             # emblemas e fotos: se uma faltar, o site põe a sigla no lugar
 TELAS = {"computador": {"viewport": {"width": 1280, "height": 860}}, "tela larga": {"viewport": {"width": 1600, "height": 900}}, "celular": {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}}
@@ -112,34 +112,29 @@ class Vistoria:
     def exemplo(self):
         for tela in TELAS:
             ctx, pg = self.abrir(tela, True); self.recados.clear()
-            pg.evaluate("location.hash='#caderneta'"); pg.wait_for_selector("#iSenha"); pg.fill("#iSenha", SENHA_TESTE); pg.press("#iSenha", "Enter")
+            pg.evaluate("location.hash='#blowout'"); pg.wait_for_selector("#iSenha"); pg.fill("#iSenha", SENHA_TESTE); pg.press("#iSenha", "Enter")
             if not ate(pg, "!!localStorage.getItem('od_chave')", 30):
                 self.falha(f"{tela} · a senha de teste não abriu a amostra"); ctx.close(); continue
-            for r in PAINEL:
-                pg.evaluate(f"location.hash='#{r}'"); pg.wait_for_selector({"blowout": ".bl-g", "resultados": ".bl-no", "ajustes": "[data-bl=salvar]"}[r], timeout=30000)
+            for r in ROTAS:
+                pg.evaluate(f"location.hash='#{r}'"); pg.wait_for_selector({"blowout": ".bl-g", "resultados": ".bl-no", "ajustes": "[data-bl=salvar]", "acompanhar": "#apEst"}[r], timeout=30000)
                 for d in pg.locator("main details.fold > summary").all():
                     d.click(); pg.wait_for_timeout(60)
-                self.olhar(pg, f"{tela} · exemplo {r}", 200)
+                self.olhar(pg, f"{tela} · exemplo {r}", 60 if r == "acompanhar" else 200)
             pg.evaluate("location.hash='#blowout'"); pg.wait_for_selector(".bl-g.luz"); r = lambda: [m for u, m in self.recados if u.endswith("/repos/a/cad/issues/2/comments")]
             cartao = pg.locator(".bl-g.luz").first; texto = cartao.text_content(); cid = cartao.get_attribute("id")
-            for c in ("múltipla deste jogo", "de chance", "menos de", "sozinha", "perdendo", "vencendo", "Abrir na", "Fiz tudo", "Não fiz"):
+            for c in ("de chance", "menos", "R$", "perdendo", "vencendo", "Abrir na", "Fiz tudo", "Não fiz"):
                 if c not in texto:
                     self.falha(f"{tela} · entrada: falta \"{c}\"")
             if cartao.locator(".bl-cp .bl-em").count() != 2 or cartao.locator(".bl-qd li").count() != 10:
                 self.falha(f"{tela} · entrada: faltam os emblemas ou os titulares")
-            lado = "[...document.querySelectorAll('.bl-g.luz .bl-so')].filter(b=>{const p=b.getBoundingClientRect();return [...b.parentNode.querySelectorAll('.bl-fg,.bl-dd,.bl-tx>b')].some(x=>{const q=document.createRange();q.selectNodeContents(x);return [...q.getClientRects()].some(c=>c.right>p.left+1&&c.left<p.right-1&&c.bottom>p.top+3&&c.top<p.bottom-3)})}).length"
-            for ordem in ("mercado", "jogador"):                                   # as duas ordens da lista; termina na de sempre
-                cartao.locator(f"[data-bl=ordem][data-v={ordem}]").click(); pg.wait_for_timeout(250)
-                if pg.evaluate(lado):
-                    self.falha(f"{tela} · entrada por {ordem}: a etiqueta 'sozinha' cobre o texto da seleção")
-                if ordem == "mercado":
-                    self.olhar(pg, f"{tela} · exemplo por mercado", 100)
             cartao.locator("[data-bl=fiz]").click(); pg.wait_for_timeout(700); n1 = r()     # um toque: a múltipla e as sozinhas
             if len(n1) != 1 or n1[0].get("acao") != "confirmar" or "odd" in n1[0]:
                 self.falha(f"{tela} · fiz tudo: o recado para o motor saiu errado: {json.dumps(n1, ensure_ascii=False)[:160]}")
             if pg.locator(f"#{cid}.luz").count():
                 self.falha(f"{tela} · fiz tudo: o cartão continuou aceso")
-            pg.locator(f"#{cid} .bl-hs [data-bl=ficha]").first.click(); pg.wait_for_selector("#blO0"); ficha = pg.inner_text("#mbox")
+            pg.locator(f"#{cid} .bl-hs [data-bl=ficha]").first.click(); pg.wait_for_selector("#blO0"); ficha = pg.inner_text("#mbox"); barras = pg.locator("#mbox .bl-ba").count()
+            if not barras:
+                self.falha(f"{tela} · ficha: faltam as barras das seleções")
             for c in ("O que você apostou", "Odd", "Linha", "Salvar", "Desfazer"):
                 if c.lower() not in ficha.lower():
                     self.falha(f"{tela} · ficha: falta {c}")
