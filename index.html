@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-S9rKMqAx0qCs4N2iD8qSB/GI3pAnzymkAnoBkb/fKh0=' 'sha256-A1TO7wNGMD/cB2PR7YwZPH3r8s2VPe6sV5N0Oe628aA=' 'sha256-6b3E+jA6mDuiXdt3Hix/htiIf/NGMGo40GPYalOE3qc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; worker-src 'self'; img-src 'self' data: https://a.espncdn.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-S9rKMqAx0qCs4N2iD8qSB/GI3pAnzymkAnoBkb/fKh0=' 'sha256-8jHvSLCdZ6irM0ZTEQpaXh1bP7e3wWOtUdj7sZZwxr8=' 'sha256-6b3E+jA6mDuiXdt3Hix/htiIf/NGMGo40GPYalOE3qc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; worker-src 'self'; img-src 'self' data: https://a.espncdn.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -388,9 +388,11 @@ code{overflow-wrap:anywhere;color:var(--warn)}
 @media(max-width:680px){.bl-ac2{padding:12px 12px 12px 16px;flex-wrap:nowrap}.bl-ac2 b{font-size:15.5px;line-height:1.3}.bl-ac2 .btn{white-space:nowrap}}
 .bl-ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:16px;align-items:start;margin-top:18px}
 .bl-ap{padding:18px 20px;border-radius:14px;background:var(--cd)}
-.bl-ap header{display:flex;justify-content:space-between;align-items:baseline;gap:14px}
-.bl-ap header span,.bl-ap p{color:var(--mut);font-size:14.5px}.bl-ap p{margin:3px 0 12px}
-.bl-ap h3{font-size:26px;font-weight:800;line-height:1.1}
+.bl-ah{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:baseline;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bl-ah>b{font-size:19px;font-weight:800;text-align:right}.bl-ah span{color:var(--mut);font-size:14.5px}.bl-ah span+span{text-align:right}
+.bl-ap .bl-ah i{grid-column:1/-1;height:9px;margin-top:8px;border-radius:5px;background:var(--pg);overflow:hidden}.bl-ah u{display:block;height:100%;border-radius:5px;background:#ecc68e;transition:width .6s ease}
+.bl-ap.ed p{color:var(--mut);font-size:14.5px;margin:3px 0 12px}.bl-ap .bl-ah+ul{margin-top:14px}
+.bl-ap h3{font-size:22px;font-weight:800;line-height:1.1}
 .bl-ap.g h3{color:var(--ok)}.bl-ap.p h3{color:var(--bad)}
 .bl-ap ul{list-style:none;margin:0;padding:0}
 .bl-ap li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:baseline;padding:7px 0}
@@ -1131,14 +1133,17 @@ setInterval(()=>{if(aqui()&&agora()-tUlt>=12)seguir();},3000);document.addEventL
 window.addEventListener('hashchange',()=>{erro='';if(aqui()){receber().then(()=>seguir(1));}});setTimeout(()=>{if(S.fechado())return;enviar();if(aqui())receber().then(()=>seguir(1));},2500);
 
 // ------------------------------------------------------------------ a página: ganhou ou perdeu, e em quê
-const quando=j=>j.st==='post'?'encerrado':j.st==='pre'?`começa às ${new Date(j.ini*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})}`:/half/i.test(j.det)?'intervalo':`${j.q>4?'prorrogação':j.q+'º quarto'}, ${j.rel}`;
+const quando=j=>j.st==='post'?'encerrado':j.st==='pre'?`começa às ${new Date(j.ini*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})}`:/half/i.test(j.det)?'intervalo':`${j.q>4?'prorrogação':j.q+'ºQ'} ${j.rel}`;
+const abertas=new Set();
 function cartao(a){if(ed===a.k)return editar(a);const j=jogoDe(a),l=a.ev&&SM[a.ev]?elenco(SM[a.ev].j):[],E=a.pernas.map((p,i)=>({p,i,e:estado(p,j,l)})),r=E.map(x=>x.e.r),cai=r.filter(x=>x==='p').length,bom=!cai&&r.length&&r.every(x=>x==='g'||x==='n')&&r.includes('g'),nulo=r.includes('n');
   const cheio=x=>x.e.v==null?0:Math.min(1,x.e.v/(x.p.linha||1)),peso=x=>x.e.r==='p'?2:x.e.r?-1:cheio(x);E.sort((x,y)=>peso(y)-peso(x)||x.i-y.i);
   const ti=bom?`Ganhou${a.valor&&a.odd&&!nulo?' '+brl(a.valor*a.odd):''}`:cai?'Perdeu':!j?'Procurando o jogo':j.st==='pre'?'Ainda não começou':'Viva';
-  return `<article class="bl-ap ${bom?'g':cai?'p':''}" data-k="ap${esc(a.k)}"><header><h3>${ti}</h3><span>${a.valor?brl(a.valor):''}${a.odd?`${a.valor?", ":""}odd ${od(a.odd)}`:''}</span></header>
-   <p>${j?`${j.ts.map(t=>`${esc(t.nome)}${j.st==='pre'?'':' '+t.pts}`).reverse().join(' x ')}, ${quando(j)}`:esc(a.jogo||'Jogo não encontrado')}</p>
-   <ul>${E.map(({p,e})=>`<li class="${e.r==='p'||e.c==='d'?'x':e.r==='g'?'g':e.lim?'q':''}"><span>${esc(p.nome||'?')} <small>${esc(nst(p.s)||'mercado não lido')}</small></span><span>${e.v!=null?`<b>${e.v}</b> ${p.lado==='menos'?'de':'para'} ${ln(p.linha)}`:e.r==='n'?'não jogou':e.c==='d'?'não achei':`${p.lado} ${ln(p.linha)}`}</span><i><u style="width:${Math.round(cheio({p,e})*100)}%"></u></i></li>`).join('')}</ul>
-   <footer><button type="button" class="btn sm" data-ap="ed" data-v="${esc(a.k)}">Corrigir</button><button type="button" class="btn sm" data-ap="del" data-v="${esc(a.k)}">Apagar</button></footer></article>`;}
+  // fechada: a situação, a odd e uma barra só, que anda com a seleção mais perto da linha; vermelha se perdeu. O toque abre as seleções
+  const ab=abertas.has(a.k),ch=cai||bom?100:j&&j.st!=='pre'&&E.length?Math.round(Math.max(...E.map(cheio))*100):0,lim=!cai&&!bom&&E.some(x=>x.e.lim);
+  return `<article class="bl-ap ${bom?'g':cai?'p':''}" data-k="ap${esc(a.k)}"><button type="button" class="bl-ah" data-ap="abre" data-v="${esc(a.k)}" aria-expanded="${ab}"><h3>${ti}</h3><b>${a.odd?'odd '+od(a.odd):''}</b>
+    <span>${j?`${j.ts.map(t=>`${esc(t.nome)}${j.st==='pre'?'':' '+t.pts}`).reverse().join(' x ')}, ${quando(j)}`:esc(a.jogo||'Jogo não encontrado')}</span><span>${a.valor?brl(a.valor):''}</span><i class="${cai?'x':bom?'g':lim?'q':''}"><u style="width:${ch}%"></u></i></button>
+   ${!ab?'':`<ul>${E.map(({p,e})=>`<li class="${e.r==='p'||e.c==='d'?'x':e.r==='g'?'g':e.lim?'q':''}"><span>${esc(p.nome||'?')} <small>${esc(nst(p.s)||'mercado não lido')}</small></span><span>${e.v!=null?`<b>${e.v}</b> ${p.lado==='menos'?'de':'para'} ${ln(p.linha)}`:e.r==='n'?'não jogou':e.c==='d'?'não achei':`${p.lado} ${ln(p.linha)}`}</span><i><u style="width:${Math.round(cheio({p,e})*100)}%"></u></i></li>`).join('')}</ul>
+   <footer><button type="button" class="btn sm" data-ap="ed" data-v="${esc(a.k)}">Corrigir</button><button type="button" class="btn sm" data-ap="del" data-v="${esc(a.k)}">Apagar</button></footer>`}</article>`;}
 const OPC=[['pts'],['ast'],['reb'],['tri'],['pts','ast'],['pts','reb'],['ast','reb'],['pts','ast','reb'],['stl'],['blk'],['stl','blk']];
 function editar(a){const l=a.ev&&SM[a.ev]?elenco(SM[a.ev].j):[];return `<article class="bl-ap ed" data-k="ae${esc(a.k)}"><h3>Confira a leitura</h3><p>${a.ev?esc(a.jogo):'Não achei o jogo. Confira os nomes.'}</p><datalist id="apNomes">${l.map(q=>`<option value="${esc(q.nome)}">`).join('')}</datalist>
    ${a.pernas.map((p,i)=>`<div class="bl-ae${p.pid||!l.length?'':' x'}"><input id="apN${i}" list="apNomes" value="${esc(p.nome)}" aria-label="Jogador"><select id="apS${i}" aria-label="Mercado">${p.s.length?'':'<option value="">Escolha</option>'}${OPC.map(o=>`<option value="${o.join('+')}"${o.join('+')===p.s.join('+')?' selected':''}>${esc(cap(nst(o)))}</option>`).join('')}</select><select id="apL${i}" aria-label="Lado"><option value="menos"${p.lado==='menos'?' selected':''}>menos</option><option value="mais"${p.lado==='mais'?' selected':''}>mais</option></select><input id="apV${i}" inputmode="decimal" value="${isNaN(p.linha)?'':ln(p.linha)}" aria-label="Linha"><button type="button" class="btn sm" data-ap="tira" data-v="${i}" aria-label="Tirar seleção">×</button></div>`).join('')}
@@ -1156,7 +1161,7 @@ document.addEventListener('paste',e=>{const f=[...(e.clipboardData||{items:[]}).
 document.addEventListener('dragover',e=>{if(aqui())e.preventDefault();});
 document.addEventListener('drop',e=>{if(!aqui())return;e.preventDefault();const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)lerPrint(f);});
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-ap]');if(!b)return;const c=b.dataset.ap,v=b.dataset.v,a=todas().find(x=>x.k===(ed||v));
-  if(c==='arq'){$('apArq').click();return;}if(c==='sai')ed='';
+  if(c==='arq'){$('apArq').click();return;}if(c==='abre'){abertas.has(v)?abertas.delete(v):abertas.add(v);S.render();return;}if(c==='sai')ed='';
   else if(c==='ed')ed=v;
   else if(c==='del'){const d=todas().find(x=>x.k===v);if(!d||!window.confirm('Apagar esta aposta do acompanhamento?'))return;guarda({k:d.k,t:d.t,x:1,pernas:[]},1);}
   else if(!a)return;
