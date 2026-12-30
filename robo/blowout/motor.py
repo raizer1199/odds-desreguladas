@@ -134,6 +134,7 @@ class Motor:
         self.pendentes = e.get("pendentes", {})               # previsões guardadas de partidas em andamento (para conferir no fim)
         self.noite_perfis = e.get("noite_perfis", "")
         self.noite_estudo = e.get("noite_estudo", "")         # última noite em que o estudo noturno foi chamado
+        self.noite_fecho = e.get("noite_fecho", "")           # última noite que já teve o fechamento enviado
         self.visto = e.get("t", 0)                            # último sinal de vida do turno anterior
         self.treino = e.get("treino", 0)                      # última vez que chamou o treino automático (semanal)
         self.religou = e.get("religou", 0)                    # última vez que precisou religar o robô das odds
@@ -531,6 +532,39 @@ class Motor:
         self.estudo, self.padrao = e, {**self.padrao, "peso_casa": min(1.0, max(0.0, novo))}
         self.cfg = unidades.configurar(self.padrao, self.minha)
 
+    def fechar_noite(self):
+        """Fim da rodada: um fechamento só no Telegram, 20 minutos depois do último jogo, com a estatística conferida de novo (a liga corrige lances depois do apito)."""
+        dia = self.hoje(); T = [e for e in self.entradas if e["dia"] == dia and e.get("res")]
+        if self.noite_fecho >= dia or not T or self.agora() - max(e.get("fim", 0) for e in T) < 1200:
+            return
+        self.noite_fecho = dia; self.mudou = True
+        try:
+            self.reconferir(T)
+        except (fontes.Fora, KeyError, ValueError, TypeError) as x:
+            self.erro("reconferir", x)
+        if self.tg and self.cfg["telegram"]:
+            meu = [e for e in self.minhas() if e.get("res")]; suas = [e for e in meu if e["dia"] == dia]; dm = lambda d: f"{d[6:]}/{d[4:6]}"
+            sem = sum(e["tipo"] == "multipla" and e["estado"] not in ("confirmada", "descartada") for e in T)
+            self.tg.por(f"noite|{dia}", avisos.fechamento(dm(dia), suas, T, sem, (dm(min(e["dia"] for e in meu)), meu) if meu else None, self.cfg), silencio=True, vale=6 * 3600)
+
+    def reconferir(self, T):
+        """refaz o resultado das entradas da noite com a estatística oficial de agora; anulada ou devolvida fica como está"""
+        of = {}
+        for e in T:
+            Q = [e] if e["tipo"] == "individual" else e["lista"]
+            if any(q.get("res") not in ("ganhou", "perdeu") for q in Q):
+                continue
+            for q in Q:
+                g = q.get("jogo") or e["jogos"][0]
+                if g not in of:
+                    d = self.rede.partida(g); of[g] = d["oficial"] if d["situacao"] == "post" and "FINAL" in d["nome_st"] else {}
+                i = q["id"] if q is not e else e["ids"][0]
+                if i in of[g]:
+                    q["final"], q["res"] = self._resultado(of[g], i, q["stats"], q["linha"])
+            if e["tipo"] == "multipla":
+                novo, _ = unidades.liquidar_multipla([(q["res"], q["odd"]) for q in Q])
+                e.update({"res": novo, "final": sum(q["res"] == "ganhou" for q in Q)})
+
     def chamar_estudo(self):
         """Fim da rodada: põe o estudo noturno para trabalhar (uma vez por noite; o agendamento da manhã é a reserva)."""
         if self.noite_estudo < self.hoje() and not self.regs and (not self.publicando or self.publicando.done()):
@@ -637,7 +671,7 @@ class Motor:
         self.livro.s = {k: s for k, s in self.livro.s.items() if s["t"] > lim or s["estado"] == "ativo"}
         self.textos = {k: v for k, v in self.textos.items() if v[2] > time.time() - 86400}
         self.entradas = self.entradas[-4000:]; self.aids = dict(list(self.aids.items())[-300:])
-        return {"v": VERSAO, "t": round(self.agora()), "conta2": self.conta2, "funil": dict(list(self.funil.items())[-60:]), "fluxos": dict(list(self.fluxos.items())[-30:]), "treino": self.treino, "religou": self.religou, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "partes": self.partes[-40:], "ola": self.ola,
+        return {"v": VERSAO, "t": round(self.agora()), "conta2": self.conta2, "funil": dict(list(self.funil.items())[-60:]), "fluxos": dict(list(self.fluxos.items())[-30:]), "treino": self.treino, "religou": self.religou, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "noite_fecho": self.noite_fecho, "partes": self.partes[-40:], "ola": self.ola,
                 "lido": self.g.lido, "regs": self.regs, "fila": self.tg.fila if self.tg else [], "ids": self.tg.ids if self.tg else {}, "aids": self.aids, "fila_wh": self.wh.fila}
 
     def publicar(self, ja=False):
@@ -743,6 +777,8 @@ class Motor:
                     self.erro("aprender", x)
             if self.jogos and self.noite_perfis >= self.hoje():
                 self.chamar_estudo()
+            if self.jogos:
+                self.fechar_noite()
         if ag - self.t_est >= 1800:
             self.t_est = ag
             try:

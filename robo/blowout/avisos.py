@@ -6,6 +6,8 @@ privada, e o motor registra a entrada e atualiza a mensagem. Botão registra, n�
 A fila guarda o que ainda não foi entregue: se o Telegram falhar ou o motor cair, a mensagem sai depois e nunca sai duas vezes."""
 import hashlib, hmac, json, time, urllib.error, urllib.request
 
+from . import unidades
+
 MERCADO = {"pts": "pontos", "reb": "rebotes", "ast": "assistências", "tri": "cestas de 3"}
 
 
@@ -105,6 +107,31 @@ def resultado(placar, ind, mul, jogo, suas=None, cfg=None):
     if ind:
         L += [f"🎯 Individuais: {sum(e['res'] == 'ganhou' for e in ind)} de {sum(e['res'] in ('ganhou', 'perdeu') for e in ind)}"]
     return "\n".join(L + ["", f"Suas apostas: <b>{din(suas)}</b>" if suas is not None else f"Se fizesse tudo: <b>{din(jogo)}</b>"])
+
+
+def fechamento(dia, suas, todas, sem, desde=None, cfg=None):
+    """O fechamento da noite. suas: entradas confirmadas pela pessoa (odd e valor dela) que já têm resultado; todas: tudo o que foi avisado; sem: avisos sem resposta.
+    desde: (data, confirmadas de sempre). Sem nada confirmado, mostra quanto daria fazendo tudo e diz isso no título: nunca mistura aviso com aposta feita."""
+    v = (cfg or {}).get("valor_unidade") or 0
+    din = lambda u: ("+" if u > .004 else "−" if u < -.004 else "") + reais(abs(u) * v) if v else uni(u, True)
+    fim = lambda l: [e for e in l if e.get("res") in ("ganhou", "perdeu")]; soma = lambda l: sum(unidades.lucro(e) for e in l); so = lambda l, k: [e for e in l if e["tipo"] == k]
+    placar = lambda l: f"{sum(e['res'] == 'ganhou' for e in fim(l))} green, {sum(e['res'] == 'perdeu' for e in fim(l))} red"
+    l = suas or todas; L = [f"📊 <b>Blowout, {dia}</b>", "Suas apostas confirmadas" if suas else "Você não confirmou nenhuma. Fazendo tudo o que avisei, daria:", "", f"<b>{din(soma(l))}</b>, {placar(l)}", f"Apostado: {quanto(sum(e['unidades'] for e in fim(l)), cfg or {})}", ""]
+    for e in sorted(l, key=lambda e: e["t"])[:30]:
+        n = f"{e['vez']}ª múltipla{' ' + esc(e['times'][0]) if e.get('times') else ''}, {len(e['lista'])} seleções" if e["tipo"] == "multipla" else f"{esc(e['jogador'])} menos de {num(e.get('minha_linha', e['linha']))} {MERCADO.get(e['stats'], esc(e['mercado']))}"
+        L.append(f"{ICONE.get(e['res'], '➖')} {n} @{num(e['odd'], 2)}: {din(unidades.lucro(e))}")
+    if len(l) > 30:
+        L.append(f"e mais {len(l) - 30}")
+    L += ["", f"Individuais: {din(soma(so(l, 'individual')))} ({placar(so(l, 'individual'))})", f"Múltiplas: {din(soma(so(l, 'multipla')))} ({placar(so(l, 'multipla'))})"]
+    if suas:
+        L += ["", f"Se fizesse tudo o que avisei: {din(soma(todas))}"]
+        if sem:
+            L.append(f"⚠️ {sem} {'aviso sem resposta, fora' if sem == 1 else 'avisos sem resposta, fora'} da conta. Fez? Toque em ✅ na mensagem dele")
+        if desde and len(desde[1]) > len(suas):
+            L.append(f"Desde {desde[0]}: <b>{din(soma(desde[1]))}</b>, {placar(desde[1])}")
+    elif todas:
+        L += ["", "Toque em ✅ Fiz nas mensagens das entradas que você fizer: aí a conta passa a ser a sua"]
+    return "\n".join(L)
 
 
 def teclado(eid, link, casa, estado="", texto="", tudo=False):
