@@ -232,7 +232,7 @@ def situacao(q, dif, cfg, antes=(), motivo="", vem=0, saiu=None):
     if dif < 8:
         return ["n", "Jogo parelho"]
     if q < FIM_3Q - 60 * cfg["janela_de"] and dif >= cfg["dif_entrada"] and not (falta <= 0 and janela(q, 1, cfg)):
-        return ["a", f"Abriu cedo · entrada a partir dos {cfg['janela_de']:g}:00 do 3º quarto" + (f" (com {precisa(q, cfg)}, dos {cfg['janela_cedo']:g}:00)" if cfg["janela_cedo"] > cfg["janela_de"] else "")]
+        return ["a", f"Abriu cedo · a entrada começa aos {max(cfg['janela_de'], cfg['janela_cedo'] if dif >= precisa(0, cfg) else 0):g}:00 do 3º quarto"]
     if falta > 0:
         return ["a", f"Falta{'m' if falta > 1 else ''} {falta} de vantagem para entrar"]
     return ["a", "Conferindo as linhas" + (f": {motivo}" if motivo else "")]

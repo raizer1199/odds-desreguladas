@@ -3,7 +3,7 @@ passa por todas as páginas e abas e avisa no Telegram se alguma coisa quebrou. 
 
 Parte 1, site real: abre sem senha, confere que carrega, que está trancado, que nada estoura a tela e que os dois motores estão atualizando.
 Parte 2, dados de exemplo: a MESMA página publicada, mas com as respostas trocadas por uma amostra (senha de teste, nada da pessoa). Serve para
-          testar o painel por dentro, inclusive "Fiz tudo" e corrigir uma aposta, sem encostar na conta de ninguém.
+          testar o painel por dentro, inclusive "Fiz tudo", a ficha da aposta e o replay, sem encostar na conta de ninguém.
 O Playwright só abre o site do próprio projeto. Ele não entra em casa de aposta nenhuma.
 
 Uso: python blowout/vistoria.py [--pasta fotos] [--navegador msedge] [--arquivo index.html] [--esperar index.html]    depois: --pasta fotos --avisar"""
@@ -16,9 +16,10 @@ import cofre  # noqa: E402
 REPO = os.environ.get("GITHUB_REPOSITORY") or "raizer1199/odds-desreguladas"
 SITE = "https://{}.github.io/{}/".format(*REPO.split("/"))
 API = f"https://api.github.com/repos/{REPO}"
-ROTAS = ["hoje", "caderneta", "desempenho", "linhas", "blowout", "gestao", "ev"]
-ABAS = ["historico", "unidades"]
-TELAS = {"computador": {"viewport": {"width": 1280, "height": 860}}, "celular": {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}}
+ROTAS = ["blowout", "resultados", "ajustes", "hoje", "caderneta", "desempenho", "linhas", "gestao", "ev"]
+PAINEL = ROTAS[:3]                                             # as páginas do Blowout
+IMAGENS = "https://a.espncdn.com/"                             # emblemas e fotos: se uma faltar, o site põe a sigla no lugar
+TELAS = {"computador": {"viewport": {"width": 1280, "height": 860}}, "tela larga": {"viewport": {"width": 1600, "height": 900}}, "celular": {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}}
 RUIM = re.compile(r"undefined|\bNaN\b|\[object|\bnull\b|\bInfinity\b")
 SENHA_TESTE, SAL_TESTE = "teste123", base64.b64encode(b"sal-de-teste-123").decode()      # só abrem a amostra
 
@@ -60,13 +61,15 @@ class Vistoria:
         ctx = self.nav.new_context(locale="pt-BR", timezone_id="America/Sao_Paulo", **TELAS[tela])
         pg = ctx.new_page(); pg.set_default_timeout(15000)
         pg.on("pageerror", lambda e: self.falha(f"{tela}: erro no código da página: {str(e)[:160]}"))
-        pg.on("console", lambda m: self.falha(f"{tela}: {m.text[:200]}") if m.type == "error" and ("Content Security Policy" in m.text or exemplo) else None)
+        pg.on("console", lambda m: self.falha(f"{tela}: {m.text[:200]}") if m.type == "error" and ("Content Security Policy" in m.text or exemplo) and not (m.location or {}).get("url", "").startswith(IMAGENS) else None)
         if self.arquivo:                                       # página ainda não publicada: entra no lugar da que está no ar
             pg.route(SITE + "**", lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=self.arquivo))
         if exemplo:
             P, H = amostra(); k = cofre.chave_senha(SENHA_TESTE, SAL_TESTE); fecha = lambda o: {**cofre.fechar(o, k), "sal": SAL_TESTE, "voltas": cofre.VOLTAS}; ag = time.time()
             R = {"dados.json": {"atualizado": ag, "trancado": True, "oportunidades": [], "status": {}, "cofre": fecha({"apostas_tg": [], "apagadas": [], "canal": {"token": "teste", "repo": "a/cad"}})}, "alertas.json": {"alertas": []},
                  "historico.json": {"atualizado": ag, "trancado": True, "cofre": fecha(H)}, "blowout.json": {"atualizado": ag, "versao": "1.0", "vivos": 3, "partidas": 9, "trancado": True, "cofre": fecha(P)}}
+            with open(os.path.join(AQUI, "demo.json"), encoding="utf-8") as f:
+                R["demo.json"] = json.load(f)
 
             def responde(r):
                 q = r.request
@@ -100,9 +103,9 @@ class Vistoria:
             ctx, pg = self.abrir(tela, False)
             for r in ROTAS:
                 pg.evaluate(f"location.hash='#{r}'"); pg.wait_for_timeout(400)
-                if r == "blowout":
+                if r in PAINEL:
                     if not ate(pg, "/(Entre com|Digite) a sua senha/i.test(document.querySelector('main').innerText)"):
-                        self.falha(f"{tela} · blowout: não leu o painel do motor ou ele não está trancado")
+                        self.falha(f"{tela} · {r}: não leu o painel do motor ou ele não está trancado")
                 self.olhar(pg, f"{tela} · {r}")
             ctx.close()
 
@@ -112,27 +115,46 @@ class Vistoria:
             pg.evaluate("location.hash='#caderneta'"); pg.wait_for_selector("#iSenha"); pg.fill("#iSenha", SENHA_TESTE); pg.press("#iSenha", "Enter")
             if not ate(pg, "!!localStorage.getItem('od_chave')", 30):
                 self.falha(f"{tela} · a senha de teste não abriu a amostra"); ctx.close(); continue
-            pg.evaluate("location.hash='#blowout'"); pg.wait_for_selector("[data-bl=aba][data-v=historico]", timeout=30000); self.olhar(pg, f"{tela} · exemplo agora", 200)
-            for a in ABAS:
-                pg.click(f"[data-bl=aba][data-v={a}]"); pg.wait_for_timeout(700 if a == "historico" else 150); self.olhar(pg, f"{tela} · exemplo {a}", 200); pg.click("[data-bl=aba][data-v=agora]")
-            r = lambda: [m for u, m in self.recados if u.endswith("/repos/a/cad/issues/2/comments")]
-            bloco = pg.locator(".bl-e:has([data-bl=fiz])").first; bloco.wait_for(); texto = bloco.text_content()
-            for c in ("Múltipla de", "1ª entrada", "de chance", "Individuais para cobrir", "Por quê:", "Abrir na", "Fiz tudo", "Não fiz"):
+            for r in PAINEL:
+                pg.evaluate(f"location.hash='#{r}'"); pg.wait_for_selector({"blowout": ".bl-g", "resultados": ".bl-no", "ajustes": "[data-bl=salvar]"}[r], timeout=30000)
+                for d in pg.locator("main details.fold > summary").all():
+                    d.click(); pg.wait_for_timeout(60)
+                self.olhar(pg, f"{tela} · exemplo {r}", 200)
+            pg.evaluate("location.hash='#blowout'"); pg.wait_for_selector(".bl-g.luz"); r = lambda: [m for u, m in self.recados if u.endswith("/repos/a/cad/issues/2/comments")]
+            cartao = pg.locator(".bl-g.luz").first; texto = cartao.text_content(); cid = cartao.get_attribute("id")
+            for c in ("múltipla deste jogo", "de chance", "menos de", "sozinha", "perdendo", "vencendo", "Abrir na", "Fiz tudo", "Não fiz"):
                 if c not in texto:
                     self.falha(f"{tela} · entrada: falta \"{c}\"")
-            bloco.locator("[data-bl=fiz]").click(); pg.wait_for_timeout(700); n1 = r()      # um toque: a múltipla e as individuais
+            if cartao.locator(".bl-cp .bl-em").count() != 2 or cartao.locator(".bl-qd li").count() != 10:
+                self.falha(f"{tela} · entrada: faltam os emblemas ou os titulares")
+            lado = "[...document.querySelectorAll('.bl-g.luz .bl-so')].filter(b=>{const p=b.getBoundingClientRect();return [...b.parentNode.querySelectorAll('.bl-fg,.bl-dd,.bl-tx>b')].some(x=>{const q=document.createRange();q.selectNodeContents(x);return [...q.getClientRects()].some(c=>c.right>p.left+1&&c.left<p.right-1&&c.bottom>p.top+3&&c.top<p.bottom-3)})}).length"
+            for ordem in ("mercado", "jogador"):                                   # as duas ordens da lista; termina na de sempre
+                cartao.locator(f"[data-bl=ordem][data-v={ordem}]").click(); pg.wait_for_timeout(250)
+                if pg.evaluate(lado):
+                    self.falha(f"{tela} · entrada por {ordem}: a etiqueta 'sozinha' cobre o texto da seleção")
+                if ordem == "mercado":
+                    self.olhar(pg, f"{tela} · exemplo por mercado", 100)
+            cartao.locator("[data-bl=fiz]").click(); pg.wait_for_timeout(700); n1 = r()     # um toque: a múltipla e as sozinhas
             if len(n1) != 1 or n1[0].get("acao") != "confirmar" or "odd" in n1[0]:
                 self.falha(f"{tela} · fiz tudo: o recado para o motor saiu errado: {json.dumps(n1, ensure_ascii=False)[:160]}")
-            um = pg.locator(".bl-iv [data-bl=revisar]").first
-            if not um.is_visible():
-                pg.locator("details:has(.bl-iv) > summary").first.click()
-            um.click(); pg.wait_for_selector("#blOdd"); ficha = pg.inner_text("#mbox")
-            for c in ("Partida", "Individual", "Odd", "Unidades", "Linha"):
+            if pg.locator(f"#{cid}.luz").count():
+                self.falha(f"{tela} · fiz tudo: o cartão continuou aceso")
+            pg.locator(f"#{cid} .bl-hs [data-bl=ficha]").first.click(); pg.wait_for_selector("#blO0"); ficha = pg.inner_text("#mbox")
+            for c in ("O que você apostou", "Odd", "Linha", "Salvar", "Desfazer"):
                 if c.lower() not in ficha.lower():
-                    self.falha(f"{tela} · corrigir: falta o campo {c}")
-            pg.screenshot(path=os.path.join(self.pasta, f"{tela}-corrigir.png")); pg.fill("#blOdd", "1,95"); pg.fill("#blUn", "2"); pg.locator("[data-bl=confirma]").first.click(); pg.wait_for_timeout(900); n2 = r()[1:]
-            if len(n2) != 1 or n2[0].get("acao") != "confirmar" or n2[0].get("odd") != 1.95 or n2[0].get("un") != 2:
-                self.falha(f"{tela} · corrigir: o recado para o motor saiu errado: {json.dumps(n2, ensure_ascii=False)[:160]}")
+                    self.falha(f"{tela} · ficha: falta {c}")
+            pg.screenshot(path=os.path.join(self.pasta, f"{tela}-ficha.png")); pg.fill("#blO0", "12,5"); pg.fill("#blU0", "3")
+            for i in range(1, pg.locator("#mbox [id^=blF]").count()):
+                pg.uncheck(f"#blF{i}")
+            pg.click("[data-bl=anotar]"); pg.wait_for_timeout(900); n2 = r()[1:]
+            if not n2 or n2[0].get("acao") != "confirmar" or n2[0].get("odd") != 12.5 or any(m.get("acao") != "descartar" or not m.get("so") for m in n2[1:]):
+                self.falha(f"{tela} · ficha: o recado para o motor saiu errado: {json.dumps(n2, ensure_ascii=False)[:200]}")
+            q = len(self.recados); pg.locator("[data-bl=demo]").first.click(); pg.wait_for_selector(".bl-dm")
+            for i in range(pg.locator(".bl-dl [data-bl=passo]").count()):
+                pg.locator(".bl-dl [data-bl=passo]").nth(i).click(); self.olhar(pg, f"{tela} · replay {i + 1}", 200)
+            pg.click("[data-bl=sair]"); pg.wait_for_timeout(300)
+            if pg.locator(".bl-dm").count() or len(self.recados) != q:
+                self.falha(f"{tela} · replay: não fechou ou mandou recado")
             ctx.close()
 
     def motores(self):
