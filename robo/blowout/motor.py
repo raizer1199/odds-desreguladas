@@ -333,7 +333,7 @@ class Motor:
                 if a["estado"] == "preparada":
                     self.vencer(a, "o jogo apertou")
             if self.cfg["telegram"] and self.tg:
-                self.tg.por(f"{antes[-1]['id']}|desisti", avisos.desisti(j.nome(), antes[-1]["times"][0], x, len(antes)), silencio=True, vale=240)
+                self.tg.por(f"{antes[-1]['id']}|desisti", avisos.desisti(j.nome(), antes[-1]["times"][0], x, len(antes), self.cfg["volta_dif"]), silencio=True, vale=240)
 
     def pesos(self, j):
         """o que pesa a favor e contra o blowout deste jogo (técnicos, times, andamento)"""

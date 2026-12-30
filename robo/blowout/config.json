@@ -30,11 +30,11 @@
  "dif_refaz": 11,
  "cede": 2,
  "espera_refazer": 120,
- "igual_minutos": 0.8,
+ "igual_minutos": 0.6,
  "igual_espera": 180,
  "desiste_queda": 8,
  "desiste_dif": 10,
- "volta_dif": 13,
+ "volta_dif": 0,
 
  "min_jogadores": 2,
  "min_valor": 2,
