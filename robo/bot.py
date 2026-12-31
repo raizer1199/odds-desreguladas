@@ -1350,7 +1350,7 @@ def toque_blowout(dado, api="https://api.github.com"):
     """Botão de um aviso do BLOWOUT ENGINE (outro motor). O Telegram só deixa um programa ler os botões, e é este; aqui o toque é apenas
     repassado para a caixa de recados privada daquele motor. Não toca em nada do EV+ nem da caderneta."""
     _, q, eid = dado.split("|", 2)
-    acao, resp = {"c": ("confirmar", "Registrada ✅ Se a odd foi outra, ajuste no site."), "d": ("descartar", "Certo, ficou de fora."), "r": ("reabrir", "Desfeito.")}[q]
+    acao, resp = {"c": ("confirmar", "Registrada ✅ Se a odd foi outra, ajuste no site."), "d": ("descartar", "Certo, ficou de fora."), "r": ("reabrir", "Desfeito."), "v": ("vou", "Pendente 👀 Depois de apostar, toque em Fiz.")}[q]
     tk = os.environ.get("CADERNETA_TOKEN", "").strip()
     if not tk:
         return "Não consigo registrar daqui. Use a aba Blowout do site."

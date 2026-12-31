@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-S9rKMqAx0qCs4N2iD8qSB/GI3pAnzymkAnoBkb/fKh0=' 'sha256-Lu/HAeGdBhHtQQsWYyht+9QOeJ5GC3R93/nGIdMQbYQ=' 'sha256-NXXLOHU8qLBSI/UZ7DejpuFMPFcxKsw3vzbnzCVpRjk='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; worker-src 'self'; img-src 'self' data: https://a.espncdn.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-S9rKMqAx0qCs4N2iD8qSB/GI3pAnzymkAnoBkb/fKh0=' 'sha256-Lu/HAeGdBhHtQQsWYyht+9QOeJ5GC3R93/nGIdMQbYQ=' 'sha256-G8S865mP4MDPbiwiqM9G9iqv7dvb9RcviXqiFENwr/o='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; worker-src 'self'; img-src 'self' data: https://a.espncdn.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -282,6 +282,7 @@ code{overflow-wrap:anywhere;color:var(--warn)}
 .bl-li{white-space:nowrap;font-size:14px;color:var(--mut)}.bl-li b{margin-left:3px;font-size:19px;font-weight:800;color:var(--tx)}.bl-li s{margin-right:4px}
 .bl-od{text-align:right;font-size:14.5px;color:var(--mut)}
 .bl-tt2{display:flex;justify-content:space-between;gap:12px;white-space:nowrap;margin:0;padding:14px 0 12px;font-size:15px;color:var(--mut)}.bl-tt2 b{color:var(--tx)}
+.bl-vf{margin:0 0 10px;font-size:15px;color:var(--mut)}.bl-vf b{color:var(--tx,inherit)}
 .bl-ac{display:flex;flex-wrap:wrap;gap:10px}
 .bl-ac .btn{flex:1 1 auto}
 .bl-bi .btn{background:var(--cd);color:var(--tx)}
@@ -1275,12 +1276,13 @@ function limparPend(){const l=pend();if(!l.length)return;
 function atual(){if(G)return P;const l=pend();if(!l.length)return P;const p={...P,cfg:{...P.cfg},entradas:P.entradas.map(e=>({...e}))};for(const m of l)aplicar(p,m);return p;}
 // o mesmo que o motor faz: o recado sem odd e sem "so" vale para a múltipla e para as individuais da mesma mensagem
 function aplicar(p,m){if(m.m==='cfg'){Object.assign(p.cfg,m.v);return;}const e=p.entradas.find(e=>e.id===m.id);if(!e||(m.t&&m.t<=(e.rt||0)))return;
+  if(m.acao==='vou'){if(e.estado==='preparada')e.vou=1;return;}delete e.vou;
   const l=[e,...(m.so||m.odd!=null?[]:p.entradas.filter(x=>x.de===e.id&&(m.acao==='reabrir'||x.estado==='preparada'||x.estado==='expirada')))];
   for(const x of l){if(m.acao==='confirmar')Object.assign(x,{estado:'confirmada',minha_odd:m.odd??x.odd,minhas_unidades:m.un??x.unidades,...(m.linha!=null?{minha_linha:m.linha}:{})});
     else if(m.acao==='descartar')x.estado='descartada';else{x.estado=x.caiu||x.res?'expirada':'preparada';delete x.minha_odd;delete x.minhas_unidades;delete x.minha_linha;}}}
 
 // ------------------------------------------------------------------ contas
-const feita=e=>e.estado==='confirmada',viva=e=>e.estado==='preparada'&&!e.res;
+const feita=e=>e.estado==='confirmada',viva=e=>e.estado==='preparada'&&!e.res,aFazer=e=>!!e.vou&&!feita(e)&&e.estado!=='descartada';
 const resDe=(e,meu)=>{if(meu&&e.res&&e.minha_linha!=null&&e.final!=null)return e.final===e.minha_linha?'devolvida':e.final<e.minha_linha?'ganhou':'perdeu';return e.res;};
 const oddDe=(e,meu)=>meu&&e.minha_odd?e.minha_odd:e.odd,unDe=(e,meu)=>meu&&e.minhas_unidades!=null?e.minhas_unidades:e.unidades;
 const lucro=(e,meu)=>{const r=resDe(e,meu);return r==='ganhou'?unDe(e,meu)*(oddDe(e,meu)-1):r==='perdeu'?-unDe(e,meu):0;};
@@ -1329,7 +1331,7 @@ function pausa(j){const o=((j.leitura||{}).pausas||{}).obrigatoria;return o&&+j.
 function feitas(bs,curta){return bs.length?`<div class="bl-hs">${bs.map(b=>{const e=b.m,eu=feita(e),l=pernas(e),k=l.filter(dePe).length,r=resDe(e,eu),mul=e.tipo==='multipla',i=b.f.filter(x=>minha(b)?feita(x):1),iok=i.filter(x=>x.res?resDe(x,eu)!=='perdeu':dePe(pernas(x)[0])).length;
     return `<button type="button" data-bl="ficha" data-v="${esc(e.id)}" class="${r||(k<l.length?'mo':'')}"><b>${mul?`${e.vez||1}ª múltipla`:esc(sobre(e.jogador))}</b><span class="bl-pt" aria-label="${k} de ${l.length} de pé">${l.map(x=>`<i${dePe(x)?'':' class="x"'}></i>`).join('')}</span>
       <span class="bl-hr">${r==='ganhou'?`<b class="pos">bateu ${din(lucro(e,eu),1)}</b>`:r==='perdeu'?`<span class="neg">${(l.length-k||1)>1?`caíram ${l.length-k}`:'caiu 1'}</span>`:r?'devolvida':k<l.length?'<span class="neg">caiu</span>':'<span class="pos">de pé</span>'}</span>
-      ${curta&&!eu&&e.estado!=='descartada'?'':`<small>${curta?'':hm(e.t)+', '}odd ${od(oddDe(e,eu))}${eu?`, <b>você fez ${din(unDe(e,1))}</b>`:e.estado==='descartada'?', você não fez':''}${i.length&&(!curta||eu)?`; ${pl(i.length,'individual','individuais')}: ${iok} ${r?iok===1?'certa':'certas':'de pé'}`:''}</small>`}</button>`;}).join('')}</div>`:'';}
+      ${curta&&!eu&&!aFazer(e)&&e.estado!=='descartada'?'':`<small>${curta?'':hm(e.t)+', '}odd ${od(oddDe(e,eu))}${eu?`, <b>você fez ${din(unDe(e,1))}</b>`:e.estado==='descartada'?', você não fez':aFazer(e)?', <b>👀 pendente</b>':''}${i.length&&(!curta||eu)?`; ${pl(i.length,'individual','individuais')}: ${iok} ${r?iok===1?'certa':'certas':'de pé'}`:''}</small>`}</button>`;}).join('')}</div>`:'';}
 
 // ------------------------------------------------------------------ o bilhete: a entrada pronta para montar, dentro do cartão do jogo dela
 const TIT={nova:'Entrar agora',refeita:'Refazer a múltipla',igual:'Repetir igual',outra:'Fazer mais uma'};
@@ -1338,7 +1340,7 @@ function selecao(b,x){const so=b.f.find(i=>i.ids[0]===x.id&&i.stats===x.stats);
 function bilhete(b){const e=b.m,l=pernas(e),g={},n=b.f.length;for(const x of l)(g[x.stats]=g[x.stats]||[]).push(x);
   const ks=[...ORDEM,...Object.keys(g)].filter((k,i,a)=>g[k]&&a.indexOf(k)===i),tot=e.unidades+b.f.reduce((s,x)=>s+x.unidades,0),casa=esc(e.abrir||e.casa);
   return `<section class="bl-bi" data-k="${esc(e.id)}" aria-label="Entrada"><header><div><h3>${ag()-e.t>180?'Ainda vale':TIT[e.como]||TIT.nova}</h3><p>${e.vez?`${e.vez}ª múltipla, `:''}saiu há <span data-ha="${e.t}">${ha(e.t)}</span></p></div><div class="bl-ob"><b>${od(e.odd)}</b><span>${pct(e.p)} de chance</span></div></header>
-   <div class="bl-fr" data-fresco="${e.t}">${fresco(e.t)}</div>
+   ${aFazer(e)?'<p class="bl-vf"><b>👀 Pendente:</b> você marcou que vai fazer</p>':''}<div class="bl-fr" data-fresco="${e.t}">${fresco(e.t)}</div>
    <div class="bl-gs">${ks.map(k=>`<section><h4>${esc(grande(mk(g[k][0])))}</h4><ul>${g[k].map(x=>selecao(b,x)).join('')}</ul></section>`).join('')}</div>
    <div class="bl-pe"><p class="bl-tt2"><span>${e.tipo==='multipla'?'Múltipla':'Individual'} <b>${curto(e.unidades)}</b>${n?` + ${pl(n,'individual','individuais')} <b>${curto(tot-e.unidades)}</b>`:''}</span>${n?`<span>total <b>${curto(tot)}</b></span>`:''}</p>
    <div class="bl-ac">${G?`<button type="button" class="btn a" data-bl="abre">Abrir na ${casa}</button>`:/^https:/.test(e.link||'')?`<a class="btn a" href="${esc(linkOk(e.link))}" target="_blank" rel="noopener">Abrir na ${casa}</a>`:''}<button type="button" class="btn b" data-bl="fiz" data-v="${esc(e.id)}">${n?'Fiz tudo':'Fiz'}</button><button type="button" class="btn c" data-bl="descartar" data-v="${esc(e.id)}">Não fiz</button></div></div></section>`;}

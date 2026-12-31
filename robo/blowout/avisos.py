@@ -152,8 +152,8 @@ def conferencia(dia, C, todas=()):
     return "\n".join(L).strip()
 
 
-def teclado(eid, link, casa, estado="", texto="", tudo=False):
-    """Botões de cada aviso, conforme a situação da entrada. O toque volta como bl|c (apostei), bl|d (não vou) ou bl|r (desfazer).
+def teclado(eid, link, casa, estado="", texto="", tudo=False, vou=False):
+    """Botões de cada aviso, conforme a situação da entrada. O toque volta como bl|c (apostei), bl|d (não vou), bl|v (vou fazer: fica pendente) ou bl|r (desfazer).
     tudo: o toque vale para a múltipla e para as individuais da mesma mensagem."""
     L = [[(f"👉 Abrir na {casa}", link)]] if link.startswith("https://") else []
     if estado == "confirmada":
@@ -162,7 +162,16 @@ def teclado(eid, link, casa, estado="", texto="", tudo=False):
         L.append([("✖️ Fora", "ok"), ("↩️ Desfazer", f"bl|r|{eid}")])
     else:
         L.append([("✅ Fiz tudo" if tudo else "✅ Fiz", f"bl|c|{eid}"), ("✖️ Não fiz", f"bl|d|{eid}")])
+        if vou:
+            L.append([("👀 Pendente", "ok"), ("↩️ Desfazer", f"bl|r|{eid}")])
+        elif estado != "expirada":                             # a que já passou não tem mais o que fazer depois
+            L.append([("👀 Vou fazer", f"bl|v|{eid}")])
     return [[b for b in l if len(b[1].encode()) <= 64 or b[1].startswith("https://")] for l in L]      # limite do Telegram
+
+
+def pendente(texto):
+    """o aviso marcado com 👀 Vou fazer: só anotação da pessoa, não conta como aposta"""
+    return f"👀 <b>Pendente: você marcou que vai fazer</b>\n\n{texto}"
 
 
 def _botoes(linhas):
@@ -186,6 +195,11 @@ class Telegram:
         if botao:
             d["reply_markup"] = _botoes(botao)
         self.fila.append({"id": aid, "editar": editar, "dados": d, "tent": 0, "depois": 0, "t": time.time(), "vale": vale})
+
+    def reescrever(self, editar, texto, linhas):
+        """Muda o texto e os botões de um aviso já enviado (👀 Vou fazer, e a volta). Vale o último pedido."""
+        self.fila = [f for f in self.fila if f["id"] not in (f"{editar}|texto", f"{editar}|botoes")]
+        self.por(f"{editar}|texto", texto, linhas, editar=editar)
 
     def trocar_botoes(self, editar, linhas):
         """Muda só os botões de um aviso já enviado (registrada, descartada, desfeita). Vale o último pedido."""

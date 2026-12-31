@@ -393,7 +393,7 @@ class Motor:
     def teclas(self, e):
         """botões do aviso conforme o que a pessoa já fez com a entrada"""
         n = len(e.get("junto") or ())
-        return avisos.teclado(e["id"], e.get("link") or "", e.get("abrir") or e["casa"], e["estado"], f"múltipla + {n} individuais" if n else f"{avisos.uni(e.get('minhas_unidades') or e['unidades'])} a {avisos.num(e.get('minha_odd') or e['odd'], 2)}", bool(n))
+        return avisos.teclado(e["id"], e.get("link") or "", e.get("abrir") or e["casa"], e["estado"], f"múltipla + {n} individuais" if n else f"{avisos.uni(e.get('minhas_unidades') or e['unidades'])} a {avisos.num(e.get('minha_odd') or e['odd'], 2)}", bool(n), bool(e.get("vou")))
 
     def contar(self, evento, e):
         """webhook opcional: a mesma ficha que vai para o Telegram e para o painel"""
@@ -633,10 +633,16 @@ class Motor:
                     e = next((e for e in self.entradas if e["id"] == r.get("id")), None)
                     if not e or r.get("t", 0) <= e.get("rt", 0):
                         continue
-                    ac = r.get("acao"); self.mudou = True
+                    ac = r.get("acao"); self.mudou = True; era = bool(e.get("vou"))
+                    if ac == "vou":                            # 👀 Vou fazer: só uma marca de pendente. Não muda a situação da entrada, não conta no saldo e não sai no webhook
+                        if e["estado"] != "preparada":
+                            continue
+                        e["vou"] = round(self.agora())
+                    else:
+                        e.pop("vou", None)
                     # o toque na mensagem vale para tudo o que veio nela (múltipla + individuais); a ficha de uma entrada só, com odd ou "so", vale só para ela
                     junto = [] if r.get("so") or "odd" in r else [x for x in self.entradas if x["id"] in e.get("junto", ()) and (ac == "reabrir" or x["estado"] in ("preparada", "expirada"))]
-                    for x in [e, *junto]:
+                    for x in [e] if ac == "vou" else [e, *junto]:
                         x["rt"] = r["t"]
                         if ac == "confirmar":
                             x.update({"estado": "confirmada", "minha_odd": unidades._num(r.get("odd"), x["odd"], 1.01, 1000), "minhas_unidades": unidades._num(r.get("un"), x["unidades"], 0, 100), "confirmada_em": round(self.agora())})
@@ -649,7 +655,11 @@ class Motor:
                             for k in ("minha_odd", "minhas_unidades", "minha_linha", "confirmada_em"):
                                 x.pop(k, None)
                     if self.tg and e["id"] in self.aids:
-                        self.tg.trocar_botoes(self.aids[e["id"]], self.teclas(e))
+                        x = self.textos.get(e["id"])
+                        if x and era != bool(e.get("vou")):
+                            self.tg.reescrever(x[0], avisos.pendente(x[1]) if e.get("vou") else x[1], self.teclas(e))
+                        else:
+                            self.tg.trocar_botoes(self.aids[e["id"]], self.teclas(e))
                     log("recado do painel aplicado")      # o registro da nuvem é público: nada sobre as entradas da pessoa
             except (KeyError, TypeError, ValueError) as x:
                 self.erro("recado", x)
