@@ -3,11 +3,12 @@
   a vantagem se cria              -> a múltipla com TODOS os titulares de quem perde que têm linha, em pontos, rebotes e assistências
   alguém dela fez estatística     -> a linha subiu e a anterior apertou: refaz a múltipla inteira, com as linhas novas
   alguém dela passou da linha     -> aquela múltipla morreu: sai outra, com o que está aberto
+  a vantagem subiu no 4º quarto   -> sai mais uma, mesmo sem ninguém pontuar
   nada subiu, mas eles vão sair   -> pode fazer mais uma, até igual, com a casa ainda aberta
   a vantagem parou de se sustentar -> não refaz; se o jogo apertou de vez, desiste do blowout daquele jogo e não volta
   junto, a individual do melhor mercado de cada jogador, só quando ela vale a pena sozinha
 
-  hora da 1ª: no 3º quarto, 13+ entre 9:00 e 6:00; 17+ entre 11:00 e 9:00 ou entre 6:00 e o fim dele. No 4º, 13+ de blowout que já vinha do 3º. Refazer vale até faltarem 5 minutos para o fim.
+  hora da 1ª: no 3º quarto, 13+ entre 9:00 e 6:00 e nos 3 minutos finais; 17+ entre 11:00 e 9:00 ou entre 6:00 e 3:00. No 4º, 13+ de blowout que já vinha do 3º. Refazer vale até faltarem 5 minutos para o fim.
 
 Este arquivo só decide. Quem lê os dados, avisa e registra é o motor. De onde saiu cada número: BLOWOUT.md, seção 1."""
 import math
@@ -47,11 +48,11 @@ def janela(q, vez, cfg):
 
 
 def precisa(q, cfg, antes=()):
-    """A vantagem que a hora pede. 1ª: a normal no meio do 3º quarto e no 4º; a forte, mais cedo ou mais tarde no 3º. Refazer: a vantagem tem de estar de pé, quase a mesma da última."""
+    """A vantagem que a hora pede. 1ª: a normal no meio do 3º quarto, nos 3 minutos finais dele e no 4º; a forte, no resto do 3º. Refazer: a vantagem tem de estar de pé, quase a mesma da última."""
     if antes:
         return max(cfg["dif_entrada"] if q >= FIM_3Q else cfg["dif_refaz"], antes[-1]["dif"] - cfg["cede"])
     s = FIM_3Q - q
-    return cfg["dif_entrada"] if s <= 0 or 60 * cfg["janela_meio"] < s <= 60 * cfg["janela_de"] else max(cfg["dif_entrada"], cfg["dif_forte"])
+    return cfg["dif_entrada"] if s <= 60 * cfg["janela_fim"] or 60 * cfg["janela_meio"] < s <= 60 * cfg["janela_de"] else max(cfg["dif_entrada"], cfg["dif_forte"])
 
 
 def desistiu(margem, q, antes, cfg):
@@ -163,12 +164,14 @@ def pausa(jogo):
     return ("A pausa obrigatória sai na próxima bola parada" if o["aberta"] else f"Entre antes da pausa obrigatória ({o['corte']})") + ": metade dos titulares que saem de vez sai numa pausa"
 
 
-def porque(q, dif, tipo="nova", subiu=(), joga=1.0, caiu=()):
+def porque(q, dif, tipo="nova", subiu=(), joga=1.0, caiu=(), de=None):
     """a razão principal: na 1ª, o número do estudo; ao refazer, o que mudou"""
     if tipo == "refeita" and caiu:
         return f"{e_nomes(list(dict.fromkeys(caiu)))} {'passaram' if len(set(caiu)) > 1 else 'passou'} da linha e a múltipla anterior caiu. A vantagem continua"
     if tipo == "refeita":
         return f"{e_nomes(list(dict.fromkeys(s['jogador'] for s in subiu)))} fez estatística: a linha subiu e a múltipla anterior apertou. A vantagem continua"
+    if tipo in ("igual", "outra") and de is not None:
+        return f"a vantagem subiu de {de} para {dif} e a casa ainda está aberta"
     if tipo in ("igual", "outra"):
         return f"eles devem jogar só {100 * joga:.0f}% do normal, a vantagem continua e a casa ainda está aberta"
     fx, r = rende(q, dif)
@@ -206,7 +209,8 @@ def escolher(av, js, dif, q, agora, cfg, antes=(), vem=0, saiu=None):
     mesma = {(a["id"], a["stats"], a["linha"]) for a in boas} == {(*k, x["linha"]) for k, x in ant.items()}
     caiu = [js[i]["nome"] for (i, s), x in ant.items() if js.get(i, {}).get("feito", {}).get(s, -1) > x["linha"]]      # alguém passou da linha: aquela múltipla morreu, então sai outra mesmo que a casa tenha fechado o mercado dele
     tipo, joga = "refeita" if subiu or caiu else "nova" if not antes else "igual" if mesma else "outra", jogam(js, com)      # outra: nenhuma linha subiu, mas o que está aberto mudou
-    if tipo in ("igual", "outra") and (joga > cfg["igual_minutos"] and not saiu or faz < cfg["igual_espera"]):
+    de = antes[-1]["dif"] if antes and q4 and cfg["sobe4"] and dif >= antes[-1]["dif"] + cfg["sobe4"] else None      # no 4º quarto, a vantagem cresceu desde a última múltipla: sai outra mesmo sem ninguém pontuar (pedido do dono do projeto em 31/12/2026)
+    if tipo in ("igual", "outra") and de is None and (joga > cfg["igual_minutos"] and not saiu or faz < cfg["igual_espera"]):
         return None, "esperando a estatística alcançar a linha" if presas else "nenhuma linha subiu"
     ja = {i for e in antes for i in e.get("cobrir", ())}      # uma individual só por jogador em cada jogo: o melhor mercado, na primeira vez em que ele vale sozinho
     so = {}
@@ -220,7 +224,7 @@ def escolher(av, js, dif, q, agora, cfg, antes=(), vem=0, saiu=None):
     if p * odd - 1 < cfg["ev_multipla"]:
         return None, "a múltipla inteira não paga o risco"
     return {"vez": vez, "tipo": tipo, "sel": sel, "cobrir": list(so), "subiu": subiu, "fora": sorted(js[i]["nome"] for i in com - quem - presos), "faltam": sorted(alvo - com | presos), "joga": round(joga, 2), "p": round(p, 4),
-            "odd_produto": round(math.prod(s["odd"] for s in sel), 2), "odd": round(odd, 2), "porque": ("a vantagem reabriu; " if saiu else "") + porque(q, dif, tipo, subiu, joga, caiu)}, ""
+            "odd_produto": round(math.prod(s["odd"] for s in sel), 2), "odd": round(odd, 2), "porque": ("a vantagem reabriu; " if saiu else "") + porque(q, dif, tipo, subiu, joga, caiu, de)}, ""
 
 
 def situacao(q, dif, cfg, antes=(), motivo="", vem=0, saiu=None):
@@ -230,7 +234,7 @@ def situacao(q, dif, cfg, antes=(), motivo="", vem=0, saiu=None):
         return ["p", (f"Desisti: a vantagem caiu de {saiu[0]} para {saiu[1]}" if saiu[1] > 0 else f"Desisti: quem perdia por {saiu[0]} empatou ou virou") + ("" if fim or not cfg["volta_dif"] or n >= cfg["max_multiplas"] else f". Volto se abrir {precisa(q, {**cfg, 'dif_refaz': cfg['volta_dif']}, antes)}")]
     if n:
         t = f"{n} múltipla{'s' if n > 1 else ''} neste jogo"
-        return ["b", t + (" · passou da hora de refazer" if fim else "" if n >= cfg["max_multiplas"] else " · refaço se alguém pontuar")]
+        return ["b", t + (" · passou da hora de refazer" if fim else "" if n >= cfg["max_multiplas"] else " · refaço se alguém pontuar" + (" ou a vantagem subir" if q >= FIM_3Q and cfg["sobe4"] else ""))]
     if q >= FIM_3Q:
         if dif < 10:
             return ["n", "Jogo parelho"]

@@ -23,6 +23,7 @@
  "janela_de": 9,
  "janela_meio": 6,
  "janela_ate": 0,
+ "janela_fim": 3,
  "janela4_ate": 5,
  "vinha4": 5,
 
@@ -32,6 +33,7 @@
  "espera_refazer": 120,
  "igual_minutos": 0.6,
  "igual_espera": 180,
+ "sobe4": 3,
  "desiste_queda": 8,
  "desiste_dif": 10,
  "volta_dif": 0,
