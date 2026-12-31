@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       minutos: {description: "Quantos minutos rodar", default: "330"}
+      ensaio: {description: "Mandar um aviso de teste ao ligar (jogo inventado)", type: boolean, default: false}
 permissions:
   contents: write
   actions: write
@@ -41,7 +42,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
           MINUTOS: ${{ inputs.minutos || '330' }}
-        run: exec python -m blowout.motor --minutos "$MINUTOS"  # exec: o pedido de parada chega direto ao motor, que salva tudo antes de sair
+        run: exec python -m blowout.motor --minutos "$MINUTOS" ${{ inputs.ensaio && '--ensaio' || '' }}  # exec: o pedido de parada chega direto ao motor, que salva tudo antes de sair
       - name: Respirar antes de tentar de novo (evita religar em disparada)
         if: ${{ failure() }}
         run: sleep 45

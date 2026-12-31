@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(AQUI))
 
-from blowout import analise, atributos, avisos, conferencia, fontes, metodo, sinais, unidades  # noqa: E402
+from blowout import analise, atributos, avisos, conferencia, ensaio, fontes, metodo, sinais, unidades  # noqa: E402
 from blowout.guarda import Guarda  # noqa: E402
 from blowout.modelo import Modelos, mais_novo  # noqa: E402
 from blowout.partida import Partida, instante, REGULAR  # noqa: E402
@@ -126,6 +126,7 @@ class Motor:
         self.fluxos = e.get("fluxos", {})                     # partida -> vantagem do mandante minuto a minuto (o desenho do cartão no site)
         self.textos = e.get("textos", {})                     # aviso -> texto enviado (para editar quando perder a validade)
         self.aids = e.get("aids", {})                         # entrada -> último aviso dela no Telegram (para trocar os botões)
+        self.ensaio = e.get("ensaio")                         # o aviso de teste em andamento (jogo inventado), separado das entradas
         self.wh = webhook or avisos.Webhook()
         self.wh.fila = e.get("fila_wh", [])
         self.prova = e.get("prova", {})
@@ -381,6 +382,22 @@ class Motor:
         for e in (m, *ind):
             self.contar("entrada_preparada", e)
 
+    def ensaiar(self):
+        """Manda UM aviso de teste, com jogo inventado, pelo mesmo caminho do aviso real. Não entra em self.entradas."""
+        self.ensaio = x = ensaio.montar(self.agora(), self.hoje(), self.cfg, self.padrao["casas"][0]["nome"]); m = x["entradas"][0]; self.mudou = True
+        if self.tg:
+            tx = ensaio.AVISO + avisos.entrada(m, m["partida"], "Teste Azul", self.cfg)
+            self.textos[m["id"]] = [m["id"], tx, time.time()]; self.aids[m["id"]] = m["id"]
+            self.tg.por(m["id"], tx, self.teclas(m), vale=600)
+        log("aviso de teste na fila")
+
+    def fim_ensaio(self):
+        """o teste sai da tela sozinho e a mensagem dele perde os botões"""
+        if self.ensaio and self.agora() - self.ensaio["t"] > ensaio.DURA:
+            i = self.ensaio["entradas"][0]["id"]; self.ensaio = None; self.mudou = True; self.textos.pop(i, None)
+            if self.tg and self.aids.pop(i, None):
+                self.tg.reescrever(i, ensaio.FIM, [[]])
+
     def vencer(self, m, motivo):
         """A entrada deixou de valer: muda a situação dela e das individuais que vieram junto e edita a mensagem, sem mandar outra."""
         ag = round(self.agora()); self.mudou = True
@@ -630,7 +647,8 @@ class Motor:
                         self.cfg = unidades.configurar(self.padrao, self.minha); self.mudou = True
                         log("configuração mudada pelo painel")
                 elif r.get("m") == "entrada":
-                    e = next((e for e in self.entradas if e["id"] == r.get("id")), None)
+                    todas = [*self.entradas, *(self.ensaio["entradas"] if self.ensaio else ())]
+                    e = next((e for e in todas if e["id"] == r.get("id")), None)
                     if not e or r.get("t", 0) <= e.get("rt", 0):
                         continue
                     ac = r.get("acao"); self.mudou = True; era = bool(e.get("vou"))
@@ -641,7 +659,7 @@ class Motor:
                     else:
                         e.pop("vou", None)
                     # o toque na mensagem vale para tudo o que veio nela (múltipla + individuais); a ficha de uma entrada só, com odd ou "so", vale só para ela
-                    junto = [] if r.get("so") or "odd" in r else [x for x in self.entradas if x["id"] in e.get("junto", ()) and (ac == "reabrir" or x["estado"] in ("preparada", "expirada"))]
+                    junto = [] if r.get("so") or "odd" in r else [x for x in todas if x["id"] in e.get("junto", ()) and (ac == "reabrir" or x["estado"] in ("preparada", "expirada"))]
                     for x in [e] if ac == "vou" else [e, *junto]:
                         x["rt"] = r["t"]
                         if ac == "confirmar":
@@ -702,6 +720,8 @@ class Motor:
                 x["jogadores"] = [{"id": i, **{k: v for k, v in q.items() if k[0] != "_"}, "at": j.d["oficial"].get(i, {}).get("fal")} for i, q in sorted(j.js.items(), key=lambda z: (z[1]["time"], -z[1]["media"]))]
             jogos.append(x)
         ent = [e for e in self.entradas if e["dia"] == dia or not e.get("res")][-120:]
+        if self.ensaio:                                       # só na tela: não passa por nenhuma conta
+            jogos, ent = [self.ensaio["jogo"], *jogos], [*ent, *self.ensaio["entradas"]]
         return {"v": VERSAO, "t": round(ag), "dia": dia, "modo": self.padrao.get("modo"), "peso_casa": self.cfg.get("peso_casa") or 0, "cfg_t": self.minha.get("_t", 0), "cfg": {k: self.cfg.get(k) for k in [*unidades.LIMITES, "telegram"]}, "padrao": {k: self.padrao.get(k) for k in [*unidades.LIMITES, "telegram"]}, "regra": {k: self.cfg[k] for k in ("dif_entrada", "dif_forte", "dif_refaz", "desiste_queda", "desiste_dif", "volta_dif", "janela4_ate", "max_multiplas", "metodo_desde")},
                 "limites": unidades.LIMITES, "jogos": jogos, "entradas": ent, "proximos": self.proximos, "casa": self.padrao["casas"][0]["nome"],
                 "exposicao": {"modelo": unidades.exposicao(self.entradas, dia), "minha": unidades.exposicao(self.minhas(), dia)}, "fontes": self.rede.saude(), "segunda": {"nome": (self.padrao.get("segunda") or {}).get("nome"), "ligada": bool(getattr(self.rede, "seg", None)), "mes": (self.padrao.get("segunda") or {}).get("mes"), **{k: self.conta2.get(k) for k in ("n", "hoje", "teto", "formato")}}, "trabalhadores": self.trab, "erros": self.erros[-8:], "inicio": round(self.inicio), "ciclos": self.n, "modelo": self.mod.info,
@@ -719,7 +739,7 @@ class Motor:
         self.entradas = self.entradas[-4000:]; self.aids = dict(list(self.aids.items())[-300:])
         self.diario, self.confs = dict(list(self.diario.items())[-20:]), dict(list(self.confs.items())[-300:])
         return {"v": VERSAO, "t": round(self.agora()), "diario": self.diario, "confs": self.confs, "conta2": self.conta2, "funil": dict(list(self.funil.items())[-60:]), "fluxos": dict(list(self.fluxos.items())[-30:]), "treino": self.treino, "religou": self.religou, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "noite_fecho": self.noite_fecho, "partes": self.partes[-40:], "ola": self.ola,
-                "lido": self.g.lido, "regs": self.regs, "fila": self.tg.fila if self.tg else [], "ids": self.tg.ids if self.tg else {}, "aids": self.aids, "fila_wh": self.wh.fila}
+                "lido": self.g.lido, "regs": self.regs, "fila": self.tg.fila if self.tg else [], "ids": self.tg.ids if self.tg else {}, "aids": self.aids, "ensaio": self.ensaio, "fila_wh": self.wh.fila}
 
     def publicar(self, ja=False):
         ag = self.agora(); vivos = any(j.vivo() for j in self.jogos.values())
@@ -842,6 +862,7 @@ class Motor:
                 self.ler_recados()
             except (OSError, ValueError) as x:
                 self.erro("recados", x)
+        self.fim_ensaio()
         if self.tg:
             self.tg.entregar()
         self.wh.entregar()
@@ -1010,6 +1031,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutos", type=float, default=330)
     ap.add_argument("--pasta")
-    a = ap.parse_args()
-    criar(a.pasta).rodar(a.minutos)
+    ap.add_argument("--ensaio", action="store_true", help="manda um aviso de teste, com jogo inventado, ao ligar")
+    a = ap.parse_args(); mt = criar(a.pasta)
+    if a.ensaio:
+        mt.ensaiar()
+    mt.rodar(a.minutos)
     sys.stdout.flush(); os._exit(0)                           # tudo já foi salvo: uma leitura presa não segura a troca de turno
