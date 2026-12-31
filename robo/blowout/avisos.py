@@ -239,6 +239,8 @@ class Telegram:
                     corpo = json.loads(e.read().decode("utf-8"))
                 except ValueError:
                     pass
+                if e.code == 400 and f["editar"] and "not modified" in str(corpo.get("description")):      # toque repetido: a mensagem já está como deveria
+                    self.fila.remove(f); self.erro = ""; continue
                 f["tent"] += 1
                 self.erro = f"HTTP {e.code}"
                 if e.code == 429:

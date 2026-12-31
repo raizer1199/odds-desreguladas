@@ -384,6 +384,7 @@ class Motor:
 
     def ensaiar(self):
         """Manda UM aviso de teste, com jogo inventado, pelo mesmo caminho do aviso real. Não entra em self.entradas."""
+        self.fim_ensaio(True)                                 # um teste por vez: o anterior perde os botões
         self.ensaio = x = ensaio.montar(self.agora(), self.hoje(), self.cfg, self.padrao["casas"][0]["nome"]); m = x["entradas"][0]; self.mudou = True
         if self.tg:
             tx = ensaio.AVISO + avisos.entrada(m, m["partida"], "Teste Azul", self.cfg)
@@ -391,9 +392,9 @@ class Motor:
             self.tg.por(m["id"], tx, self.teclas(m), vale=600)
         log("aviso de teste na fila")
 
-    def fim_ensaio(self):
+    def fim_ensaio(self, ja=False):
         """o teste sai da tela sozinho e a mensagem dele perde os botões"""
-        if self.ensaio and self.agora() - self.ensaio["t"] > ensaio.DURA:
+        if self.ensaio and (ja or self.agora() - self.ensaio["t"] > ensaio.DURA):
             i = self.ensaio["entradas"][0]["id"]; self.ensaio = None; self.mudou = True; self.textos.pop(i, None)
             if self.tg and self.aids.pop(i, None):
                 self.tg.reescrever(i, ensaio.FIM, [[]])
