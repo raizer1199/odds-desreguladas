@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(AQUI))
 
-from blowout import analise, atributos, avisos, fontes, metodo, sinais, unidades  # noqa: E402
+from blowout import analise, atributos, avisos, conferencia, fontes, metodo, sinais, unidades  # noqa: E402
 from blowout.guarda import Guarda  # noqa: E402
 from blowout.modelo import Modelos, mais_novo  # noqa: E402
 from blowout.partida import Partida, instante, REGULAR  # noqa: E402
@@ -135,6 +135,8 @@ class Motor:
         self.noite_perfis = e.get("noite_perfis", "")
         self.noite_estudo = e.get("noite_estudo", "")         # última noite em que o estudo noturno foi chamado
         self.noite_fecho = e.get("noite_fecho", "")           # última noite que já teve o fechamento enviado
+        self.diario = e.get("diario", {})                     # partida -> o que o robô via minuto a minuto com a vantagem aberta (conferencia.retrato)
+        self.confs = e.get("confs") or self.semente()         # partida -> a conferência dela depois do jogo: teve blowout? pouparam? por que não entrou ou não bateu?
         self.visto = e.get("t", 0)                            # último sinal de vida do turno anterior
         self.treino = e.get("treino", 0)                      # última vez que chamou o treino automático (semanal)
         self.religou = e.get("religou", 0)                    # última vez que precisou religar o robô das odds
@@ -159,6 +161,15 @@ class Motor:
                 self.backtest = json.load(f)                  # resumo da prova histórica, só para mostrar no painel
         except (OSError, ValueError):
             self.backtest = None
+
+    @staticmethod
+    def semente():
+        """as noites conferidas antes de a conferência existir no robô (refeitas com os registros gravados)"""
+        try:
+            with open(os.path.join(AQUI, "modelos", "conferencia.json"), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
 
     # ------------------------------------------------------------------ utilidades
     def erro(self, onde, x):
@@ -298,6 +309,9 @@ class Motor:
                           "j": {i: [x["resta"], x["resta_normal"], x["fica_fora"], (x.get("sai") or {}).get("3"), int(x["em_quadra"]), x["min"], x["faltas"]] for i, x in j.js.items()},
                           "l": [[a["id"], a["stats"], a["linha"], a["odd"], round(a["p_modelo"], 3), round(a["p_casa"], 3), a["fora"] or "serve", a["feito"], int(a["bb"]), casa[id(a)], round(a["p_parelho"], 3), int(a["id"] in alvo)] for a in av], "bb": sum(a["bb"] for a in av),
                           "ref": [[i, s, l, o] for (i, s), (l, o, *_) in j.ref.items()] if self.agora() - j.lido_ref < 90 else []})
+            if j.jogo["dif"] >= conferencia.POUPOU:
+                lida = any(self.agora() - k["lido"] < 90 for k in j.casas.values())
+                self.diario.setdefault(j.id, []).append(conferencia.retrato(j.t, j.jogo["dif"], (j.segura or j.porque) if lida else "sem leitura da casa nessa hora", [a for a in av if casa[id(a)] == self.padrao["casas"][0]["nome"]], alvo, self.cfg, metodo.jogam(j.js, alvo) if alvo else None))
         for m in MARCOS:
             if m <= j.t < m + 90 and str(m) not in j.marcos and j.jogo["dif"] >= 10:
                 j.marcos[str(m)] = {"t": j.t, "min": {i: [x["min"], x["resta"]] for i, x in j.js.items() if x["media"] >= 12}, "fica": {i: x["fica_fora"] for i, x in j.js.items() if x["em_quadra"] and x["media"] >= 12},
@@ -439,7 +453,7 @@ class Motor:
                     if e["estado"] == "preparada":
                         e.update({"estado": "expirada", "motivo": "fim de jogo"})
                     mul.append(e); self.contar("resultado", e)
-        self.conferir(j, d["oficial"])
+        self.conferir(j, d["oficial"]); self.veredito(j, d)
         if j.reg or any(s["ev_id"] == j.id for s in self.livro.s.values()) or d["oficial"] and j.id in self.partes:
             sn = [{"chave": k, **{c: s.get(c) for c in ("id", "nome", "stats", "linha", "odd", "p", "p_casa", "ev", "t", "dif", "quando", "final", "res", "inst", "resta", "depois")}} for k, s in self.livro.s.items() if s["ev_id"] == j.id]
             mu = [{**{c: e.get(c) for c in ("id", "vez", "como", "desisti", "t", "q", "dif", "odd", "p", "unidades", "res")}, "lista": [[q[c] for c in ("id", "stats", "linha", "odd", "p")] for q in e["lista"]]} for e in mul if e.get("vez")]
@@ -462,6 +476,18 @@ class Motor:
                     s["depois"] = P.depois(s["id"], s["inst"])
         except (KeyError, IndexError, StopIteration, TypeError, ValueError) as x:      # é só histórico: nunca segura o resultado da partida
             self.erro("depois do aviso", x)
+
+    def veredito(self, j, d):
+        """A conferência do jogo encerrado, com ou sem entrada (conferencia.py). É só explicação: nunca segura o resultado da partida."""
+        if not d["oficial"] or not d.get("pl") or len(d.get("box") or ()) != 2:
+            return
+        try:
+            P = Partida(d["pl"], d["box"], next(t["id"] for t in j.a["times"] if t["casa"]))
+            tec = {t["id"]: [z["tecnico"], z["tec"].get("p", 0)] for t in j.a["times"] for z in [(j.pre or {}).get("_times", {}).get(t["id"])] if z and z.get("tecnico")} or self.confs.get(j.id, {}).get("tec")
+            x = conferencia.conferir(P, j.a["times"], self.cfg, [e for e in self.anteriores(j) if e.get("res")], self.diario.get(j.id, ()), tec)
+            self.confs[j.id] = {**x, "tec": tec, "id": j.id, "dia": self.hoje(), "nome": j.nome(), "t": self.confs.get(j.id, {}).get("t") or round(self.agora())}; self.mudou = True
+        except (KeyError, IndexError, StopIteration, TypeError, ValueError) as x:
+            self.erro("conferência", x)
 
     @staticmethod
     def _resultado(of, i, stats, linha):
@@ -533,16 +559,26 @@ class Motor:
         self.cfg = unidades.configurar(self.padrao, self.minha)
 
     def fechar_noite(self):
-        """Fim da rodada: um fechamento só no Telegram, 20 minutos depois do último jogo, com a estatística conferida de novo (a liga corrige lances depois do apito)."""
-        dia = self.hoje(); T = [e for e in self.entradas if e["dia"] == dia and e.get("res")]
-        if self.noite_fecho >= dia or not T or self.agora() - max(e.get("fim", 0) for e in T) < 1200:
+        """Fim da rodada: 20 minutos depois do último jogo, com a estatística conferida de novo (a liga corrige lances depois do apito). Duas mensagens: o fechamento das entradas,
+        se houve alguma, e a conferência de todos os jogos (teve blowout? pouparam os titulares? por que não entrou ou não bateu?)."""
+        dia = self.hoje(); T = [e for e in self.entradas if e["dia"] == dia and e.get("res")]; C = [x for x in self.confs.values() if x["dia"] == dia]
+        if self.noite_fecho >= dia or not T + C or self.agora() - max([e.get("fim", 0) for e in T] + [x["t"] for x in C]) < 1200:
             return
         self.noite_fecho = dia; self.mudou = True
         try:
             self.reconferir(T)
         except (fontes.Fora, KeyError, ValueError, TypeError) as x:
             self.erro("reconferir", x)
-        if self.tg and self.cfg["telegram"]:
+        for j in self.jogos.values():
+            if j.id in self.confs:
+                try:
+                    self.veredito(j, self.rede.partida(j.id))
+                except fontes.Fora as x:
+                    self.erro("conferência", x)
+        C = [x for x in self.confs.values() if x["dia"] == dia]
+        if C and self.tg and self.cfg["telegram"]:
+            self.tg.por(f"conf|{dia}", avisos.conferencia(f"{dia[6:]}/{dia[4:6]}", C, list(self.confs.values())), silencio=True, vale=6 * 3600)
+        if T and self.tg and self.cfg["telegram"]:
             meu = [e for e in self.minhas() if e.get("res")]; suas = [e for e in meu if e["dia"] == dia]; dm = lambda d: f"{d[6:]}/{d[4:6]}"
             sem = sum(e["tipo"] == "multipla" and e["estado"] not in ("confirmada", "descartada") for e in T)
             self.tg.por(f"noite|{dia}", avisos.fechamento(dm(dia), suas, T, sem, (dm(min(e["dia"] for e in meu)), meu) if meu else None, self.cfg), silencio=True, vale=6 * 3600)
@@ -648,7 +684,7 @@ class Motor:
             x["desde"] = self.funil.get(j.id)
             if j.P and j.t:                                    # a vantagem do mandante minuto a minuto, do começo até agora: é o desenho do cartão no site
                 self.fluxos[j.id] = [c - f for c, f in (j.P.margem(min(j.t, 60 * k)) for k in range(int(j.t // 60) + 2))]
-            x["fluxo"] = self.fluxos.get(j.id)
+            x["fluxo"], x["conf"] = self.fluxos.get(j.id), self.confs.get(j.id)
             if j.vivo() and j.jogo:
                 self.abriu(j); x["desde"] = self.funil.get(j.id)
                 x["metodo"], x["pesos"] = metodo.situacao(j.t, j.jogo["dif"], self.cfg, self.anteriores(j), j.porque, metodo.vinha(j.jogo), j.saiu), self.pesos(j)
@@ -663,7 +699,7 @@ class Motor:
 
     def historico(self):
         fim = [e for e in self.entradas if e.get("res")]
-        return {"t": round(self.agora()), "exposicao": {"modelo": unidades.exposicao(self.entradas), "minha": unidades.exposicao(self.minhas())}, "prova": self.prova, "real": self.estudo, "backtest": self.backtest,
+        return {"t": round(self.agora()), "exposicao": {"modelo": unidades.exposicao(self.entradas), "minha": unidades.exposicao(self.minhas())}, "prova": self.prova, "conferencia": list(self.confs.values()), "balanco": conferencia.balanco(self.confs.values()), "real": self.estudo, "backtest": self.backtest,
                 "entradas": [{k: v for k, v in e.items() if k not in ("motivos", "riscos", "onde", "link", "pernas", "junto", "tentou")} for e in fim[-400:]]}
 
     def estado(self):
@@ -671,7 +707,8 @@ class Motor:
         self.livro.s = {k: s for k, s in self.livro.s.items() if s["t"] > lim or s["estado"] == "ativo"}
         self.textos = {k: v for k, v in self.textos.items() if v[2] > time.time() - 86400}
         self.entradas = self.entradas[-4000:]; self.aids = dict(list(self.aids.items())[-300:])
-        return {"v": VERSAO, "t": round(self.agora()), "conta2": self.conta2, "funil": dict(list(self.funil.items())[-60:]), "fluxos": dict(list(self.fluxos.items())[-30:]), "treino": self.treino, "religou": self.religou, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "noite_fecho": self.noite_fecho, "partes": self.partes[-40:], "ola": self.ola,
+        self.diario, self.confs = dict(list(self.diario.items())[-20:]), dict(list(self.confs.items())[-300:])
+        return {"v": VERSAO, "t": round(self.agora()), "diario": self.diario, "confs": self.confs, "conta2": self.conta2, "funil": dict(list(self.funil.items())[-60:]), "fluxos": dict(list(self.fluxos.items())[-30:]), "treino": self.treino, "religou": self.religou, "livro": self.livro.exportar(), "entradas": self.entradas, "minha": self.minha, "textos": self.textos, "prova": self.prova, "fechados": self.fechados, "pendentes": self.pendentes, "noite_perfis": self.noite_perfis, "noite_estudo": self.noite_estudo, "noite_fecho": self.noite_fecho, "partes": self.partes[-40:], "ola": self.ola,
                 "lido": self.g.lido, "regs": self.regs, "fila": self.tg.fila if self.tg else [], "ids": self.tg.ids if self.tg else {}, "aids": self.aids, "fila_wh": self.wh.fila}
 
     def publicar(self, ja=False):

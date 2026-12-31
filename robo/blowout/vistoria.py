@@ -34,7 +34,17 @@ def amostra():
         if isinstance(o, dict):
             return {k: round(v + dt) if k in ("t", "lido", "mudou", "visto", "caiu", "inicio", "ultimo", "fim") and isinstance(v, (int, float)) and v > 1e9 else anda(v) for k, v in o.items()}
         return [anda(x) for x in o] if isinstance(o, list) else o
-    return anda(d["P"]), anda(d["H"])
+    P, H = anda(d["P"]), anda(d["H"])
+    try:                                                       # a conferência dos jogos: a semente são noites de verdade
+        with open(os.path.join(AQUI, "modelos", "conferencia.json"), encoding="utf-8") as f:
+            C = list(json.load(f).values())
+        from blowout import conferencia
+        H["conferencia"], H["balanco"] = C, conferencia.balanco(C)
+        for j, x in zip([j for j in P["jogos"] if j["situacao"] == "post"], C):
+            j["conf"] = x
+    except (OSError, ValueError):
+        pass
+    return P, H
 
 
 def ate(pg, expr, seg=20):

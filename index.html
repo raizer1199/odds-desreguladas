@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-S9rKMqAx0qCs4N2iD8qSB/GI3pAnzymkAnoBkb/fKh0=' 'sha256-Lu/HAeGdBhHtQQsWYyht+9QOeJ5GC3R93/nGIdMQbYQ=' 'sha256-A/G2P/J7/E7TtQPF4q3sdDpW7NDy3O2L87wdqX7/GNs='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; worker-src 'self'; img-src 'self' data: https://a.espncdn.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-S9rKMqAx0qCs4N2iD8qSB/GI3pAnzymkAnoBkb/fKh0=' 'sha256-Lu/HAeGdBhHtQQsWYyht+9QOeJ5GC3R93/nGIdMQbYQ=' 'sha256-xtDMZbpTjG8H83InHKk//bIQUIoZ6fn8iRFnTk4TqBg='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; worker-src 'self'; img-src 'self' data: https://a.espncdn.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -419,7 +419,14 @@ code{overflow-wrap:anywhere;color:var(--warn)}
 .bl-mv{padding:0 16px 14px}.bl-mv .bl-hs{padding:0;margin:0 -4px}.bl-mv .bl-bh{margin-top:12px}.bl-mv .bl-bb{padding:6px 0;break-inside:avoid}.bl-bs .bl-bh{break-after:avoid}
 @media(max-width:820px){
  .bl-lg2{display:none}
-}</style>
+}
+/* a conferência depois do jogo */
+.bl-cf{padding:4px 12px 12px;font-size:15px;line-height:1.5}.bl-cf ul{margin:4px 0 0;padding-left:18px}.bl-cf li{margin:3px 0}
+.bl-cd{border-top:1px solid var(--pg)}.bl-cd summary{display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:space-between;padding:12px 4px;cursor:pointer;min-height:44px;align-items:center}.bl-cd summary::-webkit-details-marker{display:none}.bl-cd summary:focus-visible{outline:2px solid var(--lar);outline-offset:2px}
+.bl-no h3 small{font-weight:400;font-size:13.5px;color:var(--mut)}
+.bl-cd .c-b,.bl-cf .c-b{color:var(--ok)}.bl-cd .c-p,.bl-cf .c-p{color:var(--warn)}
+.bl-cd summary>b{margin-right:auto}.bl-nr+.bl-w{margin-top:12px}
+</style>
 </head>
 <body>
 <div class="app">
@@ -1295,8 +1302,12 @@ const temAgora=x=>x.final!=null?x.final:feitoDe(x.id,x.stats,x.jogo),dePe=x=>{if
 const difJ=j=>Math.abs(j.times[0].pts-j.times[1].pts);
 const quandoJ=j=>{const d=j.detalhe||'',q=+j.periodo||0,r=String(j.relogio||''),s=/^\d+\.\d+$/.test(r)?Math.round(r):null;return j.leitura?j.leitura.quando:!q?d:/half/i.test(d)?'intervalo':q>4?'prorrogação':/end/i.test(d)||s===0?q===2?'intervalo':`fim do ${q}º quarto`:`${q}º quarto, ${s==null?r:s+' s'}`;};
 // o motor diz em que pé está a partida para o método (falta vantagem, abriu cedo, entrada feita, desisti)
-function selo(j){const d=difJ(j);if(j.situacao==='post')return d>=15?['b','Foi blowout']:j.desde?['p','Abriu, mas apertou']:['n','Sem blowout'];
+function selo(j){const d=difJ(j);if(j.situacao==='post')return j.conf?[j.conf.tipo==='poupou'?'b':j.conf.tipo==='nao'?'n':'p',tituloC(j.conf)]: d>=15?['b','Foi blowout']:j.desde?['p','Abriu, mas apertou']:['n','Sem blowout'];
   return j.leitura&&j.metodo?[j.metodo[0],j.metodo[1].replace(/ · /g,', ')]:['n',+j.periodo>2?'Conferindo':'Espera o 3º quarto'];}
+
+// a conferência depois do jogo: teve blowout? pouparam os titulares? por que não entrou, ou por que não bateu? (o motor manda os fatos; as frases são as mesmas do Telegram)
+const tituloC=x=>x.titulo||'Sem blowout';
+const confere=x=>x&&(x.frases||[]).length?`<div class="bl-cf"><b class="c-${x.tipo==='poupou'?'b':'p'}">${esc(tituloC(x))}</b><ul>${x.frases.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:'';
 
 // o placar e, em letra grande, quem perde e por quanto. A palavra ao lado compara com 3 minutos antes
 function rumo(j){const fx=j.fluxo||[],a=fx[fx.length-4];if(a==null)return'';const d=j.times[0].pts-j.times[1].pts,x=Math.abs(d)-a*(d<0?-1:1);return x>=3?'subindo':x<=-3?'caindo':'';}
@@ -1343,7 +1354,7 @@ function cartao(j,p,lg){const bs=doJogo(j,p),luz=acesa(j,p),u=bs[bs.length-1],s0
     ${j.segura?`<p class="bl-sg">Em espera: ${esc(j.segura)}</p>`:''}${meu?`<div class="bl-mv">${feitas([meu],1)}<div class="bl-bs">${barras(meu.m)}</div></div>`:''}${quadra(j)}${feitas(bs.filter(b=>b!==meu&&(!luz||b.m.id!==luz.m.id)),1)}</div>${luz?bilhete(luz):''}</article>`;}
 // os outros jogos: uma linha cada; tocar abre as múltiplas que saíram ou quem está em quadra
 function linhaJ(j,p){if(!j.times||j.situacao==='pre'){const [f,c]=j.times?[j.times[1].ab,j.times[0].ab]:siglas(j.nome);return `<div class="bl-ln" data-k="p${esc(j.id)}"><div class="bl-lh"><span class="bl-pl">${emb(f)}${emb(c)}<span>${esc(apelAb(f))} x ${esc(apelAb(c))}</span></span><span class="bl-tp">${hm(ts(j.inicio))}</span></div></div>`;}
-  const bs=doJogo(j,p),fim=j.situacao==='post',M=bs.filter(b=>b.m.tipo==='multipla'),ok=M.filter(b=>resDe(b.m,feita(b.m))==='ganhou').length,dt=fim?feitas(bs):quadra(j),id='q'+j.id,h=`${placar(j)}<span class="bl-tp">${fim?M.length?`${ok} de ${M.length} bateram`:'Encerrado':esc(grande(quandoJ(j)).replace(' quarto,','Q'))}</span>`;
+  const bs=doJogo(j,p),fim=j.situacao==='post',M=bs.filter(b=>b.m.tipo==='multipla'),ok=M.filter(b=>resDe(b.m,feita(b.m))==='ganhou').length,dt=fim?confere(j.conf)+feitas(bs):quadra(j),id='q'+j.id,h=`${placar(j)}<span class="bl-tp">${fim?M.length?`${ok} de ${M.length} bateram`:j.conf&&j.conf.tipo!=='nao'?j.conf.tipo==='poupou'?'Blowout sem entrada':'Abriu, sem entrada':'Encerrado':esc(grande(quandoJ(j)).replace(' quarto,','Q'))}</span>`;
   return `<article class="bl-ln" data-k="g${esc(j.id)}" id="g${esc(j.id)}">${dt?`<details data-abre="${id}"${ui.ab.has(id)?' open':''}><summary class="bl-lh">${h}</summary>${dt}</details>`:`<div class="bl-lh">${h}</div>`}</article>`;}
 const listaJ=(l,p)=>`<div class="bl-ls">${l.map(j=>linhaJ(j,p)).join('')}</div>`;
 const diaDe=i=>new Date((ts(i)-6*3600)*1000).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',...TZ});
@@ -1377,7 +1388,14 @@ function pgResultados(){const cab=topo('Resultados','');if(!H){if(agora()-tHist>
      <h2>Noite por noite</h2>${ds.slice(0,7).map(noite).join('')}${ds.length>7?dobra('noites',`Noites anteriores (${ds.length-7})`,()=>ds.slice(7).map(noite).join('')):''}
      ${dobra('grupos','Onde acerta mais',()=>{const ml=L.filter(e=>e.tipo==='multipla'),il=L.filter(e=>e.tipo!=='multipla');return `<div class="bl-2">${tabG('Múltiplas pela ordem no jogo',ml,meu,e=>e.vez>3?'4ª em diante':(e.vez||1)+'ª',['1ª','2ª','3ª','4ª em diante'])}${tabG('Múltiplas por momento',ml,meu,e=>e.q>=2160?'4º quarto':'3º quarto')}${tabG('Múltiplas por vantagem',ml,meu,e=>FAIXAS[e.dif<17?0:e.dif<22?1:2],FAIXAS)}${tabG('Individuais por mercado',il,meu,e=>e.mercado)}</div>`;})}`
    :`<div class="empty"><b>${meu?'Nenhuma aposta sua com resultado ainda':'Nenhuma entrada com resultado ainda'}</b>${meu?'Toque em "Fiz tudo" quando apostar, no site ou no Telegram, e ela aparece aqui.':'A lista enche individual, noite após noite.'}</div>`)
-   +dobra('estudos','O método está provado?',()=>real()+prova()+backtest());}
+   +conferidos()+dobra('estudos','O método está provado?',()=>real()+prova()+backtest());}
+// todos os jogos conferidos, noite por noite: primeiro os blowouts de verdade, depois os que abriram e não foram; os sem blowout só no total
+function conferidos(){const l=(H||{}).conferencia||[],b=(H||{}).balanco;if(!l.length||!b)return'';const ds=[...new Set(l.map(x=>x.dia))].sort().reverse(),PS={poupou:0,segurou:1,apertou:2};
+  const noite=d=>{const X=l.filter(x=>x.dia===d),A=X.filter(x=>x.tipo!=='nao').sort((x,y)=>PS[x.tipo]-PS[y.tipo]||y.maior-x.maior),n=X.length-A.length;
+    return `<section class="bl-no" data-k="c${d}"><h3><span>${grande(dn(d,{weekday:'long',day:'2-digit',month:'2-digit'}))}</span><small>${A.filter(x=>x.tipo==='poupou').length} de ${pl(X.length,'jogo','jogos')} com blowout</small></h3>${A.map(x=>{const id='c'+x.id;return `<details class="bl-cd" data-abre="${esc(id)}"${ui.ab.has(id)?' open':''}><summary><b>${esc(x.placar)}</b><span class="c-${x.tipo==='poupou'?'b':'p'}">${esc(tituloC(x))}</span></summary>${confere({...x,titulo:''}).replace(/<b class="c-.">[^<]*<\/b>/,'')}</details>`;}).join('')}${n?`<p class="mut">${A.length?`${pl(n,'jogo','jogos')} sem blowout.`:'Noite sem blowout: não havia o que forçar.'}</p>`:''}</section>`;};
+  return `<h2>Teve blowout?</h2><div class="bl-nr"><div><span>Blowouts com titulares poupados</span><b>${b.blowouts} de ${b.jogos}</b><small>jogos conferidos</small></div><div><span>Blowouts em que entrou</span><b>${b.com} de ${b.blowouts}</b><small>acertou em ${b.acertou}</small></div><div><span>Entrou e não pouparam</span><b>${b.a_toa}</b><small>${b.a_toa===1?'jogo':'jogos'}</small></div></div>
+   ${b.horas.length?`<div class="box bl-w"><div class="kl">Nos blowouts, em que hora a múltipla teria batido</div><table><tr><th>Momento</th><th class="n">Dava para montar</th><th class="n">Teria batido</th></tr>${b.horas.map(([t,n,k])=>`<tr><td>${esc(grande(t))}</td><td class="n">${n}</td><td class="n"><b>${k}</b></td></tr>`).join('')}</table><p class="mut">Olhando com o jogo já encerrado: serve para estudo, não é promessa.</p></div>`:''}
+   ${ds.slice(0,3).map(noite).join('')}${ds.length>3?dobra('confs',`Conferências anteriores (${ds.length-3})`,()=>ds.slice(3).map(noite).join('')):''}`;}
 const FAIXAS=['13 a 16','17 a 21','22 ou mais'];
 const dobra=(id,t,h)=>`<details class="fold bl-fo" data-abre="${esc(id)}" data-k="d${esc(id)}"${ui.ab.has(id)?' open':''}><summary>${t}</summary>${ui.ab.has(id)?h():''}</details>`;
 function tabG(t,l,meu,ch,ordem){const g={};for(const e of l){const k=ch(e);if(k!=null)(g[k]=g[k]||[]).push(e);}const ks=ordem?ordem.filter(k=>g[k]):Object.keys(g);

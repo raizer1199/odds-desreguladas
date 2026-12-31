@@ -6,7 +6,7 @@ privada, e o motor registra a entrada e atualiza a mensagem. Botão registra, n�
 A fila guarda o que ainda não foi entregue: se o Telegram falhar ou o motor cair, a mensagem sai depois e nunca sai duas vezes."""
 import hashlib, hmac, json, time, urllib.error, urllib.request
 
-from . import unidades
+from . import conferencia as conf, unidades
 
 MERCADO = {"pts": "pontos", "reb": "rebotes", "ast": "assistências", "tri": "cestas de 3"}
 
@@ -132,6 +132,24 @@ def fechamento(dia, suas, todas, sem, desde=None, cfg=None):
     elif todas:
         L += ["", "Toque em ✅ Fiz nas mensagens das entradas que você fizer: aí a conta passa a ser a sua"]
     return "\n".join(L)
+
+
+def conferencia(dia, C, todas=()):
+    """A conferência da noite: cada jogo com o veredito, por que entrou ou não, e o que não bateu. C: as da noite; todas: as já guardadas, para o total."""
+    ordem = {"poupou": 0, "segurou": 1, "apertou": 2, "nao": 3}; ic = {"poupou": "🟢", "segurou": "🟡", "apertou": "🟠"}
+    C = sorted(C, key=lambda x: (ordem[x["tipo"]], -x["maior"])); b = [x for x in C if x["tipo"] == "poupou"]; nao = [x for x in C if x["tipo"] == "nao"]
+    L = [f"🔎 <b>Conferência dos jogos, {dia}</b>", f"Blowout com titulares poupados: <b>{len(b)} de {len(C)}</b> " + ("jogo" if len(C) == 1 else "jogos"), ""]
+    for x in C[:len(C) - len(nao)]:
+        bl = [f"{ic[x['tipo']]} <b>{esc(x['placar'])}</b>", esc(x["titulo"]), *("• " + esc(z) for z in x["frases"]), ""]
+        if sum(map(len, L + bl)) > 3300:                       # o Telegram corta em 4096: o resto fica no site
+            L += ["Os outros jogos estão no site, em Resultados", ""]; break
+        L += bl
+    if nao:
+        L += [("⚪ Sem blowout: " if len(C) > len(nao) else "⚪ Noite sem blowout, nada para forçar: ") + "; ".join(esc(x["placar"]) for x in nao), ""]
+    t = conf.balanco(todas)
+    if t["jogos"] > len(C) and t["blowouts"]:
+        L += [f"Desde o começo: {t['blowouts']} {'blowout' if t['blowouts'] == 1 else 'blowouts'} em {t['jogos']} jogos, entrada em {t['com']}, acertou em {t['acertou']}"]
+    return "\n".join(L).strip()
 
 
 def teclado(eid, link, casa, estado="", texto="", tudo=False):
