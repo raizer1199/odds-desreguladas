@@ -7,7 +7,7 @@
   a vantagem parou de se sustentar -> não refaz; se o jogo apertou de vez, desiste do blowout daquele jogo e não volta
   junto, a individual do melhor mercado de cada jogador, só quando ela vale a pena sozinha
 
-  hora da 1ª: no 3º quarto, 13+ entre 9:00 e 6:00; 17+ entre 11:00 e 9:00 ou entre 6:00 e 3:00. No 4º, 13+ de blowout que já vinha do 3º. Refazer vale até faltarem 5 minutos para o fim.
+  hora da 1ª: no 3º quarto, 13+ entre 9:00 e 6:00; 17+ entre 11:00 e 9:00 ou entre 6:00 e o fim dele. No 4º, 13+ de blowout que já vinha do 3º. Refazer vale até faltarem 5 minutos para o fim.
 
 Este arquivo só decide. Quem lê os dados, avisa e registra é o motor. De onde saiu cada número: BLOWOUT.md, seção 1."""
 import math
@@ -40,7 +40,7 @@ def vinha(jogo):
 
 
 def janela(q, vez, cfg):
-    """A 1ª cabe no 3º quarto dos 11:00 aos 3:00 e no 4º até faltarem 5 minutos. Refazer cabe a qualquer hora, até o mesmo limite do 4º: a casa ainda está aberta."""
+    """A 1ª cabe no 3º quarto dos 11:00 até o fim e no 4º até faltarem 5 minutos. Refazer cabe a qualquer hora, até o mesmo limite do 4º: a casa ainda está aberta."""
     if q > FIM_4Q - 60 * cfg["janela4_ate"]:
         return False
     return vez > 1 or q >= FIM_3Q or FIM_3Q - 60 * max(cfg["janela_cedo"], cfg["janela_de"]) <= q <= FIM_3Q - 60 * cfg["janela_ate"]
@@ -199,7 +199,7 @@ def escolher(av, js, dif, q, agora, cfg, antes=(), vem=0, saiu=None):
     presos = {a["id"] for a in presas} - quem
     if len(quem) < cfg["min_jogadores"]:
         return None, "esperando a estatística alcançar a linha" if len(quem | presos) >= cfg["min_jogadores"] else f"só {len(quem)} {'titular' if len(quem) == 1 else 'titulares'} com linha boa (mínimo {cfg['min_jogadores']})"
-    fortes, pede = {a["id"] for a in boas if a["ev"] >= cfg["ev_perna"]}, cfg["min_valor"] if vez == 1 and not q4 else 1      # os que valem sozinhos: são eles que dizem que a hora é boa
+    fortes, pede = {a["id"] for a in boas if a["ev"] >= cfg["ev_perna"]}, cfg["min_valor"] if vez == 1 and not q4 and jogam(js, alvo) > cfg["confirma_minutos"] else 1      # os que valem sozinhos: são eles que dizem que a hora é boa. Com o blowout confirmado pelos minutos (titulares devendo jogar 70% do normal ou menos), basta um
     if len(fortes) < pede:
         return None, "esperando a estatística alcançar a linha" if len(fortes | presos) >= pede else f"só {len(fortes)} com valor na odd (mínimo {pede})"
     subiu = [{"jogador": js[a["id"]]["nome"], "stats": a["stats"], "era": ant[k]["linha"], "linha": a["linha"]} for a in boas for k in [(a["id"], a["stats"])] if k in ant and a["linha"] >= ant[k]["linha"] + 1]

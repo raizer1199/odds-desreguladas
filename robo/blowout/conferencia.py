@@ -66,7 +66,7 @@ def _porque(R, cfg, conf):
 
 
 def _motivo(k, q, dif, m):
-    return {"fim3": f"a vantagem estava em {dif} nos 3 minutos finais do 3º quarto, e a regra de hoje não começa nessa hora",
+    return {"fim3": f"a vantagem estava em {dif} nos 3 minutos finais do 3º quarto, e a regra não começava nessa hora",
             "hora": "a vantagem abriu fora da hora em que a regra começa",
             "vant": f"a vantagem era de {dif} aos {hora(q)} e nessa hora a regra pede {m.split()[-1]}",
             "poucos": "a casa tinha poucos titulares com linha boa aberta",

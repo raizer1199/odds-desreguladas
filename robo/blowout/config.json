@@ -16,13 +16,13 @@
  "salto_odd": 1.08,
  "espera_mercado": 75,
 
- "metodo_desde": "20261230",
+ "metodo_desde": "20261231",
  "dif_entrada": 13,
  "dif_forte": 17,
  "janela_cedo": 11,
  "janela_de": 9,
  "janela_meio": 6,
- "janela_ate": 3,
+ "janela_ate": 0,
  "janela4_ate": 5,
  "vinha4": 5,
 
@@ -38,6 +38,7 @@
 
  "min_jogadores": 2,
  "min_valor": 2,
+ "confirma_minutos": 0.7,
  "max_pernas": 6,
  "folga_pontos": 2,
  "folga_min": 1,
