@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-S9rKMqAx0qCs4N2iD8qSB/GI3pAnzymkAnoBkb/fKh0=' 'sha256-Lu/HAeGdBhHtQQsWYyht+9QOeJ5GC3R93/nGIdMQbYQ=' 'sha256-AuRdNSanRjlZ6gKfIlqMJlCBO8SMbBUvr2DsW2nWUko='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; worker-src 'self'; img-src 'self' data: https://a.espncdn.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ5qPHdBbfC25A3JSsv1CfLohRuTfGGoxoA6f4RL7EE=' 'sha256-S9rKMqAx0qCs4N2iD8qSB/GI3pAnzymkAnoBkb/fKh0=' 'sha256-Lu/HAeGdBhHtQQsWYyht+9QOeJ5GC3R93/nGIdMQbYQ=' 'sha256-hmlQp63kw8UB421sPXsDS/foq2vcuaoWp0DvVPaWr20='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://site.api.espn.com; worker-src 'self'; img-src 'self' data: https://a.espncdn.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -249,6 +249,28 @@ code{overflow-wrap:anywhere;color:var(--warn)}
 .bl-ft{display:block;width:100%;max-width:72px;margin:0 auto;aspect-ratio:1.2;object-fit:cover;object-position:50% 0;border-radius:9px;background:var(--cd2);filter:grayscale(1) brightness(.5)}
 .bl-qd .on .bl-ft{background:#dcb078;filter:none}
 .bl-qd .on .bl-ft.bl-fa{color:#2a1a0e}
+/* a chance de sair até a próxima pausa, embaixo da foto; tocar abre as barras */
+.bl-qc{margin:0;font-size:13.5px;color:var(--mut)}
+.bl-qd li button{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:center;cursor:pointer}
+.bl-qd li button[aria-expanded=true] .bl-ft{outline:2px solid var(--lar);outline-offset:2px}
+.bl-qd li .bl-pc{font-size:15px;font-weight:750;color:var(--tx)}.bl-qd li .bl-pc.s{color:var(--ok)}
+.bl-sb{display:block;height:4px;max-width:72px;margin:2px auto 0;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+.bl-sb i{display:block;height:100%;background:var(--mut)}.bl-pc.s+.bl-sb i{background:var(--ok)}
+.bl-sd{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--pg)}
+.bl-sd .bl-ba{height:8px;background:rgba(255,255,255,.14)}.bl-sd .bl-bb{padding:6px 0}
+.bl-sd p{margin:0;font-size:14px;color:var(--mut)}.bl-sd p:first-child b{color:var(--tx)}.bl-sd p:last-child{margin-top:10px}
+
+/* mini box score dos titulares; com a linha da múltipla embaixo do número */
+.bl-bo{padding:4px 16px 14px}.bl-ln .bl-bo{padding:4px 0 14px}
+.bl-bx{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.bl-bx th,.bl-bx td{padding:7px 0 7px 8px;text-align:right;vertical-align:top;font-weight:450;border:0;border-top:1px solid var(--ln);background:none;text-transform:none;letter-spacing:0;white-space:nowrap}
+.bl-bx th:first-child{padding-left:0;text-align:left;width:46%;white-space:normal}
+.bl-bx tr:first-child th{border-top:0;font-size:13.5px;color:var(--mut)}.bl-bx tr:first-child th:first-child{font-size:15px;font-weight:700;color:var(--tx)}
+.bl-bx th b{display:block;font-weight:650;color:var(--tx)}.bl-bx small{font-size:13px;color:var(--mut)}.bl-bx th small{display:block}.bl-bx th .nv{color:var(--lar2);font-weight:650}
+.bl-bx td.bl-cl b{font-weight:800;color:var(--tx)}.bl-bx .bl-cl .bl-sb{margin:4px 0 0 auto;max-width:54px}.bl-bx .bl-cl .bl-sb i{background:#ecc68e}
+.bl-bx .q .bl-sb i{background:var(--lar)}.bl-bx .x .bl-sb i{background:var(--bad)}.bl-bx td.x b{color:var(--bad)}
+.bl-bx .f th b,.bl-bx .f td{color:var(--mut)}
+.bl-bo summary{padding:8px 0;font-size:14px;color:var(--mut);cursor:pointer}
 
 /* as múltiplas que já saíram: um ponto por seleção */
 .bl-hs{display:grid;gap:6px;padding:0 12px 12px}
@@ -361,7 +383,7 @@ code{overflow-wrap:anywhere;color:var(--warn)}
 
 @container bl-g (min-width:760px){.bl-bs{columns:2;column-gap:32px;margin-top:12px}.bl-bs .bl-bh:first-child{margin-top:0}.bl-g:not(.luz) .bl-qd{grid-template-columns:1fr 1fr;gap:26px}}
 @media(max-width:1240px){.bl-g{grid-column:span 6}.bl-l12{grid-column:span 12}}
-@media(max-width:1000px){.bl-g.olho{grid-column:span 12}.bl-g.luz{display:flex;flex-direction:column}.bl-g.luz .bl-es{display:contents}.bl-g.luz .bl-bi{order:3}.bl-g.luz .bl-qd,.bl-g.luz .bl-hs{order:4}.bl-g.luz .bl-qd{padding-top:16px}}
+@media(max-width:1000px){.bl-g.olho{grid-column:span 12}.bl-g.luz{display:flex;flex-direction:column}.bl-g.luz .bl-es{display:contents}.bl-g.luz .bl-bi{order:3}.bl-g.luz .bl-bo,.bl-g.luz .bl-qd,.bl-g.luz .bl-hs{order:4}.bl-g.luz .bl-bo{padding-top:14px}.bl-g.luz .bl-qd{padding-top:16px}}
 @media(max-width:680px){
  .bl-gs{gap:6px;margin-top:4px}.bl-gs section{padding:7px 12px 3px}.bl-gs li{grid-template-columns:minmax(0,1fr) auto 38px;gap:0 9px;min-height:36px;padding:3px 0;font-size:15px}.bl-li{font-size:13.5px}.bl-li b{font-size:18px}
  .bl-fr{margin-top:9px}
@@ -1204,7 +1226,7 @@ if(S&&S.PAG){
 const {esc,brl,od,ln,ts,agora,lsG,lsS,linkOk}=S,$=S.$;
 let B=null,P=null,H=null,falha='',lendo=false,tentou=0,tHist=0,errEnvio='',enviando=false,avisoCfg='';
 const PGS=['blowout','resultados','ajustes'];
-const ui={ver:lsG('bl_ver','todas'),ab:new Set(),rasc:null};
+const ui={ver:lsG('bl_ver','todas'),ab:new Set(),rasc:null,jog:null};
 const pag=()=>{const h=(location.hash||'#blowout').slice(1);return PGS.includes(h)?h:'';},aqui=()=>!!pag()&&!document.hidden;
 const n1=v=>v==null||isNaN(v)?'—':(+v).toFixed(1).replace('.',',').replace(/,0$/,'');
 const pct=(v,d=0)=>v==null||isNaN(v)?'—':(v*100).toFixed(d).replace('.',',')+'%';
@@ -1318,12 +1340,28 @@ function cabeca(j){const d=difJ(j),q=j.times.slice().sort((a,b)=>a.pts-b.pts)[0]
   return `<div class="bl-cp">${placar(j)}<span class="bl-tp">${esc(grande(quandoJ(j)))}</span><p class="bl-df"><b>${d?`${esc(apel(q))} perdendo por ${d}`:'Empatado'}</b>${r?`<span class="${r==='caindo'?'neg':'pos'}">vantagem ${r}</span>`:''}${z?`<small>${z}</small>`:''}</p></div>`;}
 
 // quem está em quadra: foto acesa joga, foto apagada está no banco. Primeiro o time que perde, que é o do método
+// a chance de cada titular sair até a próxima pausa (medida em 7 mil jogos); tocar na foto abre o resto
+const naP=q=>q.em_quadra&&!q.aviso&&Array.isArray(q.pausa);
+function saida(q){const l=(t,v)=>`<div class="bl-bb"><b>${t}</b><span><b>${pct(v)}</b></span><div class="bl-ba"><i style="width:${Math.round(v*100)}%"></i></div></div>`,[c,x]=estadoQ(q),s=q.sai||{},m=Math.round(q.trecho||0),n=`<b>${esc(q.nome)}</b>`,t=[];
+  if(!naP(q)){if(q.aviso)t.push(grande(x)+'.');else if(!q.em_quadra&&m)t.push(`No banco há ${m} min.`);t.push(`Jogou ${Math.round(q.min)} min hoje; a média é ${Math.round(q.media)}.`);
+    return `<div class="bl-sd"><p>${n}${q.em_quadra||q.aviso?'':' está no banco'}</p>${!q.em_quadra&&!q.aviso&&q.volta!=null?l('Volta a jogar',q.volta):''}<p>${esc(t.join(' '))}</p></div>`;}
+  const [p,z]=q.pausa;if(m)t.push(`Está há ${m} min sem descanso.`);if(q.rot3!=null)t.push(q.rot3<1.8?'Costuma descansar nesta hora do jogo.':q.rot3>=2.4?'Costuma ficar em quadra nesta hora do jogo.':'');t.push(`Jogou ${Math.round(q.min)} min hoje; a média é ${Math.round(q.media)}.`);
+  return `<div class="bl-sd"><p>${n} ${p>=.6?'deve sair até a próxima pausa':p>=.35?'pode sair até a próxima pausa':'deve continuar em quadra'}</p>${l('Sai até a próxima pausa',p)}${l('Sai nela e não volta mais',z)}${s['3']!=null?l('Sai em até 3 min',s['3']):''}${s['5']!=null?l('Sai em até 5 min',s['5']):''}<p>${esc(t.filter(Boolean).join(' '))}</p></div>`;}
 function estadoQ(q){const f=q.faltas>=4?['p',q.faltas+' faltas']:null;if(q.aviso)return ['b',q.aviso];
   if(!q.em_quadra)return q.fica_fora>=.6?['b','não deve voltar']:q.fica_fora>=.35?['b','pode não voltar']:['n','no banco'];
   return q.fica_fora>=.6?['b',q.sai_em!=null?`sai em ${Math.max(1,Math.round(q.sai_em))} min`:'sai logo']:f||['n','na quadra'];}
 function quadra(j){const J=(j.jogadores||[]).filter(q=>q.titular);if(!J.length)return'';const d=difJ(j);
-  return `<div class="bl-qd">${j.times.slice().sort((a,b)=>a.pts-b.pts).map((t,k)=>`<section><h4>${esc(apel(t))}<small>${d?k?'vencendo':'perdendo':''}</small></h4><ul>${J.filter(q=>q.time===t.id).slice(0,5).map(q=>{const [c,x]=estadoQ(q);
-    return `<li class="${q.em_quadra?'on':''}" title="${esc(q.nome)}: ${Math.round(q.min)} de ${Math.round(q.media)} min">${foto(q.id,q.nome)}<b>${esc(sobre(q.nome))}</b>${c==='n'?'':`<em class="c-${c}">${esc(x)}</em>`}</li>`;}).join('')}</ul></section>`).join('')}</div>`;}
+  return `<div class="bl-qd">${J.some(naP)?'<p class="bl-qc">Chance de sair até a próxima pausa. Toque na foto para ver mais.</p>':''}${j.times.slice().sort((a,b)=>a.pts-b.pts).map((t,k)=>`<section><h4>${esc(apel(t))}<small>${d?k?'vencendo':'perdendo':''}</small></h4><ul>${J.filter(q=>q.time===t.id).slice(0,5).map(q=>{const [c,x]=estadoQ(q),k=`${j.id}|${q.id}`,p=naP(q)?q.pausa[0]:null;
+    return `<li class="${q.em_quadra?'on':''}" title="${esc(q.nome)}: ${Math.round(q.min)} de ${Math.round(q.media)} min"><button type="button" data-bl="jog" data-v="${esc(k)}" aria-expanded="${ui.jog===k}">${foto(q.id,q.nome)}<b>${esc(sobre(q.nome))}</b>${p!=null?`<span class="bl-pc${p>=.6?' s':''}">${pct(p)}</span><i class="bl-sb"><i style="width:${Math.round(p*100)}%"></i></i>`:c==='n'?'':`<em class="c-${c}">${esc(x)}</em>`}</button></li>`;}).join('')}</ul>${J.filter(q=>q.time===t.id&&ui.jog===`${j.id}|${q.id}`).map(saida).join('')}</section>`).join('')}</div>`;}
+// mini box score dos titulares, só em jogo que está abrindo: o que cada um já fez, o último lance e, se ele está na múltipla, quanto falta para a linha
+const LANCE={pts:v=>pl(v,'ponto','pontos'),reb:v=>v>1?v+' rebotes':'rebote',ast:v=>v>1?v+' assistências':'assistência'},mmss=s=>s<5?'agora':`há ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+function box(j,bs){const d=difJ(j),J=(j.jogadores||[]).filter(q=>q.titular&&q.feito);if(j.situacao!=='in'||+j.periodo<3||!J.length||!(d>=10||bs.length))return'';
+  const M=bs.map(b=>b.m).filter(m=>m.tipo==='multipla').pop(),L=M?M.lista:[],cel=(q,s)=>{const x=L.find(x=>x.id===q.id&&x.stats===s),f=x?temAgora(x)??q.feito[s]:q.feito[s];if(!x)return `<td>${f}</td>`;
+    const k=f>x.linha?'x':Math.ceil(x.linha-f)-1<=0?'q':'';return `<td class="bl-cl ${k}"><b>${f}</b><small>/${ln(x.linha)}</small><i class="bl-sb"><i style="width:${Math.min(100,f/x.linha*100).toFixed(0)}%"></i></i></td>`;},
+  lin=q=>{const fora=q.aviso||!q.em_quadra&&q.fica_fora>=.6,u=(q.ult||[])[0],t=q.aviso?q.aviso:fora?'saiu, não deve voltar':!q.em_quadra?'no banco':u?`${LANCE[u[1]](u[2])} ${mmss(u[0])}`:'';
+    return `<tr class="${fora?'f':''}"><th scope="row"><b>${esc(sobre(q.nome))}</b><small${!fora&&q.em_quadra&&u&&u[0]<=60?' class="nv"':''}>${esc(t)}</small></th><td>${Math.round(q.min)}</td>${['pts','reb','ast'].map(s=>cel(q,s)).join('')}</tr>`;},
+  tab=t=>`<table class="bl-bx"><tr><th scope="col">${esc(apel(t))}</th><th scope="col">Min</th><th scope="col">Pts</th><th scope="col">Reb</th><th scope="col">Ast</th></tr>${J.filter(q=>q.time===t.id).slice(0,5).map(lin).join('')}</table>`,[a,b]=j.times.slice().sort((x,y)=>x.pts-y.pts),id='bx'+j.id;
+  return `<div class="bl-bo">${tab(a)}${J.some(q=>q.time===b.id)?`<details data-abre="${esc(id)}"${ui.ab.has(id)?' open':''}><summary>Ver ${esc(apel(b))}</summary>${tab(b)}</details>`:''}</div>`;}
 // a próxima pausa obrigatória: é nela que metade dos titulares sai de vez
 function pausa(j){const o=((j.leitura||{}).pausas||{}).obrigatoria;return o&&+j.periodo>2?o.aberta?', pausa na próxima bola parada':`, pausa aos ${o.corte}`:'';}
 
@@ -1353,10 +1391,10 @@ const tipoJ=(j,p)=>j.situacao!=='in'?'':acesa(j,p)?'luz':doJogo(j,p).length||+j.
 function cartao(j,p,lg){const bs=doJogo(j,p),luz=acesa(j,p),u=bs[bs.length-1],s0=selo(j),s=!luz&&u&&u.m.tipo==='multipla'&&morta(u)&&s0[0]==='b'&&/refaço/.test(s0[1])?['a',`A ${u.m.vez||1}ª caiu. Procurando linhas para outra múltipla`]:s0,meu=luz?null:bs.filter(b=>feita(b.m)&&!b.m.res).pop();
   return `<article class="bl-g ${luz?'luz':'olho'} ${lg}" data-k="g${esc(j.id)}" id="g${esc(j.id)}"><div class="bl-es">${cabeca(j)}
     ${luz?'':`<p class="bl-st"><span class="c-${s[0]}">${esc(s[0]==='a'?s[1].split(':')[0]:s[1])}</span></p>`}
-    ${j.teste?'<p class="bl-sg">Aviso de teste: jogo, jogadores e odds inventados. Não conta em nada.</p>':''}${j.segura?`<p class="bl-sg">Em espera: ${esc(j.segura)}</p>`:''}${meu?`<div class="bl-mv">${feitas([meu],1)}<div class="bl-bs">${barras(meu.m)}</div></div>`:''}${quadra(j)}${feitas(bs.filter(b=>b!==meu&&(!luz||b.m.id!==luz.m.id)),1)}</div>${luz?bilhete(luz):''}</article>`;}
+    ${j.teste?'<p class="bl-sg">Aviso de teste: jogo, jogadores e odds inventados. Não conta em nada.</p>':''}${j.segura?`<p class="bl-sg">Em espera: ${esc(j.segura)}</p>`:''}${meu?`<div class="bl-mv">${feitas([meu],1)}<div class="bl-bs">${barras(meu.m)}</div></div>`:''}${box(j,bs)}${quadra(j)}${feitas(bs.filter(b=>b!==meu&&(!luz||b.m.id!==luz.m.id)),1)}</div>${luz?bilhete(luz):''}</article>`;}
 // os outros jogos: uma linha cada; tocar abre as múltiplas que saíram ou quem está em quadra
 function linhaJ(j,p){if(!j.times||j.situacao==='pre'){const [f,c]=j.times?[j.times[1].ab,j.times[0].ab]:siglas(j.nome);return `<div class="bl-ln" data-k="p${esc(j.id)}"><div class="bl-lh"><span class="bl-pl">${emb(f)}${emb(c)}<span>${esc(apelAb(f))} x ${esc(apelAb(c))}</span></span><span class="bl-tp">${hm(ts(j.inicio))}</span></div></div>`;}
-  const bs=doJogo(j,p),fim=j.situacao==='post',M=bs.filter(b=>b.m.tipo==='multipla'),ok=M.filter(b=>resDe(b.m,feita(b.m))==='ganhou').length,dt=fim?confere(j.conf)+feitas(bs):quadra(j),id='q'+j.id,h=`${placar(j)}<span class="bl-tp">${fim?M.length?`${ok} de ${M.length} bateram`:j.conf&&j.conf.tipo!=='nao'?j.conf.tipo==='poupou'?'Blowout sem entrada':'Abriu, sem entrada':'Encerrado':esc(grande(quandoJ(j)).replace(' quarto,','Q'))}</span>`;
+  const bs=doJogo(j,p),fim=j.situacao==='post',M=bs.filter(b=>b.m.tipo==='multipla'),ok=M.filter(b=>resDe(b.m,feita(b.m))==='ganhou').length,dt=fim?confere(j.conf)+feitas(bs):box(j,bs)+quadra(j),id='q'+j.id,h=`${placar(j)}<span class="bl-tp">${fim?M.length?`${ok} de ${M.length} bateram`:j.conf&&j.conf.tipo!=='nao'?j.conf.tipo==='poupou'?'Blowout sem entrada':'Abriu, sem entrada':'Encerrado':esc(grande(quandoJ(j)).replace(' quarto,','Q'))}</span>`;
   return `<article class="bl-ln" data-k="g${esc(j.id)}" id="g${esc(j.id)}">${dt?`<details data-abre="${id}"${ui.ab.has(id)?' open':''}><summary class="bl-lh">${h}</summary>${dt}</details>`:`<div class="bl-lh">${h}</div>`}</article>`;}
 const listaJ=(l,p)=>`<div class="bl-ls">${l.map(j=>linhaJ(j,p)).join('')}</div>`;
 const diaDe=i=>new Date((ts(i)-6*3600)*1000).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',...TZ});
@@ -1499,6 +1537,7 @@ function marca(){const p=G?G.P:P&&atual(),n=p&&p.entradas?acesos(p).length:0;if(
 setInterval(()=>{if(!aqui()||G)return;document.querySelectorAll('[data-ha]').forEach(x=>{x.textContent=ha(+x.dataset.ha);});document.querySelectorAll('[data-fresco]').forEach(x=>{x.innerHTML=fresco(+x.dataset.fresco);});},1000);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bl]');if(!b)return;const a=b.dataset.bl,v=b.dataset.v,fecha=()=>$('modal').classList.remove('on');
   if(a==='ver'){ui.ver=v;lsS('bl_ver',v);S.render();}
+  else if(a==='jog'){ui.jog=ui.jog===v?null:v;S.render();}
   else if(a==='ficha')ficha(v);
   else if(a==='anotar')anotar();
   else if(a==='fecha')fecha();

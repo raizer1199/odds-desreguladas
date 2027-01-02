@@ -220,6 +220,15 @@ class Partida:
         """(pontos, rebotes, assistências, cestas de 3, faltas) até o instante t."""
         return tuple(self._soma(d.get(i, ()), t) for d in (self.pontos, self.rebotes, self.assist, self.triplos, self.faltas))
 
+    def ultimos(self, i, t, n=3):
+        """Os últimos lances do jogador até t, do mais novo para o mais velho: [segundos de jogo atrás, estatística, quanto]. Lances livres seguidos contam juntos."""
+        ev = {}
+        for s, d in (("pts", self.pontos), ("reb", self.rebotes), ("ast", self.assist)):
+            for q, v in d.get(i, ()):
+                if q <= t:
+                    ev[(q, s)] = ev.get((q, s), 0) + v
+        return [[round(t - q), s, v] for (q, s), v in sorted(ev.items(), key=lambda z: -z[0][0])[:n]]
+
     def margem(self, t):
         """Placar (casa, fora) no instante t."""
         k = bisect.bisect_right(self.placar, (t, 10 ** 6, 10 ** 6)) - 1

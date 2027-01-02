@@ -37,6 +37,8 @@ def amostra():
     P, H = anda(d["P"]), anda(d["H"])
     for e in [e for e in P["entradas"] if e["tipo"] == "multipla" and e["estado"] == "preparada" and not e.get("res")][:1]:
         e["vou"] = e["t"]                                      # uma marcada com 👀 Vou fazer, para o bilhete pendente também ser olhado
+    for q in [q for j in P["jogos"] for q in j.get("jogadores") or [] if q.get("titular") and q.get("em_quadra") and q.get("sai")]:
+        q["pausa"], q["rot3"], q["ult"] = [q["sai"]["3"], round(q["sai"]["3"] * q["fica_fora"], 3)], 1.5, [[40 + 7 * round(q["min"]), "pts", 2]]      # a amostra é de antes da chance de sair na pausa: aqui só se olha o desenho
     try:                                                       # a conferência dos jogos: a semente são noites de verdade
         with open(os.path.join(AQUI, "modelos", "conferencia.json"), encoding="utf-8") as f:
             C = list(json.load(f).values())
@@ -137,8 +139,8 @@ class Vistoria:
             for c in ("de chance", "menos", "R$", "perdendo", "vencendo", "Abrir na", "Fiz tudo", "Não fiz"):
                 if c not in texto:
                     self.falha(f"{tela} · entrada: falta \"{c}\"")
-            if cartao.locator(".bl-cp .bl-em").count() != 2 or cartao.locator(".bl-qd li").count() != 10:
-                self.falha(f"{tela} · entrada: faltam os emblemas ou os titulares")
+            if cartao.locator(".bl-cp .bl-em").count() != 2 or cartao.locator(".bl-qd li").count() != 10 or cartao.locator(".bl-bx").count() != 2:
+                self.falha(f"{tela} · entrada: faltam os emblemas, os titulares ou o box score")
             cartao.locator("[data-bl=fiz]").click(); pg.wait_for_timeout(700); n1 = r()     # um toque: a múltipla e as sozinhas
             if len(n1) != 1 or n1[0].get("acao") != "confirmar" or "odd" in n1[0]:
                 self.falha(f"{tela} · fiz tudo: o recado para o motor saiu errado: {json.dumps(n1, ensure_ascii=False)[:160]}")
@@ -156,6 +158,10 @@ class Vistoria:
             pg.click("[data-bl=anotar]"); pg.wait_for_timeout(900); n2 = r()[1:]
             if not n2 or n2[0].get("acao") != "confirmar" or n2[0].get("odd") != 12.5 or any(m.get("acao") != "descartar" or not m.get("so") for m in n2[1:]):
                 self.falha(f"{tela} · ficha: o recado para o motor saiu errado: {json.dumps(n2, ensure_ascii=False)[:200]}")
+            pg.evaluate("location.hash='#blowout'"); pg.evaluate("document.getElementById('modal').classList.remove('on')"); pg.locator(".bl-g .bl-pc").first.click()      # tocar na foto abre a chance de saída
+            if not ate(pg, "!!document.querySelector('.bl-g .bl-sd')", 5):
+                self.falha(f"{tela} · foto: o detalhe da saída não abriu")
+            self.olhar(pg, f"{tela} · saída", 200); pg.evaluate("document.querySelector('.bl-sd').closest('article').querySelector('.bl-bo').scrollIntoView({block:'start'})"); pg.wait_for_timeout(500); pg.screenshot(path=os.path.join(self.pasta, f"{tela}-foto.png"))
             q = len(self.recados); pg.evaluate("location.hash='#ajustes'"); pg.locator("[data-bl=demo]").first.click(); pg.wait_for_selector(".bl-dm")
             for i in range(pg.locator(".bl-dl [data-bl=passo]").count()):
                 pg.locator(".bl-dl [data-bl=passo]").nth(i).click(); self.olhar(pg, f"{tela} · replay {i + 1}", 200)

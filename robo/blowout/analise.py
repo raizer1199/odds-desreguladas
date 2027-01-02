@@ -1,9 +1,18 @@
 """BLOWOUT ENGINE - leitura da partida: situação do placar, janelas de substituição e projeção individual de cada jogador."""
+import os
+
 from . import atributos as A
+from .modelo import Pausa
 from .partida import REGULAR, QUARTO, TEMPO, SUBSTITUICAO, segundos
 from .perfis import faixa
 
 FAIXA_TXT = {0: "menos de 10", 1: "10 a 14", 2: "15 a 19", 3: "20 a 24", 4: "25 a 29", 5: "30 ou mais"}
+
+
+try:
+    PAUSA = Pausa(os.path.join(os.path.dirname(os.path.abspath(__file__)), "modelos", "pausa.json.gz"))
+except (OSError, ValueError, KeyError, EOFError):
+    PAUSA = None                                              # sem o arquivo, a foto fica sem a porcentagem e o resto segue igual
 
 
 def fase_blowout(m, segura, tit_total, resta):
@@ -91,6 +100,7 @@ def poupar(x, p, m, c):
 
 def analisar(P, t, pre, mod, minimo=1.0, extra=None, poupa=None):
     """Retrato completo no instante t. extra: {id: aviso} (expulso, lesão). poupa: pesos de técnico e calendário."""
+    mede = PAUSA is not None and 1440 <= t < REGULAR           # a chance de sair na pausa foi medida no 3º e no 4º quarto
     t = min(float(t), REGULAR - 1)
     c, f = P.margem(t)
     lider = P.casa if c >= f else P.fora
@@ -116,8 +126,12 @@ def analisar(P, t, pre, mod, minimo=1.0, extra=None, poupa=None):
             ac, med = mod.saida(x)
             j["sai"] = {str(k): round(ac[k], 3) for k in (1, 2, 3, 4, 5)}
             j["sai_em"] = round(med, 1) if med is not None else None
+            if mede and j["titular"] and not (extra and extra.get(i) in SAIU_DE_VEZ):
+                j["pausa"], j["rot3"] = [round(v, 3) for v in PAUSA.chance(x)], round(x["rot_3"], 1)
         else:
             j["volta"] = round(1 - p[0], 3)
+        if j["titular"]:
+            j["ult"] = P.ultimos(i, t)
         if extra and i in extra:
             j["aviso"] = extra[i]
             if extra[i] in SAIU_DE_VEZ:

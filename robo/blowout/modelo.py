@@ -119,6 +119,21 @@ def mais_novo(*caminhos):
     return bom[1] if bom else caminhos[0]
 
 
+class Pausa:
+    """Chance de um titular em quadra sair ATÉ a próxima pausa (tempo ou fim do quarto) e de sair e não voltar mais (pesquisa/saida_pausa.py).
+    Só informa na tela: nenhuma conta do método usa. Vale do 3º quarto em diante, que foi onde se mediu."""
+
+    def __init__(self, caminho):
+        with gzip.open(caminho, "rt", encoding="utf-8") as f:
+            d = json.load(f)
+        self.a, self.info, self.prova = {k: Arvores(v) for k, v in d["arvores"].items()}, d["info"], d["prova"]
+
+    def chance(self, x):
+        y = {**x, "no_quarto": x["resta"] % 12}
+        sai = sigmoide(self.a["sai"].bruto(y)[0])
+        return sai, min(sai, sigmoide(self.a["vez"].bruto(y)[0]))
+
+
 class Modelos:
     def __init__(self, caminho):
         with gzip.open(caminho, "rt", encoding="utf-8") as f:
