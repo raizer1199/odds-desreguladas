@@ -1,0 +1,23 @@
+{
+  "atualizado": 1798912471.384941,
+  "alertas": [
+    {
+      "id": "2130b56c06",
+      "t": 1798909444.8000226,
+      "jogador": "Jeremiah Fears",
+      "stat": "Pontos",
+      "lado": "Menos de",
+      "linha": 15.5,
+      "casa": "br365",
+      "odd": 2.1,
+      "odd_min": 2.09,
+      "ev": 0.1041795665634675,
+      "justa": 1.901864573110893,
+      "inicio": "2027-01-03T00:10:00.000Z",
+      "jogo": "Miami Heat x New Orleans Pelicans",
+      "link": "https://br365.io/sports#/sport/67/event/18657711",
+      "antes": null,
+      "agora": 2.1
+    }
+  ]
+}
